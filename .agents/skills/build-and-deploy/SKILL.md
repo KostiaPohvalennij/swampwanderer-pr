@@ -18,9 +18,9 @@ Use this skill when modifying `src/main/java/`, `src/main/resources/`, or `scrip
    python scripts/build_all.py
    ```
    Optional flags:
-   - `--regen-anims` — regenerate Epic Fight dual-blade animations via [generate_twin_fangs_anims.py](./../../../scripts/generate_twin_fangs_anims.py)
    - `--regen-textures` — regenerate `128×128` textures via [upgrade_textures_128.py](./../../../scripts/upgrade_textures_128.py)
    - `--skip-zip` — skip rewriting `vst_modpack (3).zip` during rapid local testing in PrismLauncher
+   - *(Note: Epic Fight dual-blade animations are ported from the boss rig; legacy `--regen-anims` is guarded and requires `--force` directly on `generate_twin_fangs_anims.py`.)*
 2. **Verify `JAVAC_EXIT: 0`**, pre-deploy `verify_128_jar.py --jar-only` pass, identical SHA-256 across all deployment targets, and final `verify_128_jar.py` pass.
 
 ## Decision Tree / Troubleshooting

@@ -20,7 +20,7 @@ flowchart TD
 ```
 
 > [!NOTE]
-> Поточна реалізація `tickIndependentPhase2Bud()` активна в обох фазах (не лише в Phase 2), а `ExplosiveBudEntity.detonate()` завдає 35 магічної шкоди в радіусі 50 блоків незалежно від перешкод.
+> Поточна реалізація `tickIndependentPhase2Bud()` активна в обох фазах (не лише в Phase 2), а `ExplosiveBudEntity.detonate()` вибухає через 100 тіків (5 с) і завдає 25 магічної шкоди в радіусі 50 блоків незалежно від перешкод. Скіл `SAKURA_BLOOM` доступний лише в Phase 2.
 
 ---
 

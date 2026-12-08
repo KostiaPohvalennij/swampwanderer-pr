@@ -32,7 +32,7 @@ swampwanderer/
 │   ├── package_refactor.py           # Пакування JAR + синхронізація у модпак і ZIP (з .bak)
 │   ├── verify_128_jar.py             # Перевірка класів, 128×128 PNG, меж UV і JSON
 │   ├── upgrade_textures_128.py       # Генератор текстур 128×128 і UV-ремапер
-│   ├── generate_twin_fangs_anims.py  # Генератор плавних анімацій Epic Fight
+│   ├── generate_twin_fangs_anims.py  # Legacy-генератор процедурних анімацій EF (захищений --force)
 │   └── validate_json_hook.py         # PreToolUse-скрипт перевірки синтаксису JSON
 └── src/main/
     ├── java/com/swampwanderer/       # Вихідний код моду (NeoForge + GeckoLib + Curios + EF compat)
@@ -50,7 +50,7 @@ swampwanderer/
 
 ### 2. Парна зброя: Twin Bog-Iron Fangs
 - **Комбо та баланс ([SwampBalance.java](src/main/java/com/swampwanderer/SwampBalance.java), [WeaponEvents.java](src/main/java/com/swampwanderer/event/WeaponEvents.java)):** `+15%` за прямий melee-удар, максимум `+75%` (5 стеків), вікно комбо 60 тіків, автоматичне екіпірування лівого клинка.
-- **Epic Fight ([EpicFightCompat.java](src/main/java/com/swampwanderer/compat/EpicFightCompat.java)):** реєструється лише під `ModList.get().isLoaded("epicfight")`, не змінюючи чужі анімації; власний пресет `swampwanderer:twin_fangs`, `data/*.json` маски/шлейфи, `item_skins` (`1.7`-блокова довжина) та текстура `128×128` [twin_bog_iron_fangs.png](src/main/resources/assets/swampwanderer/textures/item/twin_bog_iron_fangs.png).
+- **Epic Fight ([EpicFightCompat.java](src/main/java/com/swampwanderer/compat/EpicFightCompat.java)):** реєструється лише під `ModList.get().isLoaded("epicfight")`, не змінюючи чужі анімації; власний пресет `swampwanderer:twin_fangs` із портованими з боса парними анімаціями, подовженим `MultiOBBCollider`, `data/*.json` масками/шлейфами, `item_skins` (`1.65`-блокова довжина) та текстурою `128×128` [twin_bog_iron_fangs.png](src/main/resources/assets/swampwanderer/textures/item/twin_bog_iron_fangs.png).
 
 ### 3. Маска: Forgotten Crown Mask (Curios)
 - Окрема геометрія `bleeding_eyes_mask` (`128×128`) у [forgotten_crown_mask.geo.json](src/main/resources/assets/swampwanderer/geo/item/forgotten_crown_mask.geo.json) із коректним Z-виступом перед волоссям гравця.

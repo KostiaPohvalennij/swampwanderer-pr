@@ -1,7 +1,16 @@
 import json
 import math
 import os
+import sys
 import zipfile
+
+if "--force" not in sys.argv:
+    print(
+        "ABORTED: Twin Fangs Epic Fight animations are now ported from the boss dual-blade rig (PR #1).\n"
+        "Pass '--force' directly to scripts/generate_twin_fangs_anims.py only if you intentionally want "
+        "to overwrite them with legacy procedural animations."
+    )
+    sys.exit(1)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = json.load(open(os.path.join(ROOT, "scripts", "project_config.json"), encoding="utf-8"))

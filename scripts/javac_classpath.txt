@@ -1,6 +1,6 @@
-C:/Users/Max/Desktop/vst/vst/minecraft/mods/geckolib-neoforge-1.21.1-4.9.6.jar
-C:/Users/Max/Desktop/vst/vst/minecraft/mods/curios-neoforge-9.6.1+1.21.1.jar
-C:/Users/Max/Desktop/vst/vst/minecraft/mods/epic-fight-21.17.3.1-mc1.21.1-neoforge.jar
+C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/geckolib-neoforge-1.21.1-4.9.6.jar
+C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/curios-neoforge-9.6.1+1.21.1.jar
+C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/epic-fight-21.17.3.1-mc1.21.1-neoforge.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/at/yawk/lz4/lz4-java/1.10.1/lz4-java-1.10.1.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/com/electronwill/night-config/core/3.8.3/core-3.8.3.jar

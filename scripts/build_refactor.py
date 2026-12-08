@@ -25,6 +25,13 @@ with open(cp_file, encoding="utf-8") as f:
         if p and p not in cp_entries:
             cp_entries.append(p)
 
+missing_cp = [p for p in cp_entries if not os.path.isfile(p)]
+if missing_cp:
+    print("ERROR: Missing classpath JARs:", file=sys.stderr)
+    for m in missing_cp:
+        print(f"  - {m}", file=sys.stderr)
+    sys.exit(1)
+
 sources = []
 for r, _, fs in os.walk(src_root):
     for fn in sorted(fs):

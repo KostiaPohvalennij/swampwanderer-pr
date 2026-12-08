@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+- Rebalanced **Forgotten Swamp Wanderer** skill cooldowns, post-Phase-2 transition window (`20 → 60` ticks), `SAKURA_BLOOM` restriction to Phase 2, and cooldown-aware `triggerRangedPunish` / `triggerComboBreaker` (PR #1 by `@KostiaPohvalennij`).
+- Rebalanced **Explosive Lotus Bud** (`ExplosiveBudEntity`): reduced detonation magic damage (`35 → 25`) and fuse duration (`120 → 100` ticks) (PR #1).
+- Ported boss dual-blade animations (`idle_phase2`, `walk_phase1`, `run_phase2`, `twin_combo_1..4`) onto the Epic Fight player biped rig, added extended `MultiOBBCollider`, `OFF_HAND` `auto2`, dual-hand `auto3` phase, and updated weapon grip transforms and trail bounds (PR #1).
+- Protected ported Epic Fight animations in `scripts/generate_twin_fangs_anims.py` against accidental overwrite without `--force`.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added

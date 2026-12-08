@@ -2,11 +2,8 @@
   "mod_jar": "swampwanderer-neoforge-1.21.1-1.0.0.jar",
   "neoforge_client_jar": "C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-client.jar",
   "neoforge_universal_jar": "C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-universal.jar",
-  "epicfight_jar": "C:/Users/Max/Desktop/vst/vst/minecraft/mods/epic-fight-21.17.3.1-mc1.21.1-neoforge.jar",
+  "epicfight_jar": "C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/epic-fight-21.17.3.1-mc1.21.1-neoforge.jar",
   "deploy_targets": [
-    "C:/Users/Max/Desktop/vst/vst/minecraft/mods/swampwanderer-neoforge-1.21.1-1.0.0.jar",
-    "C:/Users/Max/Desktop/vst/vst (2)/vst/minecraft/mods/swampwanderer-neoforge-1.21.1-1.0.0.jar",
-    "C:/Users/Max/Documents/MineCraft/vst_modpack (3)/minecraft/mods/swampwanderer-neoforge-1.21.1-1.0.0.jar",
     "C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/swampwanderer-neoforge-1.21.1-1.0.0.jar"
   ],
   "modpack_zip": "C:/Users/Max/Documents/MineCraft/vst_modpack (3).zip",
