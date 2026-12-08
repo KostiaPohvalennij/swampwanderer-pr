@@ -71,6 +71,8 @@ def verify_jar_stream(source_label: str, raw_bytes: bytes) -> str:
             "assets/swampwanderer/animmodels/animations/biped/combat/twin_fangs_auto1.json",
             "assets/swampwanderer/animmodels/animations/biped/combat/twin_fangs_auto2.json",
             "assets/swampwanderer/animmodels/animations/biped/combat/twin_fangs_auto3.json",
+            "assets/swampwanderer/animmodels/animations/biped/combat/twin_fangs_auto4.json",
+            "assets/swampwanderer/animmodels/animations/biped/combat/twin_fangs_dash.json",
             "assets/swampwanderer/animmodels/animations/biped/combat/twin_fangs_airslash.json",
             "assets/swampwanderer/animmodels/animations/biped/living/data/twin_fangs_idle.json",
             "assets/swampwanderer/animmodels/animations/biped/living/data/twin_fangs_walk.json",
@@ -78,6 +80,9 @@ def verify_jar_stream(source_label: str, raw_bytes: bytes) -> str:
             "assets/swampwanderer/animmodels/animations/biped/combat/data/twin_fangs_auto1.json",
             "assets/swampwanderer/animmodels/animations/biped/combat/data/twin_fangs_auto2.json",
             "assets/swampwanderer/animmodels/animations/biped/combat/data/twin_fangs_auto3.json",
+            "assets/swampwanderer/animmodels/animations/biped/combat/data/twin_fangs_auto4.json",
+            "assets/swampwanderer/animmodels/animations/biped/combat/data/twin_fangs_dash.json",
+            "assets/swampwanderer/animmodels/animations/biped/combat/data/twin_fangs_airslash.json",
             "data/swampwanderer/capabilities/weapons/twin_bog_iron_fangs.json",
             "data/swampwanderer/capabilities/weapons/twin_bog_iron_fangs_offhand.json",
         ):

@@ -11,8 +11,10 @@ public final class SwampBalance {
     public static final int MAX_COMBO_STACKS = 5;
     public static final long COMBO_WINDOW_TICKS = 60L;
 
-    // Epic Fight Twin Fangs attack speed divisors
-    public static final float AUTO_ATTACK_BASIS_SPEED = 2.35f;
-    public static final float AUTO3_BASIS_SPEED = 2.25f;
-    public static final float AIRSLASH_BASIS_SPEED = 2.20f;
+    // Epic Fight Twin Fangs attack speed divisors (matched to Twin Bog-Iron Fangs 2.0 base attack speed)
+    public static final float AUTO_ATTACK_BASIS_SPEED = 2.00f;
+    public static final float AUTO3_BASIS_SPEED = 2.00f;
+    public static final float AUTO4_BASIS_SPEED = 1.95f;
+    public static final float DASH_BASIS_SPEED = 2.05f;
+    public static final float AIRSLASH_BASIS_SPEED = 2.00f;
 }

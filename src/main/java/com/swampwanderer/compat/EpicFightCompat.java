@@ -12,7 +12,7 @@ import yesman.epicfight.api.animation.property.AnimationProperty.AttackAnimation
 import yesman.epicfight.api.animation.types.AirSlashAnimation;
 import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.ComboAttackAnimation;
-import yesman.epicfight.api.animation.types.EntityState;
+import yesman.epicfight.api.animation.types.DashAttackAnimation;
 import yesman.epicfight.api.animation.types.MovementAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.collider.Collider;
@@ -43,6 +43,8 @@ public final class EpicFightCompat {
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> TWIN_FANGS_AUTO1;
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> TWIN_FANGS_AUTO2;
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> TWIN_FANGS_AUTO3;
+    public static AnimationManager.AnimationAccessor<ComboAttackAnimation> TWIN_FANGS_AUTO4;
+    public static AnimationManager.AnimationAccessor<DashAttackAnimation> TWIN_FANGS_DASH;
     public static AnimationManager.AnimationAccessor<AirSlashAnimation> TWIN_FANGS_AIRSLASH;
 
     @SuppressWarnings("removal")
@@ -60,7 +62,8 @@ public final class EpicFightCompat {
                 TWIN_FANGS_AUTO1,
                 TWIN_FANGS_AUTO2,
                 TWIN_FANGS_AUTO3,
-                TWIN_FANGS_AUTO1,
+                TWIN_FANGS_AUTO4,
+                TWIN_FANGS_DASH,
                 TWIN_FANGS_AIRSLASH
             )
             .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, TWIN_FANGS_IDLE)
@@ -97,48 +100,70 @@ public final class EpicFightCompat {
         TWIN_FANGS_AUTO1 = builder.nextAccessor(
             "biped/combat/twin_fangs_auto1",
             (accessor) -> (ComboAttackAnimation) new ComboAttackAnimation(
-                0.08f, 0.20f, 0.34f, 0.45f,
+                0.06f, 0.10f, 0.24f, 0.26f,
                 null,
                 Armatures.BIPED.get().toolR,
                 accessor,
                 Armatures.BIPED
-            )
-            .addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.AUTO_ATTACK_BASIS_SPEED)
-            .newTimePair(0.0f, 0.34f)
-            .addStateRemoveOld(EntityState.COMBO_ATTACKS_DOABLE, false)
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.AUTO_ATTACK_BASIS_SPEED)
         );
         TWIN_FANGS_AUTO2 = builder.nextAccessor(
             "biped/combat/twin_fangs_auto2",
             (accessor) -> (ComboAttackAnimation) new ComboAttackAnimation(
-                0.08f, 0.20f, 0.34f, 0.45f,
+                0.06f, 0.10f, 0.24f, 0.26f,
                 InteractionHand.OFF_HAND,
                 null,
                 Armatures.BIPED.get().toolL,
                 accessor,
                 Armatures.BIPED
-            )
-            .addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.AUTO_ATTACK_BASIS_SPEED)
-            .newTimePair(0.0f, 0.34f)
-            .addStateRemoveOld(EntityState.COMBO_ATTACKS_DOABLE, false)
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.AUTO_ATTACK_BASIS_SPEED)
         );
         TWIN_FANGS_AUTO3 = builder.nextAccessor(
             "biped/combat/twin_fangs_auto3",
             (accessor) -> (ComboAttackAnimation) new ComboAttackAnimation(
-                0.1f,
+                0.06f,
                 accessor,
                 Armatures.BIPED,
                 new AttackAnimation.Phase(
-                    0.0f, 0.24f, 0.24f, 0.40f, 0.55f, Float.MAX_VALUE,
+                    0.0f, 0.12f, 0.12f, 0.28f, 0.30f, Float.MAX_VALUE,
                     InteractionHand.MAIN_HAND,
                     AttackAnimation.JointColliderPair.of(Armatures.BIPED.get().toolR, null),
                     AttackAnimation.JointColliderPair.of(Armatures.BIPED.get().toolL, null)
                 )
             ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.AUTO3_BASIS_SPEED)
         );
+        TWIN_FANGS_AUTO4 = builder.nextAccessor(
+            "biped/combat/twin_fangs_auto4",
+            (accessor) -> (ComboAttackAnimation) new ComboAttackAnimation(
+                0.06f,
+                accessor,
+                Armatures.BIPED,
+                new AttackAnimation.Phase(
+                    0.0f, 0.16f, 0.16f, 0.34f, 0.38f, Float.MAX_VALUE,
+                    InteractionHand.MAIN_HAND,
+                    AttackAnimation.JointColliderPair.of(Armatures.BIPED.get().toolR, null),
+                    AttackAnimation.JointColliderPair.of(Armatures.BIPED.get().toolL, null)
+                )
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.AUTO4_BASIS_SPEED)
+        );
+        TWIN_FANGS_DASH = builder.nextAccessor(
+            "biped/combat/twin_fangs_dash",
+            (accessor) -> (DashAttackAnimation) new DashAttackAnimation(
+                0.06f,
+                accessor,
+                Armatures.BIPED,
+                new AttackAnimation.Phase(
+                    0.0f, 0.10f, 0.10f, 0.28f, 0.34f, Float.MAX_VALUE,
+                    InteractionHand.MAIN_HAND,
+                    AttackAnimation.JointColliderPair.of(Armatures.BIPED.get().toolR, null),
+                    AttackAnimation.JointColliderPair.of(Armatures.BIPED.get().toolL, null)
+                )
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.DASH_BASIS_SPEED)
+        );
         TWIN_FANGS_AIRSLASH = builder.nextAccessor(
             "biped/combat/twin_fangs_airslash",
             (accessor) -> (AirSlashAnimation) new AirSlashAnimation(
-                0.08f, 0.22f, 0.35f, 0.50f,
+                0.06f, 0.12f, 0.28f, 0.32f,
                 ColliderPreset.DUAL_SWORD_AIR_SLASH,
                 Armatures.BIPED.get().torso,
                 accessor,
