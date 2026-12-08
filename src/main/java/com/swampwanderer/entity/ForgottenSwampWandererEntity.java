@@ -357,7 +357,7 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
                         ForgottenSwampWandererEntity.this.startSkill(BossSkill.TWIN_COMBO_1);
                     } else if (!ForgottenSwampWandererEntity.this.isPhase2() && ForgottenSwampWandererEntity.this.scheduler.clawSwipeCd <= 0) {
                         ForgottenSwampWandererEntity.this.startSkill(BossSkill.CLAW_SWIPE);
-                        ForgottenSwampWandererEntity.this.scheduler.clawSwipeCd = 42;
+                        ForgottenSwampWandererEntity.this.scheduler.clawSwipeCd = 36;
                     }
                 }
             }
@@ -471,7 +471,7 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
         }
 
         Player punishTarget;
-        if (this.scheduler.rangedPunishIcd <= 0 && target != null && target.isAlive()
+        if (this.scheduler.skillCooldownTicks <= 0 && this.scheduler.rangedPunishIcd <= 0 && target != null && target.isAlive()
             && (punishTarget = this.abilityExecutor.findRangedPunishTarget()) != null) {
             this.abilityExecutor.triggerRangedPunish(punishTarget);
             return;
@@ -550,7 +550,7 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
         if (this.phase2TransitionTicks == 0) {
             this.scheduler.animationLockTicks = 0;
             this.clearCurrentSkill();
-            this.scheduler.skillCooldownTicks = 20;
+            this.scheduler.skillCooldownTicks = 60;
         }
     }
 

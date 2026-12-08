@@ -1,8 +1,8 @@
 {
   "trail": {
     "color": [220, 165, 70],
-    "begin_pos": [0.0, 0.0, -0.2],
-    "end_pos": [0.0, 0.05, -1.7],
+    "begin_pos": [0.0, 0.0, -0.25],
+    "end_pos": [0.0, 0.05, -1.65],
     "lifetime": 4,
     "interpolations": 6,
     "texture_path": "epicfight:textures/particle/swing_trail.png",

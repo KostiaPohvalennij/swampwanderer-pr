@@ -156,7 +156,6 @@ public class BossTwinComboHandler {
                     this.boss.clearCurrentSkill();
                     this.boss.abilityTargetOverride = null;
                     this.scheduler.dualSlashCd = 20;
-                    this.scheduler.recoveryTicks = 14;
                 }
             }
             default -> {

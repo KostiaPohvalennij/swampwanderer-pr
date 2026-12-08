@@ -81,14 +81,14 @@ implements GeoEntity {
         }
         ServerLevel sl = (ServerLevel)this.level();
         int t = this.tickCount;
-        float progress = (float)t / 120.0f;
+        float progress = (float)t / 100.0f;
         int particleCount = 3 + (int)(progress * 10.0f);
         sl.sendParticles((ParticleOptions)(t % 2 == 0 ? PETAL_ROSE : PETAL_GLOW), this.getX(), this.getY() + 0.6 + (double)progress * 0.4, this.getZ(), particleCount, 0.35 + (double)progress * 0.5, 0.35 + (double)progress * 0.4, 0.35 + (double)progress * 0.5, 0.02);
-        beepInterval = t < 60 ? 20 : (t < 95 ? 10 : 5);
+        beepInterval = t < 50 ? 20 : (t < 80 ? 10 : 5);
         if (t % beepInterval == 0) {
             this.playSound((SoundEvent)SoundEvents.NOTE_BLOCK_HAT.value(), 1.4f, 0.8f + progress * 1.1f);
         }
-        if (t >= 120) {
+        if (t >= 100) {
             this.detonate(sl);
         }
     }
@@ -100,7 +100,7 @@ implements GeoEntity {
         AABB box = this.getBoundingBox().inflate(50.0, 20.0, 50.0);
         List<Player> players = this.level().getEntitiesOfClass(Player.class, box, p -> p.isAlive() && !p.isCreative() && !p.isSpectator() && p.distanceToSqr((Entity)this) <= 2500.0);
         for (Player p2 : players) {
-            p2.hurt(this.damageSources().magic(), 35.0f);
+            p2.hurt(this.damageSources().magic(), 25.0f);
             p2.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
             ForgottenSwampWandererEntity.applyClampedKnockback((LivingEntity)p2, this.getX(), this.getZ(), 1.4);
         }
@@ -126,7 +126,7 @@ implements GeoEntity {
                 state.setControllerSpeed(1.0f);
                 return state.setAndContinue(RawAnimation.begin().thenPlay("bud_spawn"));
             }
-            if (t >= 107) {
+            if (t >= 87) {
                 state.setControllerSpeed(1.0f);
                 return state.setAndContinue(RawAnimation.begin().thenPlayAndHold("bud_explode"));
             }

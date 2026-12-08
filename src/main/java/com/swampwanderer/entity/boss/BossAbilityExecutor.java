@@ -73,13 +73,9 @@ public class BossAbilityExecutor {
             this.executeSkillImpact(skill, target);
         }
         if (afterTick == 0) {
-            boolean wasSweep = skill == BossSkill.AOE_SWEEP;
             this.boss.clearCurrentSkill();
             this.boss.abilityTargetOverride = null;
             this.boss.sakuraPreviewTarget = null;
-            if (wasSweep) {
-                this.scheduler.recoveryTicks = 6;
-            }
         }
     }
 
@@ -163,8 +159,7 @@ public class BossAbilityExecutor {
             this.boss.impaledTarget = null;
             this.boss.abilityTargetOverride = null;
             this.boss.clearCurrentSkill();
-            this.scheduler.dualSlashCd = 0;
-            this.scheduler.recoveryTicks = 6;
+            this.scheduler.dualSlashCd = 20;
         }
     }
 
@@ -425,21 +420,35 @@ public class BossAbilityExecutor {
     }
 
     public void triggerRangedPunish(Player player) {
-        if (this.scheduler.animationLockTicks > 0) return;
-        this.scheduler.rangedPunishIcd = 100;
+        if (this.scheduler.animationLockTicks > 0 || this.scheduler.skillCooldownTicks > 0) return;
         double distSqr = this.boss.distanceToSqr(player);
         if (!this.boss.isPhase2()) {
-            BossSkill skill = this.boss.getRandom().nextBoolean() ? BossSkill.ROOT_LASH : BossSkill.TOXIC_SPIT;
-            this.boss.startSkill(skill);
-            this.boss.abilityTargetOverride = player;
-        } else if (distSqr > 25.0 && distSqr <= 196.0 && this.scheduler.isReady(BossSkill.IMPALE_RAM) && this.boss.getRandom().nextFloat() < 0.45f) {
+            BossSkill skill = null;
+            if (this.scheduler.isReady(BossSkill.ROOT_LASH) && this.scheduler.lastUsedSkill != BossSkill.ROOT_LASH) {
+                skill = BossSkill.ROOT_LASH;
+            } else if (this.scheduler.isReady(BossSkill.TOXIC_SPIT) && this.scheduler.lastUsedSkill != BossSkill.TOXIC_SPIT) {
+                skill = BossSkill.TOXIC_SPIT;
+            } else if (this.scheduler.isReady(BossSkill.ROOT_LASH)) {
+                skill = BossSkill.ROOT_LASH;
+            } else if (this.scheduler.isReady(BossSkill.TOXIC_SPIT)) {
+                skill = BossSkill.TOXIC_SPIT;
+            }
+            if (skill != null) {
+                this.scheduler.rangedPunishIcd = 100;
+                this.boss.startSkill(skill);
+                this.boss.abilityTargetOverride = player;
+            }
+        } else if (distSqr > 25.0 && distSqr <= 196.0 && this.scheduler.isReady(BossSkill.IMPALE_RAM) && this.scheduler.lastUsedSkill != BossSkill.IMPALE_RAM && this.boss.getRandom().nextFloat() < 0.45f) {
+            this.scheduler.rangedPunishIcd = 100;
             this.boss.startSkill(BossSkill.IMPALE_RAM);
             this.boss.abilityTargetOverride = player;
-        } else if (this.boss.sakuraTicksRemaining <= 0 && this.scheduler.isReady(BossSkill.SAKURA_BLOOM) && distSqr <= 256.0) {
+        } else if (this.boss.sakuraTicksRemaining <= 0 && this.scheduler.isReady(BossSkill.SAKURA_BLOOM) && this.scheduler.lastUsedSkill != BossSkill.SAKURA_BLOOM && distSqr <= 256.0) {
+            this.scheduler.rangedPunishIcd = 100;
             this.boss.startSkill(BossSkill.SAKURA_BLOOM);
             this.boss.abilityTargetOverride = player;
             this.boss.sakuraPreviewTarget = player;
-        } else {
+        } else if (this.scheduler.isReady(BossSkill.ROOT_LASH)) {
+            this.scheduler.rangedPunishIcd = 100;
             this.boss.startSkill(BossSkill.ROOT_LASH);
             this.boss.abilityTargetOverride = player;
         }
@@ -484,18 +493,33 @@ public class BossAbilityExecutor {
     }
 
     public void triggerComboBreaker(Player player) {
+        if (this.scheduler.animationLockTicks > 0) return;
         this.boss.rollingDamageTaken = 0.0;
         this.boss.rollingDamageTimer = 0;
         this.scheduler.recoveryTicks = 0;
+        if (this.scheduler.skillCooldownTicks > 0) {
+            if (!this.boss.isPhase2() && this.scheduler.clawSwipeCd <= 0) {
+                this.boss.startSkill(BossSkill.CLAW_SWIPE);
+                this.scheduler.clawSwipeCd = 36;
+            } else if (this.boss.isPhase2() && this.scheduler.dualSlashCd <= 0) {
+                this.boss.startSkill(BossSkill.TWIN_COMBO_1);
+            }
+            return;
+        }
+        double distSqr = this.boss.distanceToSqr(player);
         if (!this.boss.isPhase2()) {
-            this.boss.startSkill(BossSkill.AOE_SWEEP);
-        } else {
-            int roll = this.boss.getRandom().nextInt(3);
-            if (roll == 0) {
+            if (this.scheduler.isReady(BossSkill.AOE_SWEEP) && distSqr <= 36.0) {
                 this.boss.startSkill(BossSkill.AOE_SWEEP);
-            } else if (roll == 1) {
+            } else if (this.scheduler.clawSwipeCd <= 0) {
+                this.boss.startSkill(BossSkill.CLAW_SWIPE);
+                this.scheduler.clawSwipeCd = 36;
+            }
+        } else {
+            if (this.scheduler.isReady(BossSkill.AOE_SWEEP) && distSqr <= 36.0 && this.boss.getRandom().nextInt(3) == 0) {
+                this.boss.startSkill(BossSkill.AOE_SWEEP);
+            } else if (this.scheduler.isReady(BossSkill.PETAL_NOVA) && this.boss.getRandom().nextBoolean()) {
                 this.boss.startSkill(BossSkill.PETAL_NOVA);
-            } else {
+            } else if (this.scheduler.isReady(BossSkill.IMPALE_RAM) && distSqr > 25.0) {
                 this.boss.startSkill(BossSkill.IMPALE_RAM);
                 this.boss.defensiveDash = true;
                 Vec3 delta = this.boss.position().subtract(player.position());
@@ -503,6 +527,8 @@ public class BossAbilityExecutor {
                 Vec3 dir = flat.lengthSqr() > 0.001 ? flat.normalize() : this.boss.getLookAngle().scale(-1.0);
                 float yaw = (this.boss.getRandom().nextBoolean() ? 1.0f : -1.0f) * 0.6f;
                 this.boss.ramDir = dir.yRot(yaw).normalize();
+            } else if (this.scheduler.dualSlashCd <= 0) {
+                this.boss.startSkill(BossSkill.TWIN_COMBO_1);
             }
         }
     }

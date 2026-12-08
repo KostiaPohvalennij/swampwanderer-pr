@@ -50,7 +50,7 @@ public class BossSkillScheduler {
         if (this.animationLockTicks > 0) {
             --this.animationLockTicks;
         }
-        if (this.skillCooldownTicks > 0) {
+        if (this.animationLockTicks == 0 && this.skillCooldownTicks > 0) {
             --this.skillCooldownTicks;
         }
         this.reduceActiveSkillCooldowns(1);
@@ -64,11 +64,10 @@ public class BossSkillScheduler {
 
     public void applyRegularSkillCooldowns(BossSkill skill) {
         int fireBonus = this.boss.isOnFire() ? 10 : 0;
-        int baseGcd = this.boss.isPhase2() ? 60 : 75;
-        this.skillCooldownTicks = Math.max(this.animationLockTicks + 6, baseGcd - fireBonus);
+        this.skillCooldownTicks = this.boss.isPhase2() ? 60 : 80;
         int baseCd = this.boss.isPhase2() ? skill.cdPhase2 : skill.cdPhase1;
         if (baseCd > 0) {
-            this.skillCooldowns.put(skill, Math.max(20, baseCd - fireBonus));
+            this.skillCooldowns.put(skill, Math.max(0, baseCd - fireBonus));
         }
     }
 
@@ -83,18 +82,13 @@ public class BossSkillScheduler {
 
     public void onPlayerHitBoss(UUID playerId, float damage) {
         this.threatMap.merge(playerId, (double) damage, Double::sum);
-        int minGcd = this.animationLockTicks + 6;
-        if (this.skillCooldownTicks > minGcd) {
-            this.skillCooldownTicks = Math.max(minGcd, this.skillCooldownTicks - 8);
+        if (this.skillCooldownTicks > 0) {
+            this.skillCooldownTicks = Math.max(0, this.skillCooldownTicks - 8);
         }
         this.reduceActiveSkillCooldowns(4);
     }
 
     public void onFireIgnite() {
-        int minGcd = this.animationLockTicks + 6;
-        if (this.skillCooldownTicks > minGcd) {
-            this.skillCooldownTicks = Math.max(minGcd, this.skillCooldownTicks - 10);
-        }
         this.reduceActiveSkillCooldowns(10);
     }
 
@@ -140,7 +134,7 @@ public class BossSkillScheduler {
 
     public BossSkill selectNextWeightedSkill(LivingEntity target, double dist, boolean elevated, Player validSakuraTarget) {
         Map<BossSkill, Integer> pool = new LinkedHashMap<>();
-        if (validSakuraTarget != null && this.isReady(BossSkill.SAKURA_BLOOM)) {
+        if (this.boss.isPhase2() && validSakuraTarget != null && this.isReady(BossSkill.SAKURA_BLOOM)) {
             pool.put(BossSkill.SAKURA_BLOOM, BossSkill.SAKURA_BLOOM.weight);
         }
         if (this.isReady(BossSkill.ROOT_LASH) && dist <= 24.0) {
