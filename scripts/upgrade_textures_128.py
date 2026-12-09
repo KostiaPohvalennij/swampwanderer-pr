@@ -228,59 +228,103 @@ def fill_amber_bloom_tile(img, ox, oy, w, h):
             img[oy + y][ox + x] = col
 
 def fill_mask_tile(img, ox, oy, w, h):
-    # First fill the whole 32x32 tile with carved bog wood
+    # Base: exact body bark grain so mask and head/body share one organic bark gradient
     fill_bark_tile(img, ox, oy, w, h, seed=211)
     # In (0..18, 0..20) relative to (ox, oy) (= original 9x10 mask * 2):
-    mw, mh = 18, 20
-    c_rim = (20, 14, 12)
-    c_wood_dark = (32, 23, 18)
-    c_wood_mid = (46, 33, 25)
-    c_wood_hi = (62, 45, 34)
-    c_blood_dark = (115, 10, 14)
-    c_blood_mid = (182, 16, 22)
-    c_eye_glow = (255, 42, 48)
-    c_eye_core = (255, 155, 120)
+    # Carved directly into the boss's bark face (no harsh black box frame):
+    # subtly lighter carved bark in the center blending into body bark at edges,
+    # larger hollow empty crimson eyes, and asymmetric weeping blood tears & drops.
+    c_fissure = (18, 13, 10)
+    c_dark = (30, 22, 17)
+    c_mid = (48, 36, 28)
+    c_hi = (70, 54, 41)
+    c_moss = (44, 66, 28)
 
+    mw, mh = 18, 20
     for y in range(mh):
         for x in range(mw):
+            # Subtle radial carved-face distinction that fades smoothly into the head's bark
+            nx = (x - (mw - 1) / 2.0) / (mw * 0.5)
+            ny = (y - (mh - 1) / 2.0) / (mh * 0.5)
+            radial = max(0.0, 1.0 - math.sqrt(nx * nx + ny * ny) * 0.85)
+
+            wave = math.sin(y * 0.35 + hash2(x // 3, 0, 217) * 4.0) * 1.0
+            ridge = math.sin((x + wave) * (math.pi / 3.2))
             n = hash2(x, y, 223)
-            border = min(x, y, mw - 1 - x, mh - 1 - y)
-            if border == 0:
-                col = c_rim
-            elif border == 1:
-                col = lerp_c(c_rim, c_wood_dark, 0.65)
+            gn = hash2(x, y // 2, 229)
+            edge_dist = min(x, y, mw - 1 - x, mh - 1 - y)
+            # Soft subtle carved bevel at edge instead of hard black box
+            edge_shade = -0.14 if edge_dist == 0 else (-0.06 if edge_dist == 1 else 0.0)
+            val = ridge * 0.40 + (gn - 0.5) * 0.32 + (n - 0.5) * 0.16 + radial * 0.22 + edge_shade
+
+            if val < -0.35:
+                col = c_fissure
+            elif val < -0.05:
+                col = lerp_c(c_fissure, c_dark, (val + 0.35) / 0.30)
+            elif val < 0.30:
+                col = lerp_c(c_dark, c_mid, (val + 0.05) / 0.35)
             else:
-                # Subtle carved cheek/brow contours & vertical wood grain
-                grain = math.sin(x * 1.15 + math.sin(y * 0.4)) * 0.35 + (n - 0.5) * 0.25
-                brow = math.exp(-((y - 5.5) ** 2) / 3.0) * 0.35
-                cheek = math.exp(-((y - 12.5) ** 2) / 5.0) * 0.25
-                t = max(0.0, min(1.0, 0.45 + grain * 0.3 + brow + cheek))
-                col = lerp_c(c_wood_dark, c_wood_mid, t) if t < 0.75 else lerp_c(c_wood_mid, c_wood_hi, (t - 0.75) / 0.25)
+                col = lerp_c(c_mid, c_hi, min(1.0, (val - 0.30) / 0.40))
 
-            # Weeping crimson cracks / blood channels beneath eyes (left eye ~ x=3..6, right eye ~ x=11..14)
-            # Eye sockets around y=6..10
-            for ex in (4.5, 12.5):
-                dx = (x - ex)
-                dy = (y - 7.5)
-                ed = math.sqrt((dx * 0.9) ** 2 + (dy * 0.75) ** 2)
-                if ed < 1.15:
-                    col = c_eye_core
-                elif ed < 2.2:
-                    col = lerp_c(c_eye_glow, c_eye_core, (2.2 - ed) / 1.05 * 0.4)
-                elif ed < 2.85:
-                    col = lerp_c(c_blood_mid, c_eye_glow, 0.5)
-                # Flowing tear/blood streams down from each eye
-                stream_x = ex + math.sin((y - 8) * 0.55) * 0.45
-                if y >= 9 and y <= 17 and abs(x - stream_x) < (1.25 if y < 14 else 0.9):
-                    fade = 1.0 - max(0.0, (y - 13) / 5.0)
-                    col = lerp_c(c_blood_dark, c_blood_mid, fade * (0.75 + 0.25 * n))
-                elif y >= 10 and y <= 15 and abs(x - (ex + (1.6 if ex < 8 else -1.6))) < 0.75:
-                    col = c_blood_dark
+            # Faint edge moss traces matching head/body moss bark
+            if edge_dist <= 1 and hash2(x, y, 251) > 0.80:
+                col = lerp_c(col, c_moss, 0.55)
+            # Subtle central vertical bark stress fissure on forehead/chin
+            if x in (8, 9) and (1 <= y <= 4 or 16 <= y <= 18) and hash2(x, y, 263) > 0.35:
+                col = lerp_c(c_fissure, col, 0.35)
 
-            # Carved forehead crack above bridge
-            if 2 <= y <= 6 and abs(x - (8.5 + math.sin(y * 0.8) * 0.5)) < 0.65:
-                col = c_rim
             img[oy + y][ox + x] = col
+
+    # Overlay larger hollow empty crimson eyes & weeping blood tears (no mouth/brows)
+    # Left eye aperture: x=3..6, y=6..8; Right eye aperture: x=11..14, y=6..8
+    overlay_rows = [
+        "                  ",  # 0
+        "                  ",  # 1
+        "                  ",  # 2
+        "                  ",  # 3
+        "                  ",  # 4
+        "  skkkks  skkkks  ",  # 5  soft dark carved socket top shadow
+        "  krRRrk  krRRrk  ",  # 6  upper hollow crimson eye
+        "  kREERk  kREERk  ",  # 7  wide cold empty red stare (4px wide)
+        "  kdRdvs  svdRdk  ",  # 8  lower socket bleeding out
+        "   drd       dr   ",  # 9  blood welling under eyes
+        "   rd        rd   ",  # 10
+        "   d r       dr   ",  # 11
+        "   rd        d    ",  # 12
+        "   dr        rd   ",  # 13
+        "    d        d    ",  # 14
+        "   r         r    ",  # 15
+        "   d         d    ",  # 16
+        "             r    ",  # 17
+        "                  ",  # 18
+        "                  ",  # 19
+    ]
+    overlay_pal = {
+        "s": ("blend", (14, 10, 8), 0.55),
+        "k": ("solid", (10, 6, 7)),
+        "v": ("solid", (36, 4, 7)),
+        "r": ("solid", (98, 8, 12)),
+        "d": ("solid", (152, 13, 17)),
+        "R": ("solid", (204, 17, 21)),
+        "E": ("solid", (240, 24, 26)),
+    }
+
+    for y, row in enumerate(overlay_rows):
+        assert len(row) == mw, f"Overlay row {y} length mismatch: {len(row)}"
+        for x, ch in enumerate(row):
+            if ch == " ":
+                continue
+            spec = overlay_pal[ch]
+            n = hash2(x, y, 277)
+            if spec[0] == "blend":
+                img[oy + y][ox + x] = lerp_c(img[oy + y][ox + x], spec[1], spec[2])
+            else:
+                base = spec[1]
+                if ch in ("r", "d"):
+                    j = (n - 0.5) * 10.0
+                    img[oy + y][ox + x] = clamp_rgb(base[0] + j, base[1] + j * 0.4, base[2] + j * 0.4)
+                else:
+                    img[oy + y][ox + x] = (base[0], base[1], base[2], 255)
 
 def fill_rose_petal_tile(img, ox, oy, w, h):
     c_border = (56, 20, 34)

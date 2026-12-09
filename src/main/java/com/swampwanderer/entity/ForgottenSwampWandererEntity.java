@@ -80,7 +80,7 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
     public static final DustParticleOptions BOG_SPORE = new DustParticleOptions(new Vector3f(0.18f, 0.42f, 0.16f), 1.4f);
     public static final DustParticleOptions ROOT_BROWN = new DustParticleOptions(new Vector3f(0.36f, 0.24f, 0.14f), 1.25f);
 
-    private static final int DEATH_ANIM_TICKS = 110;
+    private static final int DEATH_ANIM_TICKS = 114;
     private static final RawAnimation IDLE_P1_ANIM = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation IDLE_P2_ANIM = RawAnimation.begin().thenLoop("idle_phase2");
     private static final RawAnimation WALK_P1_ANIM = RawAnimation.begin().thenLoop("walk_phase1");

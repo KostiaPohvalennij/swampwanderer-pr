@@ -83,8 +83,8 @@ public class BossAbilityExecutor {
         int remaining = this.boss.getActiveAbilityTicks();
         int elapsed = skill.durationTicks - remaining;
 
-        if (elapsed < 14) {
-            // Wind-up crouch & aim (0.0s .. 0.70s)
+        if (elapsed < 16) {
+            // Wind-up crouch & aim (0.0s .. 0.80s)
             if (elapsed == 0) {
                 this.boss.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.6f);
                 this.boss.playSound(SoundEvents.WOOD_BREAK, 1.3f, 0.7f);
@@ -100,8 +100,8 @@ public class BossAbilityExecutor {
                 sl.sendParticles(ForgottenSwampWandererEntity.CRIMSON_GLINT, this.boss.getX(), this.boss.getY() + 1.2, this.boss.getZ(), 3, 0.4, 0.2, 0.4, 0.02);
                 sl.sendParticles(ForgottenSwampWandererEntity.AMBER_GLINT, this.boss.getX(), this.boss.getY() + 1.2, this.boss.getZ(), 3, 0.4, 0.2, 0.4, 0.02);
             }
-        } else if (elapsed < 28) {
-            // High-speed impale dash (0.70s .. 1.40s)
+        } else if (elapsed < 31) {
+            // High-speed impale dash (0.80s .. 1.55s)
             if (elapsed < 18 && this.boss.impaledTarget == null && target != null && target.isAlive()) {
                 Vec3 pred = target.position().add(target.getDeltaMovement().multiply(3.0, 0.0, 3.0));
                 Vec3 flat = new Vec3(pred.x - this.boss.getX(), 0.0, pred.z - this.boss.getZ());
@@ -140,7 +140,7 @@ public class BossAbilityExecutor {
                 this.boss.impaledTarget.hurtMarked = true;
             }
         } else {
-            // Deceleration & release (1.40s .. 1.75s)
+            // Deceleration & release (1.55s .. 1.95s)
             this.boss.noPhysics = false;
             this.boss.setDeltaMovement(0.0, this.boss.getDeltaMovement().y, 0.0);
             if (this.boss.impaledTarget != null) {
