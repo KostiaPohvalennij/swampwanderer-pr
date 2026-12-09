@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Custom Progression & Stats System (`com.swampwanderer.progression`, `com.swampwanderer.client`, `EpicFightSkillBridge`)**:
+  - Full-screen FTB Quests-inspired progression UI integrated into the player inventory tabs (`Інвентар` / `Пасивні` / `Активні`) and keybind (`key.swampwanderer.progression`).
+  - **Passive Stats** (`HEALTH`, `STAMINA`, `MANA`) in 3 vertical columns with progressive late-level scaling (`ProgressionConfig`, `PassiveStat`), separate passive/active point pools, and Iron's Spellbooks / Epic Fight attribute support.
+  - **Active Combat Skills** (`EpicFightSkillBridge`) covering **Epic Fight** and **Weapons of Miracles** across `Dodge`, `Guard`, `Mover`, and `Identity` (`34` skills total).
+  - **Interactive Tree Editor** (`✎`) for drag-and-drop node positioning, parent linking, right-click context menu, per-skill availability modes (`LEARNABLE`, `STARTER_LEARNED`, `ALWAYS_ACTIVE`, `DISABLED`), `coexist` toggle, and custom incompatibility pairs.
+  - **Dev Configuration Screen** (`ProgressionDevScreen`) and `/swampprogression` command (`ProgressionCommand`) persisted to `config/swampwanderer-progression.json`.
+  - Bundled Ukrainian localization (`uk_ua.json`) for SwampWanderer UI/tooltips, Epic Fight, and Weapons of Miracles skills, plus `en_us.json` parity.
+  - Documented modpack dependency changes in `docs/MODPACK_MODS.md` (`WeaponsOfMiracles-2.0.178`, `Controlling-19.0.7`, `Searchables-1.0.2`, removal of `epicfight-skilltree`).
+
+### Fixed
+- Guarded `EpicFightClientCompat` against null joint poses and singular `OpenMatrix4f` matrices to prevent client render crashes.
+
 ### Changed
 - Rebalanced **Forgotten Swamp Wanderer** skill cooldowns, post-Phase-2 transition window (`20 → 60` ticks), `SAKURA_BLOOM` restriction to Phase 2, and cooldown-aware `triggerRangedPunish` / `triggerComboBreaker` (PR #1 by `@KostiaPohvalennij`).
 - Rebalanced **Explosive Lotus Bud** (`ExplosiveBudEntity`): reduced detonation magic damage (`35 → 25`) and fuse duration (`120 → 100` ticks) (PR #1).

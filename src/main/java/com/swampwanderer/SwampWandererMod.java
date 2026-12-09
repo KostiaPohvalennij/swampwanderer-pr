@@ -42,6 +42,9 @@ import com.swampwanderer.client.ForgottenSwampWandererRenderer;
 import com.swampwanderer.client.SimpleProjectileRenderer;
 import com.swampwanderer.client.TwinBogIronFangsOffhandRenderer;
 import com.swampwanderer.client.TwinBogIronFangsRenderer;
+import com.swampwanderer.compat.EpicFightSkillBridge;
+import com.swampwanderer.progression.ProgressionAttachments;
+import com.swampwanderer.progression.ProgressionNetwork;
 import com.swampwanderer.effect.RootStunEffect;
 import com.swampwanderer.entity.ExplosiveBudEntity;
 import com.swampwanderer.entity.ForgottenSwampWandererEntity;
@@ -110,9 +113,12 @@ public class SwampWandererMod {
         ENTITIES.register(modBus);
         MOB_EFFECTS.register(modBus);
         TABS.register(modBus);
+        ProgressionAttachments.register(modBus);
         modBus.addListener(this::registerAttributes);
+        modBus.addListener(ProgressionNetwork::registerPayloads);
         if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
             com.swampwanderer.compat.EpicFightCompat.register(modBus);
+            EpicFightSkillBridge.registerCombatHooks();
         }
     }
 
