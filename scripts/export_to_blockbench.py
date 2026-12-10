@@ -226,7 +226,7 @@ def build_bbmodel(name: str, geo_path: str, tex_path: str, anim_path: str, out_p
                 "layers_enabled": False,
                 "sync_to_project": "",
                 "render_mode": "default",
-                "render_sides": "auto",
+                "render_sides": "double" if name == "queen_bee" else "auto",
                 "frame_time": 1,
                 "frame_order_type": "loop",
                 "frame_order": "",
@@ -263,6 +263,15 @@ def main():
         anim_path=os.path.join(res, "animations", "entity", "explosive_bud.animation.json"),
         out_path=os.path.join(bb_dir, "explosive_bud_all_anims.bbmodel"),
     )
+    queen_geo = os.path.join(res, "geo", "entity", "queen_bee.geo.json")
+    if os.path.exists(queen_geo):
+        build_bbmodel(
+            name="queen_bee",
+            geo_path=queen_geo,
+            tex_path=os.path.join(res, "textures", "entity", "queen_bee.png"),
+            anim_path=os.path.join(res, "animations", "entity", "queen_bee.animation.json"),
+            out_path=os.path.join(bb_dir, "queen_bee_all_anims.bbmodel"),
+        )
 
 
 if __name__ == "__main__":
