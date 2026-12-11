@@ -34,23 +34,27 @@ public final class EpicFightClientCompat {
         }
         int rootId = rootJoint.getId();
         int headId = headJoint.getId();
-        if (rootId < 0 || rootId >= poses.length || headId < 0 || headId >= poses.length) {
+        if (rootId < 0 || rootId >= poses.length || headId < 0 || headId >= poses.length
+            || poses[rootId] == null || poses[headId] == null) {
             return false;
         }
 
         OpenMatrix4f mCur = new OpenMatrix4f(poses[rootId])
             .translate(0.0f, 0.75f, 0.0f)
             .scale(new Vec3f(-1.0f, -1.0f, 1.0f));
-        OpenMatrix4f mCurInv = OpenMatrix4f.invert(mCur, null);
-        if (mCurInv == null) {
+        float det = mCur.determinant();
+        // Epic Fight's OpenMatrix4f.invert(src, null) NPEs on singular matrices because it calls
+        // dest.setIdentity() without allocating dest when determinant == 0; fall back to vanilla head.
+        if (!Float.isFinite(det) || Math.abs(det) < 1.0e-6f) {
             return false;
         }
+        OpenMatrix4f mCurInv = OpenMatrix4f.invert(mCur, new OpenMatrix4f());
 
         OpenMatrix4f mWant = new OpenMatrix4f()
             .scale(new Vec3f(-1.0f, -1.0f, 1.0f))
             .mulFront(poses[headId])
             .translate(0.0f, 0.02f, 0.0f);
-        OpenMatrix4f mDelta = OpenMatrix4f.mul(mCurInv, mWant, null);
+        OpenMatrix4f mDelta = OpenMatrix4f.mul(mCurInv, mWant, new OpenMatrix4f());
         MathUtils.mulStack(poseStack, mDelta);
         return true;
     }

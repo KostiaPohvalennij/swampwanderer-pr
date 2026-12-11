@@ -10,6 +10,9 @@ description='''
 Adds the Forgotten Swamp Wanderer boss and the Twin Rusted Bog-Iron Fangs dual-wielded weapon.
 '''
 
+[[mixins]]
+config="swampwanderer.mixins.json"
+
 [[dependencies.swampwanderer]]
     modId="neoforge"
     type="required"

@@ -42,6 +42,10 @@ import com.swampwanderer.client.ForgottenSwampWandererRenderer;
 import com.swampwanderer.client.SimpleProjectileRenderer;
 import com.swampwanderer.client.TwinBogIronFangsOffhandRenderer;
 import com.swampwanderer.client.TwinBogIronFangsRenderer;
+import com.swampwanderer.compat.EpicFightSkillBridge;
+import com.swampwanderer.progression.ProgressionAttachments;
+import com.swampwanderer.progression.ProgressionNetwork;
+import com.swampwanderer.effect.QuenShieldEffect;
 import com.swampwanderer.effect.RootStunEffect;
 import com.swampwanderer.entity.ExplosiveBudEntity;
 import com.swampwanderer.entity.ForgottenSwampWandererEntity;
@@ -89,6 +93,7 @@ public class SwampWandererMod {
     public static final DeferredRegister<MobEffect> MOB_EFFECTS = DeferredRegister.create((Registry)BuiltInRegistries.MOB_EFFECT, (String)"swampwanderer");
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create((ResourceKey)Registries.CREATIVE_MODE_TAB, (String)"swampwanderer");
     public static final DeferredHolder<MobEffect, RootStunEffect> ROOT_STUN = MOB_EFFECTS.register("root_stun", RootStunEffect::new);
+    public static final DeferredHolder<MobEffect, QuenShieldEffect> QUEN_SHIELD = MOB_EFFECTS.register("quen_shield", QuenShieldEffect::new);
     public static final DeferredHolder<EntityType<?>, EntityType<ForgottenSwampWandererEntity>> FORGOTTEN_SWAMP_WANDERER = ENTITIES.register("forgotten_swamp_wanderer", () -> EntityType.Builder.of(ForgottenSwampWandererEntity::new, (MobCategory)MobCategory.MONSTER).sized(1.35f, 3.0f).clientTrackingRange(10).build("forgotten_swamp_wanderer"));
     public static final DeferredHolder<EntityType<?>, EntityType<ToxicGlobEntity>> TOXIC_GLOB = ENTITIES.register("toxic_glob", () -> EntityType.Builder.<ToxicGlobEntity>of(ToxicGlobEntity::new, MobCategory.MISC).sized(0.55f, 0.55f).clientTrackingRange(8).updateInterval(2).build("toxic_glob"));
     public static final DeferredHolder<EntityType<?>, EntityType<PetalProjectileEntity>> PETAL_PROJECTILE = ENTITIES.register("petal_projectile", () -> EntityType.Builder.<PetalProjectileEntity>of(PetalProjectileEntity::new, MobCategory.MISC).sized(0.6f, 0.45f).clientTrackingRange(8).updateInterval(2).build("petal_projectile"));
@@ -110,9 +115,15 @@ public class SwampWandererMod {
         ENTITIES.register(modBus);
         MOB_EFFECTS.register(modBus);
         TABS.register(modBus);
+        ProgressionAttachments.register(modBus);
         modBus.addListener(this::registerAttributes);
+        modBus.addListener(ProgressionNetwork::registerPayloads);
         if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
             com.swampwanderer.compat.EpicFightCompat.register(modBus);
+            EpicFightSkillBridge.registerCombatHooks();
+        }
+        if (com.swampwanderer.compat.IronsSpellbooksCompat.isLoaded()) {
+            com.swampwanderer.compat.IronsSpellbooksCompat.registerCombatHooks();
         }
     }
 
