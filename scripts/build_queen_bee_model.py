@@ -76,23 +76,27 @@ def build_queen_bee_texture():
     W, H = 64, 64
     img = [[(0, 0, 0, 0) for _ in range(W)] for _ in range(H)]
 
-    # --- Exact HEX Palette from Technical Specification ---
-    SKIN_BASE = hex_rgba("#E5BEA6")
-    SKIN_SH = hex_rgba("#C4967D")
-    SKIN_HI = hex_rgba("#F2D2BD")
-    BLUSH = hex_rgba("#DCA28E")
-    NOSE = hex_rgba("#C89D84")
-    MOUTH = lerp_c(SKIN_BASE, hex_rgba("#B87A68"), 0.38)  # Delicate soft peach-rose hint (never dark/heavy)
-    BROW = hex_rgba("#8D6E63")   # Exact spec light-ash-brown eyebrow
+    # --- Refined Concept Palette: Warm Peach Skin with Rich Terracotta Cast Shadows & Golden-Wheat Blonde Hair ---
+    SKIN_HI = hex_rgba("#ECCBAE")       # Soft sunlit center forehead, nose bridge, shin & knuckle highlight
+    SKIN_BASE = hex_rgba("#E4C0A6")     # Warm creamy-peach main skin tone
+    SKIN_MID_SH = hex_rgba("#D4A78B")   # Soft peach-tan contour (temples, outer cheeks, lower chin)
+    SKIN_JAW_SH = hex_rgba("#C2957A")   # Rounded jawline & cylindrical limb edge shadow
+    SKIN_SH = hex_rgba("#B68B6E")       # Rich warm cast shadow (under bangs, under cuffs, upper calves)
+    SKIN_DEEP_AO = hex_rgba("#8E644D")  # Deep head-cast shadow on upper neck & deep under-skirt AO
+    BLUSH = hex_rgba("#E0A587")         # Warm apricot-rose cheek blush
+    NOSE = hex_rgba("#CFA084")          # Delicate soft peach-tan 2x1 nose shadow (y02 sampled #DAAF90)
+    MOUTH = hex_rgba("#B4775D")         # Expressive dark rosy-terracotta lips matching concept (#C38A6C / #B4775D)!
+    BROW = hex_rgba("#855E4B")
 
     EYE_AMBER = hex_rgba("#9E4700")
     EYE_GOLD = hex_rgba("#FFB300")
-    EYE_GOLD_HI = hex_rgba("#FFD54F")
-    EYE_WHITE = hex_rgba("#FFF8E1")
+    EYE_GOLD_HI = hex_rgba("#FFD95A")
+    EYE_WHITE = hex_rgba("#FFF8E6")
 
-    HAIR_BASE = hex_rgba("#E6CE9A")
-    HAIR_SH = hex_rgba("#C2A46B")
-    HAIR_HI = hex_rgba("#F7E8C3")
+    HAIR_HI = hex_rgba("#F3DDA8")       # Warm sunlit cream-gold highlight
+    HAIR_BASE = hex_rgba("#E3CA96")     # Honey-wheat blonde base
+    HAIR_SH = hex_rgba("#C9AE7A")       # Golden-sand strand shadow
+    HAIR_ROOT = hex_rgba("#AD8F5E")     # Deep caramel-sand hair parting & root AO
 
     WREATH_DARK = hex_rgba("#2E4A1C")
     WREATH_MID = hex_rgba("#4A7031")
@@ -134,159 +138,207 @@ def build_queen_bee_texture():
     WING_VEIN = hex_rgba("#8D6E63", 248)
     WING_EDGE = hex_rgba("#6D4C41", 252)
 
-    # 1. (0, 0, 12, 12): Head Front (12x12 exact pixel grid matching concept3_face_full.png & Section 3!)
-    # Eyes at rows 6..7 (rows 5..6 from bottom — strictly below top half, 5 rows of forehead/bangs above!)
+    # 1. (0, 0, 12, 11): Head Front — 12x11 Squarer Chibi Proportion matching uploaded concept close-up 1:1!
+    # - Asymmetric diagonal blonde curtain bangs on forehead + crown leaf accents
+    # - High-contrast dark espresso 2x1 eyebrows (#3F2415) + crisp outer upper eyelashes (#47291A)
+    # - Eyes lowered by 1 full row (rows 6..7 out of 0..10 -> only 3 rows below eyes!)
+    # - Zero nose, unchanged 2x1 expressive rosy-terracotta mouth (#B4775D) at row 9, 1 clean chin row at row 10
+    # Note: Blockbench 'north' maps u=0 to viewer's left and u=11 to viewer's right!
     head_front = [
-        "hHhhsHHshHhh",  # 0  top parted hair crown
-        "hhHhsFFshHhh",  # 1  parted bangs peak
-        "hHhsFFFFshHh",  # 2  open forehead highlight (#F2D2BD)
-        "hhsFFFFFFshh",  # 3  forehead
-        "hsSFFFFFFSsh",  # 4  wide warm forehead
-        "hSbbSSSSbbSh",  # 5  thin 2x1 eyebrows (#8D6E63) above 2x2 eyes
-        "hlWASSSSAWlh",  # 6  upper 2x2 eye: outer white spark (#FFF8E1) + inner dark amber (#9E4700)
-        "hScGSSSSGcSh",  # 7  lower 2x2 eye: warm gold glow + bright honey gold (#FFB300/#FFD54F)
-        "hBpSSnnSSpBh",  # 8  1 row below eyes: outer blush (#DCA28E) + 2x1 nose (#C89D84)
-        "hSSSSSSSSSSh",  # 9  clean warm skin philtrum
-        "hSSSSmmSSSSh",  # 10 2 rows below nose/eyes: subtle muted peach mouth (#C68B78)
-        "ssSSSSSSSSss",  # 11 1px warm chin bottom with soft corner shading
+        "hshghHsgMhhg",  # 00  top crown blonde hair + tucked green leaf tips
+        "mMdhhHrHhdmM",  # 01  outer 3-col wreath + high asymmetric blonde part (part root 'r' at col 6!)
+        "mdhHhcjcHhdm",  # 02  outer 2-col wreath + thick diagonal blonde bangs + warm V-part shadow
+        "hHHhcdddchHH",  # 03  thick 4-col/3-col bright blonde curtain bangs sweeping across upper forehead!
+        "hHcjSFFFSchH",  # 04  2-col side bangs + diagonal warm cast-shadow right above brows -> lit forehead
+        "HcbbSFFSbbch",  # 05  rich dark espresso 2x1 eyebrows ('bb' #3F2415) framed by warm temple shadow 'c'
+        "hlwAdFFdAwlh",  # 06  lowered upper eye: dark outer lash 'l' + shaded upper sclera 'w' + rich burnt-amber iris 'A'
+        "hjWGdSSdGWjh",  # 07  lowered lower eye: temple contour 'j' + pure white sclera 'W' + bright honey-gold iris 'G'
+        "hBpSSSSSSpBh",  # 08  warm apricot cheek blush + smooth clean face skin (NO nose!)
+        "sdSSSmmSSSds",  # 09  unchanged 2x1 expressive mouth ('mm' #B4775D)!
+        "hjdSSSSSSdjh",  # 10  clean 1-row sculpted chin (makes head squarer & eyes sit lower!)
     ]
     pal_face = {
         "h": HAIR_BASE,
         "H": HAIR_HI,
         "s": HAIR_SH,
+        "r": hex_rgba("#AD8263"),
         "F": SKIN_HI,
         "S": SKIN_BASE,
-        "d": SKIN_SH,
-        "b": BROW,
-        "l": hex_rgba("#6D4C41"),
-        "W": EYE_WHITE,
-        "A": EYE_AMBER,
-        "G": EYE_GOLD,
-        "c": EYE_GOLD_HI,
+        "d": SKIN_MID_SH,
+        "j": SKIN_JAW_SH,
+        "c": SKIN_SH,
+        "b": hex_rgba("#3F2415"),       # Crisp dark espresso eyebrow matching concept (#3E2415 / #442713)!
+        "l": hex_rgba("#47291A"),       # Crisp dark espresso outer upper eyelash!
+        "w": hex_rgba("#EAD8C3"),       # Soft lid-shaded upper sclera
+        "W": hex_rgba("#FCFBF5"),       # Pure bright lower sclera
+        "A": hex_rgba("#C86D01"),       # Rich burnt-amber upper iris
+        "G": hex_rgba("#F4B220"),       # Glowing honey-gold lower iris
         "B": BLUSH,
-        "p": lerp_c(SKIN_BASE, BLUSH, 0.5),
-        "n": NOSE,
-        "m": MOUTH,
+        "p": lerp_c(SKIN_BASE, BLUSH, 0.55),
+        "m": MOUTH,                     # Unchanged mouth color (#B4775D)!
+        "g": WREATH_HI,
+        "M": WREATH_MID,
+        "d_w": WREATH_DARK,
     }
+    pal_face["m_w"] = WREATH_MID
+    # Map 'm' to MOUTH on row 9 and WREATH_MID on rows 1..2
     for y, row in enumerate(head_front):
         for x, ch in enumerate(row):
-            col = pal_face[ch]
-            if y == 11 and ch == "S":
-                col = lerp_c(SKIN_BASE, SKIN_SH, 0.35)
-            img[y][x] = col
+            if y <= 2 and ch == "m":
+                img[y][x] = WREATH_MID
+            elif y <= 2 and ch == "d":
+                img[y][x] = WREATH_DARK
+            else:
+                img[y][x] = pal_face[ch]
 
-    # 2. (12, 0, 12, 12): Head Side (cheek skin at front 3 cols -> layered vertical blonde strands)
-    for y in range(12):
+    # 2. (12, 0, 12, 11): Head Side (12x11 squarer head side)
+    for y in range(11):
         for x in range(12):
             if x <= 2 and y >= 4:
-                img[y][12 + x] = SKIN_SH if y == 11 else (SKIN_BASE if x < 2 else HAIR_SH)
+                if y == 10 or x == 2:
+                    img[y][12 + x] = SKIN_SH if y >= 9 else SKIN_MID_SH
+                else:
+                    img[y][12 + x] = SKIN_BASE
             else:
                 stripe = (x + (y // 4)) % 3
                 base = HAIR_HI if (y <= 1 or stripe == 0) else (HAIR_BASE if stripe == 1 else HAIR_SH)
-                if y == 11:
-                    base = lerp_c(base, HAIR_SH, 0.5)
+                if y == 10:
+                    base = lerp_c(base, HAIR_ROOT, 0.5)
                 img[y][12 + x] = base
 
-    # 3. (24, 0, 12, 12): Head Back (vertical blonde hair strands)
-    for y in range(12):
+    # 3. (24, 0, 12, 11): Head Back (12x11 vertical golden-wheat hair strands)
+    for y in range(11):
         for x in range(12):
             stripe = x % 4
             base = HAIR_HI if stripe == 1 else (HAIR_SH if stripe == 3 else HAIR_BASE)
             if y == 0:
                 base = lerp_c(base, HAIR_HI, 0.45)
-            elif y >= 10:
-                base = lerp_c(base, HAIR_SH, 0.4)
+            elif y >= 9:
+                base = lerp_c(base, HAIR_ROOT, 0.45)
             img[y][24 + x] = base
 
-    # 4. (36, 0, 12, 12): Head Top (+15% top highlight + center parting)
+    # 4. (36, 0, 12, 12): Head Top (+15% top highlight + warm caramel center parting)
     for y in range(12):
         for x in range(12):
             if x in (5, 6):
-                img[y][36 + x] = HAIR_SH if y < 6 else HAIR_BASE
+                img[y][36 + x] = HAIR_ROOT if y < 7 else HAIR_SH
             else:
                 stripe = x % 3
                 img[y][36 + x] = HAIR_HI if stripe != 2 else HAIR_BASE
 
-    # 5. (48, 0, 12, 12): Head Bottom & Neck (-20% under-chin AO shadow #C4967D)
+    # 5. (48, 0, 12, 12): Head Bottom & Sculpted Neck (deep warm head-cast shadow #8E644D -> #B68B6E -> #D4A78B!)
     for y in range(12):
         for x in range(12):
-            t = 0.25 if y < 4 else 0.65
-            img[y][48 + x] = lerp_c(SKIN_SH, SKIN_BASE, t * 0.45)
+            edge_ao = 0.25 if x in (0, 11) else 0.0
+            if y <= 3:
+                col = lerp_c(SKIN_DEEP_AO, SKIN_SH, y / 4.0 * 0.6)
+            elif y <= 7:
+                col = lerp_c(SKIN_SH, SKIN_MID_SH, (y - 3) / 4.0)
+            else:
+                col = lerp_c(SKIN_MID_SH, SKIN_BASE, (y - 7) / 4.0)
+            if edge_ao > 0:
+                col = lerp_c(col, SKIN_DEEP_AO, edge_ao)
+            img[y][48 + x] = col
 
-    # 6. (0, 12, 12, 4): 3D Green Leaf Wreath Band (inflate: 0.45, organic waving leaves + dark contour)
+    # 6. (0, 12, 12, 2): 3D Green Leaf Wreath Side/Back Band & (0, 60, 12, 2): Dedicated Non-Overlapping Front Wreath!
+    # Wide 6-col/8-col front opening so the diagonal blonde curtain bangs sweep cleanly up to the crown 1:1 like the art!
     wreath_rows = [
-        "..dH..d..Hd.",
         "dHmMdHmMdHmM",
         "mMdHmMdHmMdH",
-        ".d..dH..d..d",
+    ]
+    wreath_front_rows = [
+        "HMd......dMH",
+        "md........dm",
     ]
     w_pal = {".": (0, 0, 0, 0), "d": WREATH_DARK, "m": WREATH_MID, "H": WREATH_HI, "M": lerp_c(WREATH_MID, WREATH_HI, 0.5)}
     for y, row in enumerate(wreath_rows):
         for x, ch in enumerate(row):
             img[12 + y][x] = w_pal[ch]
+    for y, row in enumerate(wreath_front_rows):
+        for x, ch in enumerate(row):
+            img[60 + y][x] = w_pal[ch]
 
-    # 7. (12, 12, 4, 10): Cheek-Framing Front Side Hair Locks (width 2px, stops at collarbone!)
-    for y in range(10):
-        for x in range(4):
-            if y == 9 and x in (0, 3):
-                continue
-            col = HAIR_HI if x == 1 else (HAIR_SH if x == 3 else HAIR_BASE)
-            if y >= 8:
-                col = lerp_c(col, HAIR_HI, 0.35)
-            img[12 + y][12 + x] = col
+    # 7. (12, 12, 4, 10): Sleek Face-Framing Side Locks & Collarbone Strands (tapered golden-wheat locks!)
+    lock_rows = [
+        "sHHh",
+        "sHHh",
+        "hHHs",
+        "hHhs",
+        "hHhs",
+        "sHhs",
+        "sHhs",
+        "shhr",
+        ".hhs",
+        ".hs.",
+    ]
+    lk_pal = {".": (0, 0, 0, 0), "H": HAIR_HI, "h": HAIR_BASE, "s": HAIR_SH, "r": HAIR_ROOT}
+    for y, row in enumerate(lock_rows):
+        for x, ch in enumerate(row):
+            img[12 + y][12 + x] = lk_pal[ch]
 
-    # 8. (16, 12, 12, 12): 3D Back Hair Drape (inflate: 0.35, stepped bottom edge differing by 1-2 px!)
-    step_heights = [9, 10, 11, 10, 11, 9, 11, 10, 11, 10, 11, 9]
+    # 8. (16, 12, 12, 12): Clean Bob Haircut ("Карешка") Back & Side Layer (sleek strands + neat layered bob tips at bottom!)
+    bob_tip_cut = [10, 11, 11, 10, 11, 11, 11, 11, 10, 11, 11, 10]
     for y in range(12):
         for x in range(12):
-            if y > step_heights[x]:
+            if y > bob_tip_cut[x]:
                 continue
             stripe = x % 3
             col = HAIR_HI if stripe == 1 else (HAIR_SH if stripe == 2 else HAIR_BASE)
-            if y == step_heights[x]:
-                col = lerp_c(col, HAIR_SH, 0.35)
+            if y == bob_tip_cut[x]:
+                col = lerp_c(col, HAIR_ROOT, 0.50)  # Neat shaded bob cut line at nape!
+            elif y == bob_tip_cut[x] - 1:
+                col = lerp_c(col, HAIR_SH, 0.25)
             elif y <= 1:
-                col = lerp_c(col, HAIR_HI, 0.3)
+                col = lerp_c(col, HAIR_HI, 0.30)
             img[12 + y][16 + x] = col
 
-    # 9. (28, 12, 10, 11): Torso Front (Emerald #2D5A36 + V-neck + #4E342E center lacing + flat collarbone hair tips + AO)
+    # 9. (28, 12, 10, 12): Torso Front (10x12 — Deep Stepped V-Neck Collar + Narrow 2px Brown Center + Sculpted Emerald Bust Cups!)
+    # Matches scratch/concept_lips_collar_bust.png pixel-for-pixel!
     torso_front = [
-        "tHdsSSsdHt",  # 0  collarbone V-neck + subtle flat hair tip at cols 1,8
-        "tHdSSSSdHt",  # 1  warm skin V-neck
-        "thddSSddht",  # 2  dark green V-collar rim
-        "TTtLLLLtTT",  # 3  upper chest highlight (#437A4E) + brown center lacing (#4E342E)
-        "TTtlLLltTT",  # 4  bust highlight
-        "tttlLLlttt",  # 5  mid emerald (#2D5A36)
-        "dddlLLlddd",  # 6  under-bust -20% AO (#1E3F24)
-        "tttlLLlttt",  # 7
-        "tttlLLlttt",  # 8
-        "dddlLLlddd",  # 9  above-belt AO
-        "ddddlllddd",  # 10 waist seam AO
+        "dHraaaarHd",  # 0  Y=23.7 under jaw: sleek 1px blonde lock + dark V-collar rim (#3A291B) + deep neck AO (#96725B)
+        "tHrnSSnrHt",  # 1  blonde lock + dark V-collar rim + warm shaded neck (#C2987D -> #E3BEA0)
+        "tHtrSSrtHt",  # 2  emerald shoulder + blonde lock + stepped V-collar + lit collarbone skin
+        "thtrSSrtht",  # 3  deep V-neckline tapering down toward chest
+        "thTTllTTht",  # 4  V-collar meets narrow 2px brown center (#42291D) + top bust cup highlight!
+        "ThTTLLTThT",  # 5  full sunlit emerald bust cups (#4F6E40) + 2px lit brown center (#5B3D2B) + sleek 1px lock
+        "tsttLLttst",  # 6  rounded mid-cup emerald (#3B5432) + shaded lock
+        "dpddllddpd",  # 7  rounded lower-cup contour (#263822) + tapered lock tips (#967E5E)
+        "DDDDkkDDDD",  # 8  crisp continuous under-bust shadow (#192519 / #24150E) sculpting the bust!
+        "ddddkkdddd",  # 9  smooth dark forest ribcage below bust (no bright patches!)
+        "dDDDkkDDDd",  # 10 tapered waist shadow above belt
+        "DDDDkkDDDD",  # 11 belt seam AO
     ]
     t_pal = {
-        "t": TUNIC_BASE,
-        "T": TUNIC_HI,
-        "d": TUNIC_SH,
-        "L": LACING,
-        "l": LACING_SH,
-        "S": SKIN_BASE,
-        "s": SKIN_SH,
-        "H": HAIR_HI,
-        "h": HAIR_BASE,
+        "T": hex_rgba("#4D6A3E"),
+        "t": hex_rgba("#395231"),
+        "d": hex_rgba("#263822"),
+        "D": hex_rgba("#1B271B"),
+        "r": hex_rgba("#3A291B"),
+        "L": hex_rgba("#5B3D2B"),
+        "l": hex_rgba("#42291D"),
+        "k": hex_rgba("#26160F"),
+        "a": hex_rgba("#96725B"),
+        "n": hex_rgba("#C2987D"),
+        "S": hex_rgba("#E3BEA0"),
+        "H": hex_rgba("#EDD4A2"),
+        "h": hex_rgba("#D8BE8B"),
+        "s": hex_rgba("#B89D6F"),
+        "p": hex_rgba("#967E5E"),
     }
     for y, row in enumerate(torso_front):
         for x, ch in enumerate(row):
             img[12 + y][28 + x] = t_pal[ch]
 
-    # 10. (38, 12, 10, 11): Torso Back & Sides
-    for y in range(11):
+    # 10. (38, 12, 10, 12): Torso Back & Sides (smooth fabric shading, ZERO flat bright-green top strip!)
+    for y in range(12):
         for x in range(10):
-            if y <= 1:
-                col = TUNIC_HI
-            elif y >= 9 or x in (0, 9):
+            if y == 0 or y >= 10 or x in (0, 9):
                 col = TUNIC_SH
+            elif x in (4, 5):
+                col = lerp_c(TUNIC_BASE, TUNIC_SH, 0.45)
             else:
-                col = lerp_c(TUNIC_BASE, TUNIC_SH, 0.25 if x in (4, 5) else 0.0)
+                t_v = 1.0 - (y / 11.0) * 0.45
+                col = lerp_c(TUNIC_SH, TUNIC_BASE, t_v)
             img[12 + y][38 + x] = col
 
     # 11. (48, 12, 10, 5): Leather Corset Belt (inflate: 0.25, #4A3222 + #362216 folds/buckle)
@@ -444,13 +496,16 @@ def build_queen_bee_texture():
         for x, ch in enumerate(row):
             img[24 + y][50 + x] = bk_pal[ch]
 
-    # 18. (0, 44, 5, 15): Arm Base (Green Sleeve -> Bare Hand)
+    # 18. (0, 44, 5, 15): Arm Base (Green Sleeve -> Warm Cuff-Cast Shadow -> Sculpted Hand)
     for y in range(15):
         for x in range(5):
             if y < 11:
                 col = TUNIC_SH if (y <= 1 or x in (0, 4)) else TUNIC_BASE
+            elif y == 11:
+                # Warm cast shadow right below the leather cuff!
+                col = SKIN_SH if x in (0, 4) else SKIN_JAW_SH
             else:
-                col = SKIN_SH if x == 0 else (SKIN_HI if x == 2 else SKIN_BASE)
+                col = SKIN_JAW_SH if x in (0, 4) else (SKIN_HI if (x == 2 and y >= 13) else SKIN_BASE)
             img[44 + y][x] = col
 
     # 19. (6, 44, 5, 7): 3D Leather Forearm Bracer/Cuff (inflate: 0.2, jagged top edge #4E342E)
@@ -461,17 +516,24 @@ def build_queen_bee_texture():
             col = BELT_SH if y in (0, 6) else (BARK_HI if x == 2 else LACING)
             img[44 + y][6 + x] = col
 
-    # 20. (12, 44, 6, 18): Leg Base (Dark green under-skirt shorts top -> AO -> Peach Skin -> Boot Base)
+    # 20. (12, 44, 6, 18): Leg Base (Under-skirt shorts -> Rich Skirt-Cast Shadow Gradient -> Sculpted Calves -> Boots)
     for y in range(18):
         for x in range(6):
             if y <= 2:
-                img[44 + y][12 + x] = TUNIC_SH  # Dark forest under-skirt shorts at hip joint so raw skin never pokes out!
+                img[44 + y][12 + x] = TUNIC_SH
             elif y >= 15:
                 img[44 + y][12 + x] = BARK_BASE if y < 17 else BARK_SH
             elif y <= 4:
-                img[44 + y][12 + x] = scale_rgb(SKIN_SH, 0.88)
+                img[44 + y][12 + x] = SKIN_DEEP_AO if y == 3 else SKIN_SH
+            elif y <= 6:
+                img[44 + y][12 + x] = SKIN_SH if x in (0, 5) else SKIN_JAW_SH
+            elif y == 7:
+                img[44 + y][12 + x] = SKIN_JAW_SH if x in (0, 5) else SKIN_MID_SH
+            elif y == 14:
+                # Subtle warm ankle shadow right above boot rim
+                img[44 + y][12 + x] = SKIN_SH if x in (0, 5) else SKIN_MID_SH
             else:
-                col = SKIN_SH if x in (0, 5) else (SKIN_HI if x in (2, 3) else SKIN_BASE)
+                col = SKIN_JAW_SH if x in (0, 5) else (SKIN_MID_SH if x in (1, 4) and y <= 9 else (SKIN_HI if x in (2, 3) else SKIN_BASE))
                 img[44 + y][12 + x] = col
 
     # 21. (19, 44, 6, 4): 3D Boot Cuff (inflate: 0.08, #3E2723)
@@ -484,13 +546,13 @@ def build_queen_bee_texture():
             else:
                 img[44 + y][19 + x] = BARK_BASE
 
-    # 22. (26, 44, 4, 3): Pointed Elf Ear (darkened at base -> bright tip)
+    # 22. (26, 44, 4, 3): Pointed Elf Ear (rich warm inner concha shadow -> sunlit elven tip!)
     ear_rows = [
-        "sSHH",
-        "sSSH",
-        "ss..",
+        "cSHH",
+        "cdSH",
+        "cc..",
     ]
-    e_pal = {".": (0, 0, 0, 0), "s": SKIN_SH, "S": SKIN_BASE, "H": SKIN_HI}
+    e_pal = {".": (0, 0, 0, 0), "c": SKIN_SH, "d": SKIN_JAW_SH, "S": SKIN_BASE, "H": SKIN_HI}
     for y, row in enumerate(ear_rows):
         for x, ch in enumerate(row):
             img[44 + y][26 + x] = e_pal[ch]
@@ -540,10 +602,46 @@ def build_queen_bee_texture():
     # Nearest-neighbor 2x upscale -> 128x128 PNG (strict integer pixel blocks, zero blur!)
     img128 = [[img[y // 2][x // 2] for x in range(128)] for y in range(128)]
 
-    # Paint native 128x128 1px-vein enlarged fairy wings:
-    # - Upper Wing (42x20) at (52, 104) -> pre-2x UV (26, 52, 21, 10)
-    # - Lower Wing (32x16) at (0, 48)   -> pre-2x UV (0, 24, 16, 8)
-    def paint_wing_128(ox, oy, ww, wh, is_upper=True):
+    # Fine native 128x128 facial micro-details from uploaded concept close-up (media_1797016553825_b285de8a.png):
+    # - Crisp 1x1 bright golden-cream iris catchlight spark (#FFE26A) at inner-center of each iris (row 13, cols 7 & 16)!
+    # - Subtle brow &bangs sub-pixel shading polish
+    IRIS_SPARK = hex_rgba("#FFE26A")
+    IRIS_WARM = hex_rgba("#DC7E04")
+    img128[13][7] = IRIS_SPARK
+    img128[13][6] = IRIS_WARM
+    img128[13][16] = IRIS_SPARK
+    img128[13][17] = IRIS_WARM
+
+    # Paint native 128x128 1px-vein enlarged fairy wings (Healthy Pair + Fire-Singed/Burned Pair!):
+    # - Healthy Upper Wing (42x20) at (38, 104) -> pre-2x UV (19, 52, 21, 10)
+    # - Singed  Upper Wing (42x20) at (80, 104) -> pre-2x UV (40, 52, 21, 10)
+    # - Healthy Lower Wing (32x16) at (0, 48)   -> pre-2x UV (0, 24, 16, 8)
+    # - Singed  Lower Wing (32x16) at (0, 64)   -> pre-2x UV (0, 32, 16, 8)
+    CHAR_BLACK = hex_rgba("#1C130F", 252)
+    CHAR_DARK = hex_rgba("#322017", 248)
+    SCORCH_EMBER = hex_rgba("#8A3D14", 244)
+    SCORCH_GLOW = hex_rgba("#C8641C", 245)
+    SMOKE_SEPIA = hex_rgba("#AD8B5C", 236)
+
+    def paint_wing_128(ox, oy, ww, wh, is_upper=True, singed=False):
+        # In Blockbench (.bbmodel), x=0 (u=0.0) is ALWAYS the INNER ROOT attached to her back,
+        # and x=ww-1 (u=1.0) is ALWAYS the OUTER WINGTIP!
+        # Burn bites (cx_norm, cy_norm, rx_norm, ry_norm) eat ragged fire-charred notches strictly out of the OUTER tip & outer trailing edge (u=0.60..1.02)!
+        if singed and is_upper:
+            bites = [
+                (1.00, 0.45, 0.21, 0.50),  # Burned-off ragged outer upper wingtip (covers lower-outer corner cleanly!)
+                (0.81, 0.84, 0.14, 0.31),  # Deep outer trailing-edge fire bite
+                (0.62, 0.88, 0.09, 0.23),  # Mid-outer trailing singe notch
+                (0.73, 0.44, 0.055, 0.11), # Small burned-through hole near outer tip!
+            ]
+        elif singed and not is_upper:
+            bites = [
+                (1.00, 0.54, 0.18, 0.42),  # Singed outer lower wingtip (cleanly overlaps trailing bite)
+                (0.77, 0.85, 0.12, 0.27),  # Outer trailing scorch notch
+            ]
+        else:
+            bites = []
+
         for y in range(wh):
             for x in range(ww):
                 u = x / float(ww - 1)
@@ -553,6 +651,17 @@ def build_queen_bee_texture():
                 bot_curve = -(0.16 + 0.74 * math.sin(u * math.pi * 0.92) * (1.0 - 0.22 * u * u)) + scallop
                 if v > top_curve or v < bot_curve:
                     continue
+
+                yn = y / float(wh - 1)
+                min_bite_d = 99.0
+                if bites:
+                    for bx, by, brx, bry in bites:
+                        d = math.sqrt(((u - bx) / brx) ** 2 + ((yn - by) / bry) ** 2)
+                        if d < min_bite_d:
+                            min_bite_d = d
+                    if min_bite_d < 1.0:
+                        continue  # Burned away by fire!
+
                 is_outer = (
                     (v > top_curve - (2.1 / wh))
                     or (v < bot_curve + (2.0 / wh))
@@ -563,21 +672,595 @@ def build_queen_bee_texture():
                 v_main2 = abs(y - (wh * 0.56 + u * wh * 0.12)) < 0.55 and (0.10 < u < 0.86)
                 ribs = (11, 20, 29, 36) if is_upper else (10, 19, 26)
                 cross_rib = (x in ribs) and ((wh * 0.22) <= y <= (wh * 0.76))
-                if is_outer:
-                    img128[oy + y][ox + x] = WING_EDGE
-                elif v_main1 or v_main2 or cross_rib:
-                    img128[oy + y][ox + x] = WING_VEIN
-                else:
-                    img128[oy + y][ox + x] = lerp_c(WING_MEM1, WING_MEM2, u)
 
-    for y in range(48, 84):
-        for x in range(36):
+                if is_outer:
+                    col = WING_EDGE
+                elif v_main1 or v_main2 or cross_rib:
+                    col = WING_VEIN
+                else:
+                    col = lerp_c(WING_MEM1, WING_MEM2, u)
+
+                # Apply realistic char, ash, ember, and smoke-stain gradient strictly on the outer wingtip & margin (u > 0.46)!
+                if bites:
+                    heat = max(0.0, (u - 0.46) / 0.54)
+                    if min_bite_d < 1.24:
+                        col = CHAR_BLACK
+                    elif min_bite_d < 1.46:
+                        col = SCORCH_GLOW if ((x + y * 3) % 5 == 0) else CHAR_DARK
+                    elif min_bite_d < 1.78:
+                        col = lerp_c(SCORCH_EMBER, SMOKE_SEPIA, (min_bite_d - 1.46) / 0.32)
+                    elif min_bite_d < 2.35:
+                        col = lerp_c(SMOKE_SEPIA, col, (min_bite_d - 1.78) / 0.57)
+                    elif heat > 0.25:
+                        col = lerp_c(col, SMOKE_SEPIA, min(0.55, (heat - 0.25) * 0.65))
+
+                img128[oy + y][ox + x] = col
+
+        # Guarantee ZERO floating pixels or diagonal-only stray crumbs on singed wings:
+        # Keep strictly the main 4-connected wing component anchored to the inner root (x <= 3).
+        if singed:
+            visited = set()
+            queue = []
+            for sy in range(wh):
+                for sx in range(min(4, ww)):
+                    if img128[oy + sy][ox + sx][3] > 0:
+                        visited.add((sx, sy))
+                        queue.append((sx, sy))
+            while queue:
+                cx, cy = queue.pop()
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = cx + dx, cy + dy
+                    if 0 <= nx < ww and 0 <= ny < wh and (nx, ny) not in visited:
+                        if img128[oy + ny][ox + nx][3] > 0:
+                            visited.add((nx, ny))
+                            queue.append((nx, ny))
+            for sy in range(wh):
+                for sx in range(ww):
+                    if img128[oy + sy][ox + sx][3] > 0 and (sx, sy) not in visited:
+                        img128[oy + sy][ox + sx] = (0, 0, 0, 0)
+            # Also prune any 1-pixel dangling spurs (<=1 4-neighbor) so edges have zero stray single pixels
+            changed = True
+            while changed:
+                changed = False
+                for sy in range(wh):
+                    for sx in range(4, ww):
+                        if img128[oy + sy][ox + sx][3] > 0:
+                            nbrs = sum(
+                                1
+                                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                                if 0 <= sx + dx < ww and 0 <= sy + dy < wh and img128[oy + sy + dy][ox + sx + dx][3] > 0
+                            )
+                            if nbrs <= 1:
+                                img128[oy + sy][ox + sx] = (0, 0, 0, 0)
+                                changed = True
+
+    for y in range(48, 80):
+        for x in range(34):
             img128[y][x] = (0, 0, 0, 0)
     for y in range(104, 126):
-        for x in range(52, 98):
+        for x in range(38, 122):
             img128[y][x] = (0, 0, 0, 0)
-    paint_wing_128(52, 104, 42, 20, is_upper=True)
-    paint_wing_128(0, 48, 32, 16, is_upper=False)
+    paint_wing_128(38, 104, 42, 20, is_upper=True, singed=False)
+    paint_wing_128(80, 104, 42, 20, is_upper=True, singed=True)
+    paint_wing_128(0, 48, 32, 16, is_upper=False, singed=False)
+    paint_wing_128(0, 64, 32, 16, is_upper=False, singed=True)
+
+    # Paint native 128x128 (20x24) Torso Front at (56, 24) & (20x12) Torso Top Collar/Shoulders at (100, 72):
+    # Richly detailed emerald dress collar lapels, diagonal fabric folds above the bust, soft AO under the 3D hair locks,
+    # and a silky-smooth monotonic fade down the waist!
+    tf_pal = {
+        "a": hex_rgba("#8E654F"),  # deep under-chin neck AO
+        "b": hex_rgba("#AA7F67"),  # upper neck shadow
+        "n": hex_rgba("#C59A7F"),  # mid neck warm skin
+        "s": hex_rgba("#DCB297"),  # lower neck transition
+        "S": hex_rgba("#E4C0A5"),  # lit collarbone skin in V-tip
+        "r": hex_rgba("#382619"),  # dark espresso V-collar piping
+        "c": hex_rgba("#4C3323"),  # warm brown inner collar / lacing border
+        "L": hex_rgba("#634330"),  # lit center brown bodice
+        "l": hex_rgba("#4E3424"),  # mid brown bodice
+        "m": hex_rgba("#3D271B"),  # lower brown bodice
+        "k": hex_rgba("#2D1B12"),  # under-bust & waist brown AO
+        "P": hex_rgba("#587A48"),  # embroidered V-collar lapel highlight
+        "E": hex_rgba("#4E6E40"),  # sunlit upper cup & lapel fold
+        "G": hex_rgba("#435F36"),  # upper-mid emerald fabric
+        "g": hex_rgba("#39522F"),  # mid emerald base
+        "t": hex_rgba("#314729"),  # lower cup emerald & outer fold
+        "f": hex_rgba("#2A3E23"),  # crease fold & waist step 1
+        "e": hex_rgba("#263820"),  # waist step 2
+        "d": hex_rgba("#22321D"),  # waist step 3
+        "v": hex_rgba("#1E2C1A"),  # waist step 4 & soft hair-cast AO on fabric
+        "u": hex_rgba("#1B2717"),  # waist step 5
+        "D": hex_rgba("#162114"),  # belt-seam AO
+    }
+    torso_left10_rows = [
+        "dttfrbaaab",  # 00  Y=23.7 shoulder seam: clean emerald shoulder (no chest hair shadow!) + dark piping 'r' + neck AO
+        "tggErbbnnb",  # 01  diagonal emerald lapel 'E' framing V-collar piping
+        "tggPErsssn",  # 02  sculpted collar lapel 'PE' + V-collar step + shaded neck
+        "tggPErsSSS",  # 03  diagonal dress fold 'gPE' framing the V-neck + warm collarbone skin
+        "gtfgPErSSS",  # 04  clean emerald shoulder & lapel continuing down toward upper chest
+        "gttgPErcSS",  # 05  diagonal pleat 'tgPE' flowing into upper bodice
+        "gGtgEPErSS",  # 06  double lapel fold 'EPE' converging above bust
+        "gGGgEPErcS",  # 07  collar base meeting above sternum
+        "gGGEEGEcrl",  # 08  upper bodice slope: diagonal folds open smoothly into emerald bust cups!
+        "tGEEEEGgcl",  # 09  sunlit upper bust cup 'EEEE' + narrow brown center 'cl'
+        "tGEEEEGgcL",  # 10  rounded bust apex highlight + lit brown center 'cL'
+        "tgGEEEGtcl",  # 11  smooth mid-upper cup contour
+        "ftgGGGgtcl",  # 12  smooth mid cup
+        "fftgggtfcm",  # 13  rounded lower cup curve
+        "feftttfelm",  # 14  lower cup transition into waist
+        "defffffedm",  # 15  soft under-bust transition
+        "dedddddedm",  # 16  waist step 1
+        "vdddddddv" + "m",  # 17  waist step 2
+        "vvdddddvv" + "k",  # 18  waist step 3
+        "uvvvvvvvu" + "k",  # 19  waist step 4
+        "uuvvvvuuu" + "k",  # 20  waist step 5
+        "DuuuuuuuD" + "k",  # 21  waist step 6
+        "DDuuuuuDD" + "k",  # 22  waist step 7
+        "DDDDDDDDD" + "k",  # 23  belt seam AO
+    ]
+    for y, l10 in enumerate(torso_left10_rows):
+        full20 = l10 + l10[::-1]
+        for x, ch in enumerate(full20):
+            img128[24 + y][56 + x] = tf_pal[ch]
+
+    # Dedicated (100, 72, 20, 12) Torso Top ('up' face, pre-2x UV (50, 36, 10, 6)):
+    torso_up_left10 = [
+        "DDDDddaaaa",  # 00 back (+Z)
+        "DDDDddaaaa",  # 01
+        "DDDdfdaaaa",  # 02
+        "DDdffdbaaa",  # 03
+        "DDdffdbbaa",  # 04
+        "Ddftfdbbba",  # 05 mid
+        "Ddftgdbbbb",  # 06
+        "dftggdrbbb",  # 07
+        "dftgEdrnnn",  # 08 collar lapel fold wraps over shoulder top!
+        "dftgPErnnn",  # 09
+        "dftgPErnss",  # 10 near front (-Z)
+        "dttfPErssS",  # 11 front edge (-Z)
+    ]
+    for y, l10 in enumerate(torso_up_left10):
+        full20 = l10 + l10[::-1]
+        for x, ch in enumerate(full20):
+            img128[72 + y][100 + x] = tf_pal[ch]
+
+    # =========================================================================
+    # UNIFIED NATIVE 128x128 SHADING & PALETTE HARMONIZATION PASS
+    # Brings EVERY body part (skirt, apron, bark, belt, sleeves, bracers, hands,
+    # pauldrons, legs, boots, torso back, hair, horns, lanterns) up to the exact
+    # same 128x128 pixel density, top-down lighting, AO, and woodland-emerald
+    # color family as torso_front!
+    # =========================================================================
+
+    # A. Safety bottom margin at y=22..23 across head front/side/back (0..72) so even an old 12x12 UV never shows a gap:
+    for x in range(72):
+        img128[22][x] = scale_rgb(img128[21][x], 0.88)
+        img128[23][x] = scale_rgb(img128[21][x], 0.80)
+
+    # B. Native 128x128 Hair Strand Detail on Head Side (24,0,24,22), Head Back (48,0,24,22), Head Top (72,0,24,24) & Bob Back (32,24,24,22)
+    H_HI2 = hex_rgba("#F6E3B4")
+    H_HI1 = hex_rgba("#EDD6A2")
+    H_MID = hex_rgba("#E1C792")
+    H_SH1 = hex_rgba("#CBB07C")
+    H_SH2 = hex_rgba("#B59866")
+    H_ROOT = hex_rgba("#997B4E")
+    strand_ramp = (H_SH1, H_MID, H_HI1, H_HI2, H_HI1, H_MID, H_SH2, H_MID)
+
+    # Head Side (24, 0, 24, 22): preserve cheek skin at x < 6, y >= 8 with smooth 1px temple AO, refine 1px hair strands elsewhere
+    for y in range(22):
+        v_t = y / 21.0
+        for x in range(24):
+            if x < 6 and y >= 8:
+                if x == 5 or y >= 20:
+                    col = SKIN_SH
+                elif x == 4 or y == 8 or y == 19:
+                    col = SKIN_JAW_SH
+                elif x == 3:
+                    col = SKIN_MID_SH
+                else:
+                    col = lerp_c(SKIN_BASE, SKIN_MID_SH, v_t * 0.45)
+            else:
+                base = strand_ramp[(x + (y // 7)) % 8]
+                if y <= 3:
+                    base = lerp_c(H_HI2, base, y / 4.0)
+                elif y >= 18:
+                    base = lerp_c(base, H_ROOT, (y - 17) / 5.0 * 0.65)
+                col = base
+            img128[y][24 + x] = col
+
+    # Head Back (48, 0, 24, 22)
+    for y in range(22):
+        for x in range(24):
+            base = strand_ramp[(x + ((y // 8) % 2)) % 8]
+            if y <= 3:
+                base = lerp_c(H_HI2, base, y / 4.0)
+            elif y >= 18:
+                base = lerp_c(base, H_ROOT, (y - 17) / 5.0 * 0.6)
+            img128[y][48 + x] = base
+
+    # Head Top (72, 0, 24, 24): center parting + radiating 1px wheat-gold strands
+    for y in range(24):
+        for x in range(24):
+            dist_c = abs(x - 12.5)
+            if dist_c < 1.2:
+                col = H_ROOT if y < 15 else H_SH2
+            elif dist_c < 2.4:
+                col = H_SH1
+            else:
+                col = strand_ramp[(x + (y // 6)) % 8]
+                col = lerp_c(col, H_HI2, 0.25)
+            img128[y][72 + x] = col
+
+    # Clean Bob Back ("Карешка") at (32, 24, 24, 22): silky 1px strands + crisp layered bob cut tips
+    bob_cut_24 = [19, 20, 21, 21, 20, 21, 21, 20, 21, 21, 21, 20, 20, 21, 21, 21, 20, 21, 21, 20, 21, 21, 20, 19]
+    for y in range(22):
+        for x in range(24):
+            img128[24 + y][32 + x] = (0, 0, 0, 0)
+            cut_y = bob_cut_24[x]
+            if y > cut_y:
+                continue
+            base = strand_ramp[(x + (y // 9)) % 8]
+            if y <= 3:
+                base = lerp_c(base, H_HI2, (3 - y) * 0.12)
+            elif y == cut_y:
+                base = lerp_c(base, H_ROOT, 0.70)
+            elif y == cut_y - 1:
+                base = lerp_c(base, H_SH2, 0.45)
+            img128[24 + y][32 + x] = base
+
+    # C. Native 128x128 Torso Back & Sides (76, 24, 20, 24) — exact tf_pal emerald gradient + sculpted back lacing seam!
+    tb_ramp = [
+        tf_pal["d"], tf_pal["t"], tf_pal["g"], tf_pal["G"], tf_pal["G"], tf_pal["g"],
+        tf_pal["g"], tf_pal["t"], tf_pal["t"], tf_pal["f"], tf_pal["f"], tf_pal["e"],
+        tf_pal["e"], tf_pal["d"], tf_pal["d"], tf_pal["v"], tf_pal["v"], tf_pal["u"],
+        tf_pal["u"], tf_pal["u"], tf_pal["D"], tf_pal["D"], tf_pal["D"], tf_pal["D"],
+    ]
+    for y in range(24):
+        row_c = tb_ramp[y]
+        for x in range(20):
+            dx = abs(x - 9.5)
+            if dx < 1.0:
+                col = lerp_c(tf_pal["l"], tf_pal["k"], y / 23.0)
+            elif dx < 2.0:
+                col = lerp_c(tf_pal["c"], tf_pal["D"], y / 23.0 * 0.85)
+            elif x in (0, 19):
+                col = scale_rgb(row_c, 0.82)
+            elif 4.0 <= dx <= 6.5 and 2 <= y <= 11:
+                col = scale_rgb(row_c, 1.10)  # subtle shoulder-blade fabric sheen
+            else:
+                col = row_c
+            img128[24 + y][76 + x] = col
+
+    # D. Native 128x128 Sculpted Leather Corset Belt (96, 24, 20, 10)
+    BL_RIM = hex_rgba("#21130C")
+    BL_SH = hex_rgba("#382216")
+    BL_MID = hex_rgba("#4E3222")
+    BL_LIT = hex_rgba("#65432E")
+    BL_HI = hex_rgba("#7D553B")
+    BL_GOLD = hex_rgba("#C88A2E")
+    for y in range(10):
+        for x in range(20):
+            dx = abs(x - 9.5)
+            if y in (0, 9):
+                col = BL_RIM
+            elif y in (1, 8):
+                col = BL_GOLD if (dx < 2.6 and y == 1) else (BL_SH if (x % 2 == 0) else BL_MID)
+            else:
+                # Center carved bronze-trimmed corset buckle + cylindrical leather folds
+                if 1.5 <= dx <= 2.6 and 2 <= y <= 7:
+                    col = BL_GOLD if y <= 4 else hex_rgba("#8F5D1B")
+                elif dx < 1.5 and 3 <= y <= 6:
+                    col = BL_RIM if y in (3, 6) else BL_SH
+                elif x in (0, 19) or int(dx) == 5:
+                    col = BL_SH
+                elif y in (3, 4):
+                    col = BL_HI if dx > 6 else BL_LIT
+                else:
+                    col = BL_MID
+            img128[24 + y][96 + x] = col
+
+    # E. Native 128x128 Crisp Golden Honeycomb Pauldrons — Side (96, 34, 14, 14) & Top (110, 34, 14, 14)
+    P_BEV_HI = hex_rgba("#FFF5A6")
+    P_BEV_MID = hex_rgba("#FFD954")
+    P_RIB = hex_rgba("#F2AE14")
+    P_RIB_SH = hex_rgba("#C47400")
+    P_CELL_DEEP = hex_rgba("#9E4D00")
+    P_CELL_MID = hex_rgba("#D97A00")
+    P_CELL_GLOW = hex_rgba("#FFB81C")
+    for y in range(14):
+        for x in range(14):
+            if y == 0 or x == 0:
+                c = P_BEV_HI if (y == 0 and x < 12) else P_BEV_MID
+            elif y == 13 or x == 13:
+                c = P_RIB_SH
+            elif y in (1, 6, 7, 12) or x in (1, 6, 7, 12):
+                c = P_BEV_MID if (y == 1 or x == 1) else (P_RIB if (y + x) < 18 else P_RIB_SH)
+            else:
+                # Inside one of the 4 sculpted 4x4 honeycomb cells (2..5, 8..11)
+                cx_i = (x - 2) if x < 6 else (x - 8)
+                cy_i = (y - 2) if y < 6 else (y - 8)
+                if cx_i == 0 and cy_i == 0:
+                    c = P_RIB  # rounded hex corner
+                elif cx_i == 3 and cy_i == 3:
+                    c = P_BEV_HI  # crisp 1px honey droplet glint!
+                elif cy_i <= 1 and cx_i <= 2:
+                    c = P_CELL_DEEP
+                elif cy_i == 3 or cx_i == 3:
+                    c = P_CELL_GLOW
+                else:
+                    c = P_CELL_MID
+            img128[34 + y][96 + x] = c
+            img128[34 + y][110 + x] = scale_rgb(c, 1.10)
+
+    # F. Native 128x128 Harmonized Woodland-Emerald Checkered Skirt!
+    # Matches torso_front's olive-emerald hue family, starts with baked under-belt AO (#172315 -> #24361F),
+    # drapes with subtle vertical cloth pleats, and finishes in a crisp 4-tone golden embroidered edge!
+    SK_DARK_TOP = hex_rgba("#21321D")
+    SK_DARK_BOT = hex_rgba("#385230")
+    SK_LITE_TOP = hex_rgba("#31492B")
+    SK_LITE_BOT = hex_rgba("#527542")
+    G_STITCH = hex_rgba("#7D4900")
+    G_DEEP = hex_rgba("#CF8200")
+    G_BRIGHT = hex_rgba("#FFBF1F")
+    G_SPEC = hex_rgba("#FFF29C")
+
+    def skirt_check_col(x, y, w, h):
+        vt = min(1.0, max(0.0, (y - 2.0) / max(1.0, h - 5.0)))
+        chk = ((x // 3) + (y // 3)) % 2
+        c_dark = lerp_c(SK_DARK_TOP, SK_DARK_BOT, vt)
+        c_lite = lerp_c(SK_LITE_TOP, SK_LITE_BOT, vt)
+        base = c_lite if chk == 1 else c_dark
+        # Subtle 1px weave texture + vertical cloth pleat wave
+        pleat = 0.93 + 0.13 * math.sin((x / max(1.0, w - 1.0)) * math.pi * 2.5)
+        if (x % 3 == 2) or (y % 3 == 2):
+            pleat *= 0.96
+        if y == 0:
+            return hex_rgba("#162114")  # exact match with torso_front bottom belt-seam AO!
+        if y == 1:
+            return scale_rgb(base, 0.62)
+        if y == 2:
+            return scale_rgb(base, 0.80)
+        return scale_rgb(base, pleat)
+
+    # F1. Front Checkered Skirt Flap (36, 48, 16, 24): diagonal inner V-slit on left (x=0) + stepped leaf-gold points at bottom
+    for y in range(24):
+        for x in range(16):
+            img128[48 + y][36 + x] = (0, 0, 0, 0)
+            # Diagonal inner slit + two organic leaf-tip points along bottom
+            slit_x = max(0.0, (y - 9.0) * 0.52)
+            hem_y = 18.2 + 2.4 * math.sin(x * 0.62) + (x / 15.0) * 1.6
+            if x < slit_x or y > hem_y + 2.2:
+                continue
+            d_edge = min(x - slit_x, (hem_y + 2.2) - y)
+            if y >= 9 and d_edge < 0.95:
+                col = G_SPEC if (y > hem_y + 0.6) else G_BRIGHT
+            elif y >= 9 and d_edge < 1.9:
+                col = G_DEEP
+            elif y >= 9 and d_edge < 2.6:
+                col = lerp_c(G_STITCH, skirt_check_col(x, y, 16, 24), 0.35)
+            else:
+                col = skirt_check_col(x, y, 16, 24)
+            img128[48 + y][36 + x] = col
+
+    # F2. Side & Back Checkered Skirt Chevron (72, 48, 24, 20): symmetric V-chevron with 1px golden embroidery
+    for y in range(20):
+        for x in range(24):
+            img128[48 + y][72 + x] = (0, 0, 0, 0)
+            dx = abs(x - 11.5)
+            hem_y = 17.6 - dx * 0.46
+            if y > hem_y:
+                continue
+            d_hem = hem_y - y
+            if d_hem < 1.0:
+                col = G_SPEC if dx < 2.5 else G_BRIGHT
+            elif d_hem < 2.0:
+                col = G_DEEP
+            elif d_hem < 2.7:
+                col = lerp_c(G_STITCH, skirt_check_col(x, y, 24, 20), 0.35)
+            else:
+                col = skirt_check_col(x, y, 24, 20)
+            img128[48 + y][72 + x] = col
+
+    # G. Native 128x128 Center Pointed Apron (56, 48, 16, 30) — exact tf_pal emerald box-pleat & flap cast-shadow!
+    for y in range(30):
+        vt = y / 29.0
+        for x in range(16):
+            img128[48 + y][56 + x] = (0, 0, 0, 0)
+            dx = abs(x - 7.5)
+            cutoff = 28.6 - dx * 1.35
+            if y > cutoff:
+                continue
+            # Sculpted vertical pleat + baked cast shadow from overlapping outer checkered flaps at upper sides
+            flap_ao = max(0.0, 1.0 - max(0.0, (y - 3.0) * 0.08) - max(0.0, (6.5 - dx) * 0.22))
+            if y == 0:
+                col = tf_pal["D"]
+            elif cutoff - y < 1.1 or dx >= 6.4:
+                col = tf_pal["u"]
+            elif dx < 1.3:
+                col = lerp_c(tf_pal["G"], tf_pal["E"], 0.55 * (1.0 - vt * 0.35))
+            elif dx < 3.0:
+                col = lerp_c(tf_pal["g"], tf_pal["t"], vt * 0.5)
+            elif dx < 4.8:
+                col = lerp_c(tf_pal["f"], tf_pal["d"], vt * 0.6)
+            else:
+                col = tf_pal["v"]
+            if y <= 2:
+                col = lerp_c(tf_pal["D"], col, y / 3.0)
+            if flap_ao > 0.05:
+                col = lerp_c(col, tf_pal["D"], min(0.75, flap_ao * 0.65))
+            img128[48 + y][56 + x] = col
+
+    # H. Native 128x128 Woody Bark/Root Under-Skirt Ribbons (100, 48, 20, 24)
+    BK_DEEP = hex_rgba("#1A0F0C")
+    BK_DARK = hex_rgba("#2B1914")
+    BK_MID = hex_rgba("#3E261E")
+    BK_HI = hex_rgba("#54362B")
+    ribbon_len = [18, 19, 17, 13, 19, 21, 20, 14, 21, 22, 22, 21, 14, 20, 21, 19, 13, 17, 19, 18]
+    for y in range(24):
+        for x in range(20):
+            img128[48 + y][100 + x] = (0, 0, 0, 0)
+            max_y = ribbon_len[x]
+            if y > max_y:
+                continue
+            if y >= 13 and x in (3, 7, 12, 16) and y > max_y - 3:
+                continue
+            grain = (x * 3 + (y // 3)) % 5
+            if y <= 2:
+                col = BK_DEEP
+            elif y <= 4 or y >= max_y - 1 or x in (3, 7, 12, 16):
+                col = BK_DARK
+            elif grain in (1, 2):
+                col = BK_HI
+            elif grain == 0:
+                col = BK_DARK
+            else:
+                col = BK_MID
+            img128[48 + y][100 + x] = col
+
+    # I. Native 128x128 Sleeves & Hands (0, 88, 10, 30) + Sculpted Leather Forearm Bracers (12, 88, 10, 14)
+    for y in range(30):
+        for x in range(10):
+            dx = abs(x - 4.5)
+            if y < 22:
+                # Woodland emerald sleeve matching torso_front 1:1
+                vt = y / 21.0
+                if y <= 2:
+                    col = tf_pal["D"]  # under-pauldron baked AO
+                elif y <= 4:
+                    col = lerp_c(tf_pal["v"], tf_pal["t"], (y - 2) / 3.0)
+                else:
+                    if dx < 1.2:
+                        col = lerp_c(tf_pal["E"], tf_pal["g"], vt * 0.65)
+                    elif dx < 2.6:
+                        col = lerp_c(tf_pal["G"], tf_pal["t"], vt * 0.7)
+                    elif dx < 3.8:
+                        col = lerp_c(tf_pal["t"], tf_pal["d"], vt * 0.7)
+                    else:
+                        col = tf_pal["v"]
+                    # Subtle diagonal sleeve crease
+                    if abs((x - 2) - (y - 6) * 0.35) < 0.7 and 6 <= y <= 16:
+                        col = scale_rgb(col, 0.86)
+            else:
+                # Finely shaded 128x128 hand & fingers below bracer
+                hy = y - 22
+                if hy == 0:
+                    col = SKIN_DEEP_AO if dx > 3.0 else SKIN_SH
+                elif hy == 1:
+                    col = SKIN_SH if dx > 2.8 else SKIN_JAW_SH
+                elif dx > 3.5:
+                    col = SKIN_JAW_SH
+                elif hy >= 5 and x in (2, 5, 7):
+                    col = SKIN_MID_SH  # delicate 1px finger separation
+                elif dx < 2.0 and 3 <= hy <= 6:
+                    col = SKIN_HI
+                else:
+                    col = SKIN_BASE
+            img128[88 + y][x] = col
+
+    # Sculpted Leather Forearm Bracer (12, 88, 10, 14): leaf-notched top rim + bevel + cross-laced cord!
+    for y in range(14):
+        for x in range(10):
+            img128[88 + y][12 + x] = (0, 0, 0, 0)
+            notch = (y == 0 and x in (2, 3, 6, 7)) or (y == 1 and x in (2, 7))
+            if notch:
+                continue
+            is_top_rim = (y == 0) or (y == 1 and x in (3, 6)) or (y == 2 and x in (2, 7))
+            dx = abs(x - 4.5)
+            if y == 13:
+                col = BL_RIM
+            elif is_top_rim:
+                col = BL_HI if dx < 3.5 else BL_MID
+            elif dx < 0.9 and 3 <= y <= 11:
+                col = BL_HI if (y % 3 == 1) else BL_RIM  # crisp cross-lacing knots!
+            elif dx < 1.8 and 3 <= y <= 11 and (y % 3 == 0):
+                col = BL_SH
+            elif dx > 3.6:
+                col = BL_SH
+            elif dx < 2.6:
+                col = lerp_c(BL_LIT, BL_MID, y / 13.0)
+            else:
+                col = lerp_c(BL_MID, BL_SH, y / 13.0 * 0.7)
+            img128[88 + y][12 + x] = col
+
+    # J. Native 128x128 Smooth Cylindrical Legs & Woodland Leather Boots (24, 88, 12, 36) + Boot Cuffs (38, 88, 12, 8)
+    for y in range(36):
+        for x in range(12):
+            dx = abs(x - 5.5)
+            if y <= 5:
+                col = tf_pal["D"]
+            elif y < 30:
+                # Smooth warm skirt-cast AO gradient down into sunlit sculpted shins
+                lt = (y - 6) / 23.0
+                if dx > 4.4:
+                    base = SKIN_JAW_SH
+                elif dx > 3.0:
+                    base = SKIN_MID_SH
+                elif dx > 1.5:
+                    base = SKIN_BASE
+                else:
+                    base = SKIN_HI
+                if lt < 0.38:
+                    ao_t = lt / 0.38
+                    cast = lerp_c(SKIN_DEEP_AO, SKIN_SH, ao_t)
+                    col = lerp_c(cast, base, ao_t * 0.75)
+                elif y >= 28:
+                    col = lerp_c(base, SKIN_SH, (y - 27) * 0.25)  # soft ankle AO above boot cuff
+                else:
+                    col = base
+            else:
+                # Boot base (y = 30..35)
+                by = y - 30
+                if by == 5:
+                    col = BK_DEEP
+                elif by == 0:
+                    col = BL_HI if dx < 2.5 else BL_MID
+                elif dx < 2.0 and by <= 3:
+                    col = BL_LIT
+                elif dx > 4.2:
+                    col = BK_DARK
+                else:
+                    col = BK_MID
+            img128[88 + y][24 + x] = col
+
+    # 3D Boot Cuff (38, 88, 12, 8)
+    for y in range(8):
+        for x in range(12):
+            dx = abs(x - 5.5)
+            if y == 0:
+                col = BL_HI if dx < 3.5 else BL_MID
+            elif y == 7:
+                col = BK_DEEP
+            elif y == 1 and dx < 2.5:
+                col = BL_GOLD if dx < 1.0 else BL_HI  # tiny warm buckle/stitch glint at boot front!
+            elif dx > 4.2:
+                col = BK_DARK
+            elif dx < 2.2:
+                col = BL_MID
+            else:
+                col = BK_MID
+            img128[88 + y][38 + x] = col
+
+    # K. Native 128x128 Wood-Grain Horns (62, 88, 12, 16) & Glowing Honeycomb Lanterns (94, 88, 12, 12)
+    for y in range(16):
+        for x in range(12):
+            dx = abs(x - 5.5)
+            grain = (x * 2 + (y // 4)) % 4
+            if dx > 4.2:
+                col = HORN_SH
+            elif dx < 2.0 or y == 0:
+                col = lerp_c(HORN_HI, hex_rgba("#8D6758"), 0.4 if grain == 1 else 0.0)
+            else:
+                col = HORN_SH if grain == 0 else HORN_BASE
+            img128[88 + y][62 + x] = col
+
+    for y in range(12):
+        for x in range(12):
+            if y in (0, 11) or x in (0, 11):
+                col = P_BEV_HI if y == 0 else P_RIB
+            elif y in (4, 7) or x in (4, 7):
+                col = P_BEV_MID
+            else:
+                col = P_BEV_HI if ((x + y) % 3 == 0) else P_CELL_GLOW
+            img128[88 + y][94 + x] = col
 
     write_png_rgba(TEX_PATH, 128, 128, img128)
     print(f"Wrote crisp 128x128 Dryad/Nymph texture: {TEX_PATH}")
@@ -636,7 +1319,8 @@ def build_model_bones():
                 make_cube([-3.35, 12.35, -1.95], [6.7, 2.5, 3.9], (48, 12, 10, 5), inflate=0.28),
             ],
         },
-        # 2. Torso (Upper body 7 x 7.5 x 4, subtle feminine waist taper & bust)
+        # 2. Torso (Seamless flush-top double-wedge bodice cups with ZERO top/bottom horizontal bars,
+        # plus 3D contoured collarbone-to-chest blonde hair locks flowing naturally from the head!)
         {
             "name": "torso",
             "pivot": [0, 15.0, 0],
@@ -644,68 +1328,119 @@ def build_model_bones():
             "cubes": [
                 make_cube(
                     [-3.5, 15.0, -2.0],
-                    [7.0, 7.6, 4.0],
-                    (38, 12, 10, 11),
+                    [7.0, 8.7, 4.0],
+                    (38, 12, 10, 12),
                     face_overrides={
-                        "north": {"uv": [28, 12], "uv_size": [10, 11]},
-                        "up": {"uv": [38, 12], "uv_size": [10, 6]},
-                        "down": {"uv": [38, 20], "uv_size": [10, 3]},
+                        "north": {"uv": [28, 12], "uv_size": [10, 12]},
+                        "up": {"uv": [50, 36], "uv_size": [10, 6]},
+                        "down": {"uv": [38, 21], "uv_size": [10, 3]},
                     },
                 ),
-                # Subtle feminine chest volume matching Side View
+                # Flush-Top Sloped Upper Bust Cups (Note: +X in geo becomes -X in Blockbench, so +X uses right half UV [34,15] and -X uses left half UV [28,15]!)
                 make_cube(
-                    [-3.2, 17.8, -2.55],
-                    [6.4, 3.2, 0.9],
-                    (38, 12, 10, 5),
-                    pivot=[0, 19.4, -2.0],
-                    rotation=[11, 0, 0],
+                    [0.70, 18.625, -2.00],
+                    [2.78, 2.90, 0.32],
+                    (38, 15, 4, 4),
+                    pivot=[2.1, 21.525, -2.00],
+                    rotation=[-5.0, 0, 0],
                     face_overrides={
-                        "north": {"uv": [28, 15], "uv_size": [10, 5]},
+                        "north": {"uv": [34, 15], "uv_size": [4, 4]},
+                        "up": TRANS_1X1,
+                        "down": TRANS_1X1,
+                    },
+                ),
+                make_cube(
+                    [-3.48, 18.625, -2.00],
+                    [2.78, 2.90, 0.32],
+                    (38, 15, 4, 4),
+                    pivot=[-2.1, 21.525, -2.00],
+                    rotation=[-5.0, 0, 0],
+                    face_overrides={
+                        "north": {"uv": [28, 15], "uv_size": [4, 4]},
+                        "up": TRANS_1X1,
+                        "down": TRANS_1X1,
+                    },
+                ),
+                # Flush-Bottom Lower Bust Return Wedges
+                make_cube(
+                    [0.70, 17.55, -2.00],
+                    [2.78, 1.10, 0.28],
+                    (38, 19, 4, 1.5),
+                    pivot=[2.1, 17.55, -2.00],
+                    rotation=[13.2, 0, 0],
+                    face_overrides={
+                        "north": {"uv": [34, 19], "uv_size": [4, 1.5]},
+                        "up": TRANS_1X1,
+                        "down": TRANS_1X1,
+                    },
+                ),
+                make_cube(
+                    [-3.48, 17.55, -2.00],
+                    [2.78, 1.10, 0.28],
+                    (38, 19, 4, 1.5),
+                    pivot=[-2.1, 17.55, -2.00],
+                    rotation=[13.2, 0, 0],
+                    face_overrides={
+                        "north": {"uv": [28, 19], "uv_size": [4, 1.5]},
+                        "up": TRANS_1X1,
+                        "down": TRANS_1X1,
                     },
                 ),
             ],
         },
-        # 3. Head (8.4 x 8.4 x 8.4 -> 12x12x12 texels, pivot [0, 24, 0], total height ~32.4 without horns)
+        # 3. Head with Clean Jaw-Length Bob Haircut ("Карешка" — zero hair below neck/on chest, ZERO neck-to-head gap!)
         {
             "name": "head",
-            "pivot": [0, 24.0, 0],
+            "pivot": [0, 23.80, 0],
             "parent": "torso",
             "cubes": [
-                # Shaded neck under chin (-20% AO)
-                make_cube([-1.6, 22.3, -1.5], [3.2, 2.0, 3.0], (48, 0, 6, 4)),
-                # Main head cube (8.4 x 8.4 x 8.4)
+                # Enlarged deep-seated throat/neck core (Y=23.05..24.50, X=-2.15..+2.15, Z=-1.97..+1.91)
+                # Sinks 0.65 into torso and 0.70 up into head so NO slit or gap is ever visible from any angle!
+                make_cube([-2.15, 23.05, -1.97], [4.30, 1.45, 3.88], (48, 0, 12, 6)),
+                # Main head cube (8.8 x 8.0 x 8.4 seated snugly at Y=23.80, just 0.10 above shoulders!)
                 make_cube(
-                    [-4.2, 24.0, -4.2],
-                    [8.4, 8.4, 8.4],
-                    (12, 0, 12, 12),
+                    [-4.4, 23.80, -4.2],
+                    [8.8, 8.0, 8.4],
+                    (12, 0, 12, 11),
                     face_overrides={
-                        "north": {"uv": [0, 0], "uv_size": [12, 12]},
-                        "south": {"uv": [24, 0], "uv_size": [12, 12]},
-                        "east": {"uv": [12, 0], "uv_size": [12, 12]},
-                        "west": {"uv": [24, 0], "uv_size": [-12, 12]},
+                        "north": {"uv": [0, 0], "uv_size": [12, 11]},
+                        "south": {"uv": [24, 0], "uv_size": [12, 11]},
+                        "east": {"uv": [12, 0], "uv_size": [12, 11]},
+                        "west": {"uv": [24, 0], "uv_size": [-12, 11]},
                         "up": {"uv": [36, 0], "uv_size": [12, 12]},
-                        "down": {"uv": [48, 0], "uv_size": [12, 12]},
+                        "down": {"uv": [48, 0], "uv_size": [12, 4]},
                     },
                 ),
-                # 3D Green Leaf Wreath around upper head (mandatory inflate: 0.45, height ~1.4 so blonde crown & forehead stay visible!)
+                # Subtle 3D Green Leaf Wreath on rows 1..2 (inflate=0.18, wide front opening at UV (0, 60, 12, 2) with ZERO overlap!)
                 make_cube(
-                    [-4.2, 30.0, -4.2],
-                    [8.4, 1.35, 8.4],
-                    (0, 12, 12, 4),
-                    inflate=0.48,
-                    face_overrides={"up": TRANS_1X1, "down": TRANS_1X1},
+                    [-4.4, 29.62, -4.2],
+                    [8.8, 1.45, 8.4],
+                    (0, 12, 12, 2),
+                    inflate=0.18,
+                    face_overrides={
+                        "north": {"uv": [0, 60], "uv_size": [12, 2]},
+                        "up": TRANS_1X1,
+                        "down": TRANS_1X1,
+                    },
                 ),
-                # Small organic top leaf sprouts poking above the wreath
-                make_cube([1.4, 32.2, -4.1], [1.1, 0.9, 0.25], (38, 44, 4, 3), pivot=[1.9, 32.2, -4.0], rotation=[0, 0, -14], face_overrides=PLANE_Z_CLEAN),
-                make_cube([-2.5, 32.2, -4.1], [1.1, 0.9, 0.25], (38, 44, 4, 3), pivot=[-1.9, 32.2, -4.0], rotation=[0, 0, 14], face_overrides=PLANE_Z_CLEAN),
-                # Cheek-framing front side hair locks (hug outer cheeks without covering eyes, stop at collarbone Y=23.0 — NEVER hang on chest!)
-                make_cube([3.15, 23.0, -4.22], [1.05, 6.5, 0.5], (12, 12, 4, 10), inflate=0.25),
-                make_cube([-4.20, 23.0, -4.22], [1.05, 6.5, 0.5], (12, 12, 4, 10), inflate=0.25),
+                # Subtle crown & temple leaf tips matching concept art
+                make_cube([-2.05, 31.65, -4.18], [0.75, 0.58, 0.22], (38, 44, 4, 3), pivot=[-1.7, 31.7, -4.05], rotation=[0, 0, 4], face_overrides=PLANE_Z_CLEAN),
+                make_cube([4.25, 30.95, -1.2], [1.25, 0.75, 0.22], (38, 44, 4, 3), pivot=[4.35, 31.3, -1.1], rotation=[0, 0, -14], face_overrides=PLANE_Z_CLEAN),
+                make_cube([-5.50, 30.95, -1.2], [1.25, 0.75, 0.22], (38, 44, 4, 3), pivot=[-4.35, 31.3, -1.1], rotation=[0, 0, 14], face_overrides=PLANE_Z_CLEAN),
+                # Subtle lower-jaw bob tips at outer corners (Y=23.50..25.15, zero vertical strip cutting across forehead bangs!)
+                make_cube(
+                    [3.66, 23.50, -4.20], [0.74, 1.65, 0.44], (12, 16, 4, 3), inflate=0.02,
+                    face_overrides={"down": {"uv": [13, 19], "uv_size": [2, 1]}},
+                ),
+                make_cube(
+                    [-4.40, 23.50, -4.20], [0.74, 1.65, 0.44], (12, 16, 4, 3), inflate=0.02,
+                    face_overrides={"down": {"uv": [13, 19], "uv_size": [2, 1]}},
+                ),
             ],
         },
     ]
 
-    # Elven Ears (2 x 1 x 0.5 flat cubes on sides of head at eye level Y=26.6..28.0, angled back 15 deg & up 10 deg)
+    # Elven Ears aligned with lowered brow/eye rows (Y=25.95..27.60, angled back 15 deg & up 10 deg)
     for side, sgn in (("l", 1), ("r", -1)):
         ear_uv = {
             "north": {"uv": [26 if sgn > 0 else 30, 44], "uv_size": [4 * sgn, 3]},
@@ -715,52 +1450,34 @@ def build_model_bones():
             "up": TRANS_1X1,
             "down": TRANS_1X1,
         }
-        ox = 4.1 * sgn if sgn > 0 else -4.1 - 2.3
+        ox = 4.3 * sgn if sgn > 0 else -4.3 - 2.3
         bones.append({
             "name": f"ear_{side}",
-            "pivot": [4.15 * sgn, 27.3, -0.8],
+            "pivot": [4.35 * sgn, 26.8, -0.8],
             "parent": "head",
             "rotation": [0, -15 * sgn, -10 * sgn],
             "cubes": [
-                make_cube([ox, 26.5, -1.0], [2.3, 1.5, 0.45], (26, 44, 4, 3), face_overrides=ear_uv),
+                make_cube([ox, 25.95, -1.0], [2.3, 1.65, 0.45], (26, 44, 4, 3), face_overrides=ear_uv),
             ],
         })
 
-    # Back Hair (upper outer layer inflate: 0.35 + lower shoulder-blade cascade hugging the upper back with stepped uneven tips!)
+    # Back Hair — Neat Jaw/Nape-Length Bob Haircut ("Карешка" — top + inflate = 31.78 <= 31.80 so it NEVER elongates the head!)
     bones.append({
         "name": "hair_back",
-        "pivot": [0, 24.4, 3.8],
+        "pivot": [0, 27.8, 3.8],
         "parent": "head",
         "cubes": [
-            # Upper head back hair hood (inflate: 0.35, sits cleanly UNDER wreath inflate: 0.48)
             make_cube(
-                [-4.2, 24.0, 0.4],
-                [8.4, 8.4, 3.8],
-                (24, 0, 12, 12),
-                inflate=0.35,
+                [-4.4, 23.70, 0.2],
+                [8.8, 7.82, 4.0],
+                (16, 12, 12, 11),
+                inflate=0.26,
                 face_overrides={
                     "north": TRANS_1X1,
-                    "south": {"uv": [24, 0], "uv_size": [12, 12]},
-                    "east": {"uv": [15, 0], "uv_size": [9, 12]},
-                    "west": {"uv": [24, 0], "uv_size": [-9, 12]},
+                    "south": {"uv": [16, 12], "uv_size": [12, 11]},
+                    "east": {"uv": [16, 12], "uv_size": [8, 11]},
+                    "west": {"uv": [24, 12], "uv_size": [-8, 11]},
                     "up": {"uv": [36, 4], "uv_size": [12, 8]},
-                    "down": TRANS_1X1,
-                },
-            ),
-            # Lower stepped hair cascade draping down to Y=17.8 between shoulder blades (both north & south stepped so cutout tips render cleanly!)
-            make_cube(
-                [-4.1, 17.8, 2.25],
-                [8.2, 7.2, 0.5],
-                (16, 12, 12, 12),
-                pivot=[0, 24.5, 2.6],
-                rotation=[10, 0, 0],
-                inflate=0.30,
-                face_overrides={
-                    "north": {"uv": [16, 12], "uv_size": [12, 12]},
-                    "south": {"uv": [16, 12], "uv_size": [12, 12]},
-                    "east": TRANS_1X1,
-                    "west": TRANS_1X1,
-                    "up": TRANS_1X1,
                     "down": TRANS_1X1,
                 },
             ),
@@ -846,26 +1563,25 @@ def build_model_bones():
             ],
         })
 
-    # Clean Tailored 360-degree A-Line Skirt (zero protruding hip skin under belt, zero overlapping double-gold fringes on side!)
+    # Clean Tailored 360-degree A-Line Skirt with True Physical Z-Layering (skirt_fl/fr strictly 0.30..0.55 units ahead of skirt_front!)
     bones.append({
         "name": "skirt_front",
-        "pivot": [0, 12.5, -1.85],
+        "pivot": [0, 12.5, -1.80],
         "parent": "waist",
         "rotation": [-7, 0, 0],
         "cubes": [
-            make_cube([-1.95, 2.5, -1.96], [3.9, 10.2, 0.20], (28, 24, 8, 15), face_overrides=PLANE_Z_CLEAN),
+            make_cube([-1.75, 2.5, -1.86], [3.50, 10.2, 0.16], (28, 24, 8, 15), face_overrides=PLANE_Z_CLEAN),
         ],
     })
     bones.append({
         "name": "skirt_back",
         "pivot": [0, 12.5, 1.85],
         "parent": "waist",
-        "rotation": [8, 0, 0],
+        "rotation": [9, 0, 0],
         "cubes": [
-            # Clean symmetric back checkered chevron tucked under belt (no protruding jagged corners on Side View!)
             make_cube(
-                [-3.35, 5.2, 1.72],
-                [6.70, 7.8, 0.34],
+                [-3.35, 5.2, 1.76],
+                [6.70, 7.8, 0.30],
                 (36, 24, 12, 10),
                 face_overrides={
                     "north": TRANS_1X1,
@@ -876,11 +1592,9 @@ def build_model_bones():
                     "down": TRANS_1X1,
                 },
             ),
-            # Dark-green pointed under-tail strictly behind chevron (Y=3.3..12.0)
-            make_cube([-2.2, 3.3, 1.50], [4.4, 8.8, 0.18], (28, 24, 8, 15), face_overrides=PLANE_Z_CLEAN),
-            # Chunky outer bark tabs emerging cleanly below left/right steps of back chevron
-            make_cube([0.9, 3.2, 1.46], [2.4, 6.0, 0.18], (50, 24, 10, 12), pivot=[0.9, 12.4, 1.5], rotation=[0, 0, -10], face_overrides=PLANE_Z_CLEAN),
-            make_cube([-3.3, 3.2, 1.46], [2.4, 6.0, 0.18], (50, 24, 10, 12), pivot=[-0.9, 12.4, 1.5], rotation=[0, 0, 10], face_overrides=PLANE_Z_CLEAN),
+            make_cube([-2.1, 3.3, 1.52], [4.2, 8.8, 0.16], (28, 24, 8, 15), face_overrides=PLANE_Z_CLEAN),
+            make_cube([0.95, 3.2, 1.48], [2.35, 6.0, 0.16], (50, 24, 10, 12), pivot=[0.95, 12.4, 1.5], rotation=[0, 0, -10], face_overrides=PLANE_Z_CLEAN),
+            make_cube([-3.30, 3.2, 1.48], [2.35, 6.0, 0.16], (50, 24, 10, 12), pivot=[-0.95, 12.4, 1.5], rotation=[0, 0, 10], face_overrides=PLANE_Z_CLEAN),
         ],
     })
 
@@ -895,72 +1609,77 @@ def build_model_bones():
             "up": TRANS_1X1,
             "down": TRANS_1X1,
         }
-        fx = 0.10 if sgn > 0 else -3.35
-        fbx = 0.90 if sgn > 0 else -3.30
+        fx = 0.12 if sgn > 0 else -3.37
+        fbx = 1.05 if sgn > 0 else -3.30
         bones.append({
             "name": f"skirt_f{side}",
-            "pivot": [1.75 * sgn, 12.5, -1.85],
+            "pivot": [1.75 * sgn, 12.5, -2.02],
             "parent": "waist",
-            "rotation": [-7, -3 * sgn, -14 * sgn],
+            "rotation": [-9, -3 * sgn, -14 * sgn],
             "cubes": [
-                # Front A-line checkered leaf flap tucked up inside belt (Z=-2.04..-1.70, doesn't poke past side skirt!)
-                make_cube([fx, 5.2, -2.04], [3.25, 7.8, 0.34], (18, 24, 8, 12), face_overrides=flap_uv),
-                # Chunky bark ribbon tucked strictly behind green flap, emerging down to Y=3.2
-                make_cube([fbx, 3.2, -1.66], [2.40, 6.0, 0.18], (50, 24, 10, 12), face_overrides=PLANE_Z_CLEAN),
+                # Outer Front A-line checkered leaf flap (Z=-2.15..-1.91, strictly in front of skirt_front Z=-1.86!)
+                make_cube([fx, 5.2, -2.15], [3.25, 7.8, 0.24], (18, 24, 8, 12), face_overrides=flap_uv),
+                # Chunky bark ribbon strictly behind green flap (Z=-1.92) & outside skirt_front lower taper!
+                make_cube([fbx, 3.2, -1.92], [2.25, 6.0, 0.14], (50, 24, 10, 12), face_overrides=PLANE_Z_CLEAN),
             ],
         })
 
-        # Side Chevron Panel positioned at X=+-3.32..3.56 (strictly outside +-3.30 thigh right from under the belt Y=13.2!)
-        sx_green = (3.22 * sgn) if sgn > 0 else (-3.22 - 0.32)
-        sx_bark = (3.00 * sgn) if sgn > 0 else (-3.00 - 0.18)
+        # Side Chevron Panel positioned cleanly outside thigh (+-3.30) and tucked inside front/back Z-planes (-2.04..+2.04)!
+        sx_green = (3.24 * sgn) if sgn > 0 else (-3.24 - 0.30)
+        sx_bark = (3.04 * sgn) if sgn > 0 else (-3.04 - 0.16)
         bones.append({
             "name": f"skirt_bark_{side}",
             "pivot": [3.38 * sgn, 12.5, 0.0],
             "parent": "waist",
             "rotation": [0, 0, -13 * sgn],
             "cubes": [
-                make_cube([sx_green, 5.3, -2.18], [0.32, 7.9, 4.36], (36, 24, 12, 10), face_overrides=PLANE_X_CLEAN),
-                make_cube([sx_bark, 3.1, -1.96], [0.18, 6.3, 3.92], (50, 24, 10, 12), face_overrides=PLANE_X_CLEAN),
+                make_cube([sx_green, 5.3, -2.04], [0.30, 7.9, 4.08], (36, 24, 12, 10), face_overrides=PLANE_X_CLEAN),
+                make_cube([sx_bark, 3.1, -1.86], [0.16, 6.3, 3.72], (50, 24, 10, 12), face_overrides=PLANE_X_CLEAN),
             ],
         })
 
-    # 4 Enlarged Fairy/Bee Wings (~24% larger span matching concept art, thickness 0.2, double-sided, crisp 1px veins!)
+    # 4 Enlarged Fairy/Bee Wings: Left pair healthy ('l', sgn=+1), Right pair fire-singed & slightly drooping ('r', sgn=-1)!
     for side, sgn in (("l", 1), ("r", -1)):
+        is_burned = (side == "r")
+        up_u0 = 40 if is_burned else 19
         up_uv = {
-            "north": {"uv": [26 if sgn > 0 else 47, 52], "uv_size": [21 * sgn, 10]},
-            "south": {"uv": [47 if sgn > 0 else 26, 52], "uv_size": [-21 * sgn, 10]},
+            "north": {"uv": [up_u0 if sgn > 0 else up_u0 + 21, 52], "uv_size": [21 * sgn, 10]},
+            "south": {"uv": [up_u0 + 21 if sgn > 0 else up_u0, 52], "uv_size": [-21 * sgn, 10]},
             "east": TRANS_1X1,
             "west": TRANS_1X1,
             "up": TRANS_1X1,
             "down": TRANS_1X1,
         }
         ox_up = 1.4 if sgn > 0 else -1.4 - 20.5
+        up_lift = -26 * sgn if is_burned else -33 * sgn  # Burned right upper wing droops slightly!
         bones.append({
             "name": f"wings_upper_{side}",
-            "pivot": [1.4 * sgn, 21.3, 2.25],
+            "pivot": [1.4 * sgn, 21.3, 2.40],
             "parent": "torso",
-            "rotation": [0, -20 * sgn, -33 * sgn],
+            "rotation": [0, -20 * sgn, up_lift],
             "cubes": [
-                make_cube([ox_up, 17.0, 2.2], [20.5, 9.8, 0.2], (26, 52, 21, 10), face_overrides=up_uv),
+                make_cube([ox_up, 17.0, 2.35], [20.5, 9.8, 0.2], (up_u0, 52, 21, 10), face_overrides=up_uv),
             ],
         })
 
+        lo_v0 = 32 if is_burned else 24
         lo_uv = {
-            "north": {"uv": [0 if sgn > 0 else 16, 24], "uv_size": [16 * sgn, 8]},
-            "south": {"uv": [16 if sgn > 0 else 0, 24], "uv_size": [-16 * sgn, 8]},
+            "north": {"uv": [0 if sgn > 0 else 16, lo_v0], "uv_size": [16 * sgn, 8]},
+            "south": {"uv": [16 if sgn > 0 else 0, lo_v0], "uv_size": [-16 * sgn, 8]},
             "east": TRANS_1X1,
             "west": TRANS_1X1,
             "up": TRANS_1X1,
             "down": TRANS_1X1,
         }
         ox_lo = 1.4 if sgn > 0 else -1.4 - 15.8
+        lo_drop = 28 * sgn if is_burned else 24 * sgn
         bones.append({
             "name": f"wings_lower_{side}",
-            "pivot": [1.4 * sgn, 18.2, 2.25],
+            "pivot": [1.4 * sgn, 18.2, 2.40],
             "parent": "torso",
-            "rotation": [0, -15 * sgn, 24 * sgn],
+            "rotation": [0, -15 * sgn, lo_drop],
             "cubes": [
-                make_cube([ox_lo, 14.6, 2.2], [15.8, 7.6, 0.2], (0, 24, 16, 8), face_overrides=lo_uv),
+                make_cube([ox_lo, 14.6, 2.35], [15.8, 7.6, 0.2], (0, lo_v0, 16, 8), face_overrides=lo_uv),
             ],
         })
 
@@ -968,8 +1687,8 @@ def build_model_bones():
     horn_cubes = []
     for sgn in (1, -1):
         horn_cubes.extend([
-            # Base trunk rising outward at 38 deg
-            make_cube([2.3 * sgn - 0.7, 31.8, -0.9], [1.4, 4.0, 1.4], (31, 44, 6, 8), pivot=[2.3 * sgn, 32.0, -0.2], rotation=[-4, 0, 38 * sgn]),
+            # Base trunk rising outward at 38 deg (rooted at Y=31.3 inside the Y=31.80 crown!)
+            make_cube([2.3 * sgn - 0.7, 31.3, -0.9], [1.4, 4.5, 1.4], (31, 44, 6, 8), pivot=[2.3 * sgn, 31.6, -0.2], rotation=[-4, 0, 38 * sgn]),
             # Mid outer sweep at 58 deg
             make_cube([4.6 * sgn - 0.65, 34.4, -0.85], [1.3, 4.2, 1.3], (31, 44, 6, 8), pivot=[4.6 * sgn, 34.6, -0.2], rotation=[-2, 0, 58 * sgn]),
             # Upper outer tine curving upward at 12 deg (reaches Y ~ 42.8)
@@ -1065,6 +1784,10 @@ def save_animations():
                     "head": {"rotation": {"0.0": [0, 0, 0], "1.5": [-2.0, 3.0, 0], "3.0": [0, 0, 0]}},
                     "left_arm": {"rotation": {"0.0": [0, 0, 0], "1.5": [2.5, 0, -3.0], "3.0": [0, 0, 0]}},
                     "right_arm": {"rotation": {"0.0": [0, 0, 0], "1.5": [-2.5, 0, 3.0], "3.0": [0, 0, 0]}},
+                    "skirt_front": {"rotation": {"0.0": [0, 0, 0], "1.5": [-1.5, 0, 0], "3.0": [0, 0, 0]}},
+                    "skirt_fl": {"rotation": {"0.0": [0, 0, 0], "1.5": [-2.0, 0, -1.0], "3.0": [0, 0, 0]}},
+                    "skirt_fr": {"rotation": {"0.0": [0, 0, 0], "1.5": [-2.0, 0, 1.0], "3.0": [0, 0, 0]}},
+                    "skirt_back": {"rotation": {"0.0": [0, 0, 0], "1.5": [2.0, 0, 0], "3.0": [0, 0, 0]}},
                     "wings_upper_l": {"rotation": {"0.0": [0, 0, 0], "0.75": [0, 12, 4], "1.5": [0, -5, -2], "2.25": [0, 12, 4], "3.0": [0, 0, 0]}},
                     "wings_upper_r": {"rotation": {"0.0": [0, 0, 0], "0.75": [0, -12, -4], "1.5": [0, 5, 2], "2.25": [0, -12, -4], "3.0": [0, 0, 0]}},
                     "wings_lower_l": {"rotation": {"0.0": [0, 0, 0], "0.75": [0, 9, -3], "1.5": [0, -4, 2], "2.25": [0, 9, -3], "3.0": [0, 0, 0]}},
@@ -1077,66 +1800,68 @@ def save_animations():
                 "loop": True,
                 "animation_length": 1.2,
                 "bones": {
-                    "waist": {"position": {"0.0": [0, 0, 0], "0.3": [0, 0.5, 0], "0.6": [0, 0, 0], "0.9": [0, 0.5, 0], "1.2": [0, 0, 0]}},
-                    "left_leg": {"rotation": {"0.0": [-14, 0, 0], "0.3": [0, 0, 0], "0.6": [14, 0, 0], "0.9": [0, 0, 0], "1.2": [-14, 0, 0]}},
-                    "right_leg": {"rotation": {"0.0": [14, 0, 0], "0.3": [0, 0, 0], "0.6": [-14, 0, 0], "0.9": [0, 0, 0], "1.2": [14, 0, 0]}},
-                    # Skirt cloth follow-through preventing any leg clipping across the entire walk cycle!
+                    "waist": {"position": {"0.0": [0, 0, 0], "0.3": [0, 0.45, 0], "0.6": [0, 0, 0], "0.9": [0, 0.45, 0], "1.2": [0, 0, 0]}},
+                    "left_leg": {"rotation": {"0.0": [-12, 0, 0], "0.3": [0, 0, 0], "0.6": [12, 0, 0], "0.9": [0, 0, 0], "1.2": [-12, 0, 0]}},
+                    "right_leg": {"rotation": {"0.0": [12, 0, 0], "0.3": [0, 0, 0], "0.6": [-12, 0, 0], "0.9": [0, 0, 0], "1.2": [12, 0, 0]}},
+                    # Strictly ordered layered cloth keyframes:
+                    # Outer flaps (skirt_fl & skirt_fr) ALWAYS pitch >= inner apron (skirt_front) at every instant t,
+                    # and side hip panels (skirt_bark_l/r) NEVER pitch in X! Zero layer-to-layer or leg-to-skirt clipping!
                     "skirt_front": {
                         "rotation": {
-                            "0.0": [-13, 0, -3],
-                            "0.3": [-4, 0, 0],
-                            "0.6": [-13, 0, 3],
-                            "0.9": [-4, 0, 0],
-                            "1.2": [-13, 0, -3],
+                            "0.0": [-10, 0, 0],
+                            "0.3": [-3, 0, 0],
+                            "0.6": [-10, 0, 0],
+                            "0.9": [-3, 0, 0],
+                            "1.2": [-10, 0, 0],
                         }
                     },
                     "skirt_fl": {
                         "rotation": {
-                            "0.0": [-14, 0, -3],
+                            "0.0": [-12, 0, -2],
                             "0.3": [-4, 0, -1],
-                            "0.6": [-3, 0, 0],
+                            "0.6": [-10, 0, 0],
                             "0.9": [-4, 0, -1],
-                            "1.2": [-14, 0, -3],
+                            "1.2": [-12, 0, -2],
                         }
                     },
                     "skirt_fr": {
                         "rotation": {
-                            "0.0": [-3, 0, 0],
+                            "0.0": [-10, 0, 0],
                             "0.3": [-4, 0, 1],
-                            "0.6": [-14, 0, 3],
+                            "0.6": [-12, 0, 2],
                             "0.9": [-4, 0, 1],
-                            "1.2": [-3, 0, 0],
+                            "1.2": [-10, 0, 0],
                         }
                     },
                     "skirt_back": {
                         "rotation": {
-                            "0.0": [13, 0, 2],
+                            "0.0": [12, 0, 1],
                             "0.3": [4, 0, 0],
-                            "0.6": [13, 0, -2],
+                            "0.6": [12, 0, -1],
                             "0.9": [4, 0, 0],
-                            "1.2": [13, 0, 2],
+                            "1.2": [12, 0, 1],
                         }
                     },
                     "skirt_bark_l": {
                         "rotation": {
-                            "0.0": [-6, 0, -3],
-                            "0.3": [0, 0, -1],
-                            "0.6": [6, 0, -2],
-                            "0.9": [0, 0, -1],
-                            "1.2": [-6, 0, -3],
+                            "0.0": [0, 0, -2],
+                            "0.3": [0, 0, -0.5],
+                            "0.6": [0, 0, -1],
+                            "0.9": [0, 0, -0.5],
+                            "1.2": [0, 0, -2],
                         }
                     },
                     "skirt_bark_r": {
                         "rotation": {
-                            "0.0": [6, 0, 2],
-                            "0.3": [0, 0, 1],
-                            "0.6": [-6, 0, 3],
-                            "0.9": [0, 0, 1],
-                            "1.2": [6, 0, 2],
+                            "0.0": [0, 0, 1],
+                            "0.3": [0, 0, 0.5],
+                            "0.6": [0, 0, 2],
+                            "0.9": [0, 0, 0.5],
+                            "1.2": [0, 0, 1],
                         }
                     },
-                    "left_arm": {"rotation": {"0.0": [12, 0, 0], "0.6": [-12, 0, 0], "1.2": [12, 0, 0]}},
-                    "right_arm": {"rotation": {"0.0": [-12, 0, 0], "0.6": [12, 0, 0], "1.2": [-12, 0, 0]}},
+                    "left_arm": {"rotation": {"0.0": [11, 0, 0], "0.6": [-11, 0, 0], "1.2": [11, 0, 0]}},
+                    "right_arm": {"rotation": {"0.0": [-11, 0, 0], "0.6": [11, 0, 0], "1.2": [-11, 0, 0]}},
                     "wings_upper_l": {"rotation": {"0.0": [0, 0, 0], "0.3": [0, 14, 4], "0.6": [0, 0, 0], "0.9": [0, 14, 4], "1.2": [0, 0, 0]}},
                     "wings_upper_r": {"rotation": {"0.0": [0, 0, 0], "0.3": [0, -14, -4], "0.6": [0, 0, 0], "0.9": [0, -14, -4], "1.2": [0, 0, 0]}},
                 },
@@ -1150,6 +1875,12 @@ def save_animations():
                     "head": {"rotation": {"0.0": [0, 0, 0], "0.6": [-12, 0, 0], "1.2": [6, 0, 0], "1.8": [0, 0, 0]}},
                     "left_arm": {"rotation": {"0.0": [0, 0, 0], "0.6": [-115, 15, -20], "1.2": [-125, 25, -30], "1.8": [0, 0, 0]}},
                     "right_arm": {"rotation": {"0.0": [0, 0, 0], "0.6": [-115, -15, 20], "1.2": [-125, -25, 30], "1.8": [0, 0, 0]}},
+                    "skirt_front": {"rotation": {"0.0": [0, 0, 0], "0.6": [-5, 0, 0], "1.2": [-6, 0, 0], "1.8": [0, 0, 0]}},
+                    "skirt_fl": {"rotation": {"0.0": [0, 0, 0], "0.6": [-7, 0, -3], "1.2": [-8, 0, -4], "1.8": [0, 0, 0]}},
+                    "skirt_fr": {"rotation": {"0.0": [0, 0, 0], "0.6": [-7, 0, 3], "1.2": [-8, 0, 4], "1.8": [0, 0, 0]}},
+                    "skirt_back": {"rotation": {"0.0": [0, 0, 0], "0.6": [6, 0, 0], "1.2": [7, 0, 0], "1.8": [0, 0, 0]}},
+                    "skirt_bark_l": {"rotation": {"0.0": [0, 0, 0], "0.6": [0, 0, -3], "1.2": [0, 0, -4], "1.8": [0, 0, 0]}},
+                    "skirt_bark_r": {"rotation": {"0.0": [0, 0, 0], "0.6": [0, 0, 3], "1.2": [0, 0, 4], "1.8": [0, 0, 0]}},
                     "wings_upper_l": {"rotation": {"0.0": [0, 0, 0], "0.2": [0, 24, 8], "0.4": [0, -12, -4], "0.6": [0, 24, 8], "0.8": [0, -12, -4], "1.0": [0, 24, 8], "1.4": [0, -8, -2], "1.8": [0, 0, 0]}},
                     "wings_upper_r": {"rotation": {"0.0": [0, 0, 0], "0.2": [0, -24, -8], "0.4": [0, 12, 4], "0.6": [0, -24, -8], "0.8": [0, 12, 4], "1.0": [0, -24, -8], "1.4": [0, 8, 2], "1.8": [0, 0, 0]}},
                 },
@@ -1162,6 +1893,10 @@ def save_animations():
                     "torso": {"rotation": {"0.0": [0, 0, 0], "0.35": [18, 0, 0], "0.9": [0, 0, 0]}},
                     "left_arm": {"rotation": {"0.0": [0, 0, 0], "0.35": [28, 0, -18], "0.9": [0, 0, 0]}},
                     "right_arm": {"rotation": {"0.0": [0, 0, 0], "0.35": [28, 0, 18], "0.9": [0, 0, 0]}},
+                    "skirt_front": {"rotation": {"0.0": [0, 0, 0], "0.35": [-7, 0, 0], "0.9": [0, 0, 0]}},
+                    "skirt_fl": {"rotation": {"0.0": [0, 0, 0], "0.35": [-9, 0, -3], "0.9": [0, 0, 0]}},
+                    "skirt_fr": {"rotation": {"0.0": [0, 0, 0], "0.35": [-9, 0, 3], "0.9": [0, 0, 0]}},
+                    "skirt_back": {"rotation": {"0.0": [0, 0, 0], "0.35": [6, 0, 0], "0.9": [0, 0, 0]}},
                     "wings_upper_l": {"rotation": {"0.0": [0, 0, 0], "0.25": [0, 28, 10], "0.5": [0, -10, -4], "0.9": [0, 0, 0]}},
                     "wings_upper_r": {"rotation": {"0.0": [0, 0, 0], "0.25": [0, -28, -10], "0.5": [0, 10, 4], "0.9": [0, 0, 0]}},
                 },
