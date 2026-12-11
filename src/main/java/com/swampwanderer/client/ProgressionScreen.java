@@ -1,10 +1,13 @@
 package com.swampwanderer.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.swampwanderer.client.ProgressionTreeLayout.NodeKind;
 import com.swampwanderer.client.ProgressionTreeLayout.TreeGraph;
 import com.swampwanderer.client.ProgressionTreeLayout.TreeNode;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.compat.EpicFightSkillBridge.ActiveSkillView;
+import com.swampwanderer.compat.IronsSpellbooksCompat;
+import com.swampwanderer.compat.IronsSpellbooksCompat.MagicSpellView;
 import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.ProgressionConfig;
 import com.swampwanderer.progression.ProgressionConfig.ActiveNodeLayout;
@@ -13,6 +16,7 @@ import com.swampwanderer.progression.ProgressionConfig.PassiveRule;
 import com.swampwanderer.progression.ProgressionConfig.SkillAvailability;
 import com.swampwanderer.progression.ProgressionNetwork;
 import com.swampwanderer.progression.ProgressionNetwork.ActiveSkillActionPayload;
+import com.swampwanderer.progression.ProgressionNetwork.EquipBuiltInSpellPayload;
 import com.swampwanderer.progression.ProgressionNetwork.SaveDevConfigPayload;
 import com.swampwanderer.progression.ProgressionNetwork.UpgradePassivePayload;
 import java.util.ArrayDeque;
@@ -47,7 +51,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class ProgressionScreen extends Screen {
     public enum Tab {
         PASSIVE,
-        ACTIVE
+        ACTIVE,
+        MAGIC
     }
 
     private static final int TOP_BAR_H = 24;
@@ -56,6 +61,8 @@ public class ProgressionScreen extends Screen {
     private static final int FLOATING_INSP_W = 178;
     private static final String[] FILTER_KEYS = {"all", "dodge", "guard", "mover", "identity"};
     private static final int[] FILTER_COLORS = {0xFF9EA4B3, 0xFF53C9A3, 0xFF6B9EFF, 0xFFF0B44E, 0xFFC76BFF};
+    private static final String[] MAGIC_FILTER_KEYS = {"all", "attack", "defense", "summon", "control", "utility"};
+    private static final int[] MAGIC_FILTER_COLORS = {0xFF9EA4B3, 0xFFE06D53, 0xFF56C296, 0xFFB07CE8, 0xFFE6BA5C, 0xFF5AA9E6};
 
     private record UiClick(int x, int y, int w, int h, Runnable action) {}
     private record HoverHint(int x, int y, int w, int h, Component text) {}
@@ -102,11 +109,15 @@ public class ProgressionScreen extends Screen {
     private int inspY;
     private int inspH;
     private int descScroll = 0;
+    private int magicGridScroll = 0;
 
     private List<ActiveSkillView> cachedSkills = List.of();
     private Map<ResourceLocation, ActiveSkillView> skillsById = Map.of();
+    private List<MagicSpellView> cachedMagicSpells = List.of();
+    private Map<ResourceLocation, MagicSpellView> magicById = Map.of();
     private TreeGraph currentGraph = new TreeGraph(List.of(), Map.of());
     private final List<UiClick> customClicks = new ArrayList<>();
+    private final List<UiClick> customRightClicks = new ArrayList<>();
     private final List<HoverHint> hoverHints = new ArrayList<>();
 
     private Button upgradeButton;
@@ -129,20 +140,124 @@ public class ProgressionScreen extends Screen {
         }
         this.skillsById = Map.copyOf(byId);
 
+        this.cachedMagicSpells = IronsSpellbooksCompat.listMagicSpells();
+        Map<ResourceLocation, MagicSpellView> mById = new HashMap<>();
+        for (MagicSpellView spell : this.cachedMagicSpells) {
+            mById.put(spell.id(), spell);
+        }
+        this.magicById = Map.copyOf(mById);
+
         rebuildGraphAndSelection();
         resetCameraForTab();
         populateWidgets();
     }
 
+    private boolean isTreeTab() {
+        return this.activeTab == Tab.ACTIVE || this.activeTab == Tab.MAGIC;
+    }
+
+    private boolean isEditableNode(TreeNode node) {
+        return node != null && (
+            (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null)
+            || (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null)
+        );
+    }
+
+    private ResourceLocation nodeEntryId(TreeNode node) {
+        if (node == null) {
+            return null;
+        }
+        if (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null) {
+            return node.activeSkill().id();
+        }
+        if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            return node.magicSpell().id();
+        }
+        return null;
+    }
+
+    private String[] activeFilterKeys() {
+        return this.activeTab == Tab.MAGIC ? MAGIC_FILTER_KEYS : FILTER_KEYS;
+    }
+
+    private int[] activeFilterColors() {
+        return this.activeTab == Tab.MAGIC ? MAGIC_FILTER_COLORS : FILTER_COLORS;
+    }
+
+    private String activeFilterLocPrefix() {
+        return this.activeTab == Tab.MAGIC ? "magic_role.swampwanderer." : "filter.swampwanderer.";
+    }
+
+    private ActiveRule getRuleForTab(ProgressionConfig cfg, ResourceLocation id) {
+        return this.activeTab == Tab.MAGIC ? cfg.getMagicRule(id) : cfg.getActiveRule(id);
+    }
+
+    private void setRuleForTab(ProgressionConfig cfg, ResourceLocation id, ActiveRule rule) {
+        if (this.activeTab == Tab.MAGIC) {
+            cfg.setMagicRule(id, rule);
+        } else {
+            cfg.setActiveRule(id, rule);
+        }
+    }
+
+    private Map<ResourceLocation, ActiveNodeLayout> getLayoutViewForTab(ProgressionConfig cfg) {
+        return this.activeTab == Tab.MAGIC ? cfg.getMagicTreeLayoutView() : cfg.getActiveTreeLayoutView();
+    }
+
+    private void setLayoutForTab(ProgressionConfig cfg, Map<ResourceLocation, ActiveNodeLayout> layout) {
+        if (this.activeTab == Tab.MAGIC) {
+            cfg.setMagicTreeLayout(layout);
+            cfg.setCustomMagicTreeEnabled(true);
+        } else {
+            cfg.setActiveTreeLayout(layout);
+            cfg.setCustomActiveTreeEnabled(true);
+        }
+    }
+
+    private void putNodeForTab(ProgressionConfig cfg, ResourceLocation id, ActiveNodeLayout node) {
+        if (this.activeTab == Tab.MAGIC) {
+            cfg.putMagicNode(id, node);
+        } else {
+            cfg.putActiveNode(id, node);
+        }
+    }
+
+    private void removeNodeForTab(ProgressionConfig cfg, ResourceLocation id) {
+        if (this.activeTab == Tab.MAGIC) {
+            cfg.removeMagicNode(id);
+        } else {
+            cfg.removeActiveNode(id);
+        }
+    }
+
+    private Map<ResourceLocation, ActiveNodeLayout> exportDefaultLayoutForTab(ProgressionConfig cfg) {
+        return this.activeTab == Tab.MAGIC
+            ? ProgressionTreeLayout.exportDefaultMagicLayout(this.cachedMagicSpells, cfg)
+            : ProgressionTreeLayout.exportDefaultActiveLayout(this.cachedSkills, cfg);
+    }
+
+    private String entryNodeIdForTab(ResourceLocation id) {
+        return this.activeTab == Tab.MAGIC
+            ? ProgressionTreeLayout.magicSpellNodeId(id)
+            : ProgressionTreeLayout.activeSkillNodeId(id);
+    }
+
     private void updateLayoutBounds() {
         this.canvasX = RAIL_W + 1;
-        this.canvasY = TOP_BAR_H + (this.editMode && this.activeTab == Tab.ACTIVE ? 21 : 1);
+        this.canvasY = TOP_BAR_H + (this.editMode && isTreeTab() ? 21 : 1);
         this.canvasW = Math.max(120, this.width - (RAIL_W * 2) - 2);
         this.canvasH = Math.max(100, this.height - this.canvasY);
 
         this.inspX = this.width - RAIL_W - FLOATING_INSP_W - 6;
         this.inspY = this.canvasY + 6;
         this.inspH = Math.min(this.editMode ? 248 : 206, this.canvasH - 14);
+        if (this.activeTab == Tab.MAGIC && !this.editMode) {
+            int leftW = Math.min(220, Math.max(150, (int) (this.canvasW * 0.42f)));
+            int rightX = this.canvasX + 6 + leftW + 8;
+            this.inspX = rightX;
+            this.inspH = Math.min(116, Math.max(94, (int) (this.canvasH * 0.38f)));
+            this.inspY = this.canvasY + this.canvasH - this.inspH - 6;
+        }
     }
 
     private ProgressionConfig activeConfig() {
@@ -165,6 +280,7 @@ public class ProgressionScreen extends Screen {
         this.selectedNodeId = null;
         this.pendingAdvanceStat = null;
         this.descScroll = 0;
+        this.magicGridScroll = 0;
         updateLayoutBounds();
         rebuildGraphAndSelection();
         resetCameraForTab();
@@ -172,16 +288,16 @@ public class ProgressionScreen extends Screen {
     }
 
     private void toggleEditMode() {
-        if (this.activeTab != Tab.ACTIVE) {
+        if (!isTreeTab()) {
             return;
         }
         if (!this.editMode) {
             this.editDraft = ProgressionClientState.getConfig().copy();
-            if (!this.editDraft.isCustomActiveTreeEnabled()) {
-                this.editDraft.setActiveTreeLayout(
-                    ProgressionTreeLayout.exportDefaultActiveLayout(this.cachedSkills, this.editDraft)
-                );
-                this.editDraft.setCustomActiveTreeEnabled(true);
+            boolean customEnabled = this.activeTab == Tab.MAGIC
+                ? this.editDraft.isCustomMagicTreeEnabled()
+                : this.editDraft.isCustomActiveTreeEnabled();
+            if (!customEnabled) {
+                setLayoutForTab(this.editDraft, exportDefaultLayoutForTab(this.editDraft));
             }
             this.editMode = true;
         } else {
@@ -200,9 +316,11 @@ public class ProgressionScreen extends Screen {
 
     private void rebuildGraphAndSelection() {
         ProgressionConfig config = activeConfig();
-        this.currentGraph = this.activeTab == Tab.PASSIVE
-            ? ProgressionTreeLayout.buildPassiveTree(config)
-            : ProgressionTreeLayout.buildActiveTree(this.cachedSkills, config);
+        this.currentGraph = switch (this.activeTab) {
+            case PASSIVE -> ProgressionTreeLayout.buildPassiveTree(config);
+            case ACTIVE -> ProgressionTreeLayout.buildActiveTree(this.cachedSkills, config);
+            case MAGIC -> ProgressionTreeLayout.buildMagicTree(this.cachedMagicSpells, config);
+        };
 
         if (this.pendingAdvanceStat != null) {
             int newRank = ProgressionClientState.getPassiveRank(this.pendingAdvanceStat);
@@ -259,8 +377,11 @@ public class ProgressionScreen extends Screen {
         float sumY = 0.0f;
         int count = 0;
         for (TreeNode node : this.currentGraph.nodes()) {
-            if (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null
-                && this.focusCategory.equals(node.activeSkill().categoryKey())) {
+            boolean matches = (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null
+                && this.focusCategory.equals(node.activeSkill().categoryKey()))
+                || (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null
+                && this.focusCategory.equals(node.magicSpell().roleKey()));
+            if (matches) {
                 sumX += node.x();
                 sumY += node.y();
                 count++;
@@ -282,23 +403,29 @@ public class ProgressionScreen extends Screen {
 
         // Top navigation tabs integrated cleanly into FTB Quests top bar
         addRenderableWidget(new InventoryTabWidget(
-            () -> 0, () -> 0, 4, 2, 66, 20,
+            () -> 0, () -> 0, 4, 2, 62, 20,
             ProgressionLocalization.tr("tab.swampwanderer.inventory"), false, 0xFFB89B62,
             () -> {
+                InventoryTabsHandler.setCraftingMode(false);
                 if (this.minecraft != null && this.minecraft.player != null) {
                     this.minecraft.setScreen(new InventoryScreen(this.minecraft.player));
                 }
             }
         ));
         addRenderableWidget(new InventoryTabWidget(
-            () -> 0, () -> 0, 72, 2, 74, 20,
-            ProgressionLocalization.tr("tab.swampwanderer.passive"), this.activeTab == Tab.PASSIVE, 0xFFE05A5A,
-            () -> switchTab(Tab.PASSIVE)
+            () -> 0, () -> 0, 68, 2, 66, 20,
+            ProgressionLocalization.tr("tab.swampwanderer.crafting"), false, 0xFFD49A4A,
+            () -> {
+                InventoryTabsHandler.setCraftingMode(true);
+                if (this.minecraft != null && this.minecraft.player != null) {
+                    this.minecraft.setScreen(new InventoryScreen(this.minecraft.player));
+                }
+            }
         ));
         addRenderableWidget(new InventoryTabWidget(
-            () -> 0, () -> 0, 148, 2, 74, 20,
-            ProgressionLocalization.tr("tab.swampwanderer.active"), this.activeTab == Tab.ACTIVE, 0xFF53C9A3,
-            () -> switchTab(Tab.ACTIVE)
+            () -> 0, () -> 0, 136, 2, 74, 20,
+            ProgressionLocalization.tr("tab.swampwanderer.progression_short"), true, 0xFFD4AF37,
+            () -> {}
         ));
 
         Player player = this.minecraft != null ? this.minecraft.player : null;
@@ -333,7 +460,7 @@ public class ProgressionScreen extends Screen {
             .tooltip(Tooltip.create(ProgressionLocalization.tr("tip.swampwanderer.center")))
             .build());
 
-        if (this.editMode && this.activeTab == Tab.ACTIVE) {
+        if (this.editMode && isTreeTab()) {
             int tx = RAIL_W + 6;
             int ty = TOP_BAR_H + 3;
             int btnH = 15;
@@ -344,23 +471,22 @@ public class ProgressionScreen extends Screen {
                 .tooltip(Tooltip.create(ProgressionLocalization.tr("tip.swampwanderer.add_skill")))
                 .build());
             tx += 46;
-            addRenderableWidget(Button.builder(
-                ProgressionLocalization.tr("button.swampwanderer.starter_preset"),
-                btn -> {
-                    this.editDraft.applyStarterPreset();
-                    rebuildGraphAndSelection();
-                }
-            ).bounds(tx, ty, 66, btnH)
-                .tooltip(Tooltip.create(ProgressionLocalization.tr("tip.swampwanderer.starter_preset")))
-                .build());
-            tx += 68;
+            if (this.activeTab == Tab.ACTIVE) {
+                addRenderableWidget(Button.builder(
+                    ProgressionLocalization.tr("button.swampwanderer.starter_preset"),
+                    btn -> {
+                        this.editDraft.applyStarterPreset();
+                        rebuildGraphAndSelection();
+                    }
+                ).bounds(tx, ty, 66, btnH)
+                    .tooltip(Tooltip.create(ProgressionLocalization.tr("tip.swampwanderer.starter_preset")))
+                    .build());
+                tx += 68;
+            }
             addRenderableWidget(Button.builder(
                 ProgressionLocalization.tr("button.swampwanderer.auto_layout"),
                 btn -> {
-                    this.editDraft.setActiveTreeLayout(
-                        ProgressionTreeLayout.exportDefaultActiveLayout(this.cachedSkills, this.editDraft)
-                    );
-                    this.editDraft.setCustomActiveTreeEnabled(true);
+                    setLayoutForTab(this.editDraft, exportDefaultLayoutForTab(this.editDraft));
                     this.linkingChildSkillId = null;
                     this.incompatibleSourceSkillId = null;
                     rebuildGraphAndSelection();
@@ -372,8 +498,7 @@ public class ProgressionScreen extends Screen {
             addRenderableWidget(Button.builder(
                 ProgressionLocalization.tr("button.swampwanderer.clear_tree"),
                 btn -> {
-                    this.editDraft.setActiveTreeLayout(Map.of());
-                    this.editDraft.setCustomActiveTreeEnabled(true);
+                    setLayoutForTab(this.editDraft, Map.of());
                     this.linkingChildSkillId = null;
                     this.incompatibleSourceSkillId = null;
                     this.selectedNodeId = null;
@@ -424,7 +549,7 @@ public class ProgressionScreen extends Screen {
         // Floating inspector action buttons (shown dynamically only when a node is selected)
         int bx = this.inspX + 6;
         int bw = FLOATING_INSP_W - 12;
-        if (this.editMode && this.activeTab == Tab.ACTIVE) {
+        if (this.editMode && isTreeTab()) {
             this.upgradeButton = addRenderableWidget(Button.builder(
                 ProgressionLocalization.tr("button.swampwanderer.link_parent"),
                 btn -> toggleLinkModeForSelected()
@@ -437,13 +562,26 @@ public class ProgressionScreen extends Screen {
             ).bounds(bx, this.inspY + this.inspH - 22, bw, 17)
                 .tooltip(Tooltip.create(ProgressionLocalization.tr("tip.swampwanderer.remove_node")))
                 .build());
-        } else if (this.activeTab == Tab.ACTIVE) {
-            this.upgradeButton = addRenderableWidget(Button.builder(Component.literal("..."), btn -> onInspectorUpgrade())
-                .bounds(bx, this.inspY + this.inspH - 42, bw, 17)
-                .build());
-            this.equipButton = addRenderableWidget(Button.builder(Component.literal("..."), btn -> onInspectorEquip())
-                .bounds(bx, this.inspY + this.inspH - 22, bw, 17)
-                .build());
+        } else if (isTreeTab()) {
+            int inspW = (this.activeTab == Tab.MAGIC && !this.editMode)
+                ? Math.max(150, this.canvasX + this.canvasW - this.inspX - 6)
+                : FLOATING_INSP_W;
+            int btnW = (this.activeTab == Tab.MAGIC && !this.editMode) ? Math.max(70, (inspW - 18) / 2) : bw;
+            if (this.activeTab == Tab.MAGIC && !this.editMode) {
+                this.upgradeButton = addRenderableWidget(Button.builder(Component.literal("..."), btn -> onInspectorUpgrade())
+                    .bounds(bx, this.inspY + this.inspH - 22, btnW, 17)
+                    .build());
+                this.equipButton = addRenderableWidget(Button.builder(Component.literal("..."), btn -> onInspectorEquip())
+                    .bounds(bx + btnW + 6, this.inspY + this.inspH - 22, btnW, 17)
+                    .build());
+            } else {
+                this.upgradeButton = addRenderableWidget(Button.builder(Component.literal("..."), btn -> onInspectorUpgrade())
+                    .bounds(bx, this.inspY + this.inspH - 42, bw, 17)
+                    .build());
+                this.equipButton = addRenderableWidget(Button.builder(Component.literal("..."), btn -> onInspectorEquip())
+                    .bounds(bx, this.inspY + this.inspH - 22, bw, 17)
+                    .build());
+            }
         } else {
             this.upgradeButton = addRenderableWidget(Button.builder(Component.literal("..."), btn -> onInspectorUpgrade())
                 .bounds(bx, this.inspY + this.inspH - 24, bw, 18)
@@ -479,10 +617,10 @@ public class ProgressionScreen extends Screen {
 
     private void openContextMenu(int screenX, int screenY, TreeNode hitNode) {
         this.ctxEntries.clear();
-        if (hitNode != null && hitNode.kind() == NodeKind.ACTIVE_SKILL && hitNode.activeSkill() != null && this.editDraft != null) {
-            ResourceLocation id = hitNode.activeSkill().id();
+        if (isEditableNode(hitNode) && this.editDraft != null) {
+            ResourceLocation id = nodeEntryId(hitNode);
             this.selectedNodeId = hitNode.nodeId();
-            ActiveRule rule = this.editDraft.getActiveRule(id);
+            ActiveRule rule = getRuleForTab(this.editDraft, id);
             this.ctxEntries.add(new CtxEntry(
                 ProgressionLocalization.tr("screen.swampwanderer.ctx.link_parent"), 0xFFF2C264,
                 () -> {
@@ -502,27 +640,30 @@ public class ProgressionScreen extends Screen {
                 ),
                 0xFF6B9EFF,
                 () -> {
-                    this.editDraft.setActiveRule(
+                    setRuleForTab(
+                        this.editDraft,
                         id, rule.withValues(rule.mode().next(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost())
                     );
                     this.ctxOpen = false;
                 }
             ));
-            this.ctxEntries.add(new CtxEntry(
-                ProgressionLocalization.tr(
-                    "screen.swampwanderer.ctx.toggle_coexist",
-                    ProgressionLocalization.tr(rule.coexist() ? "button.swampwanderer.coexist_on" : "button.swampwanderer.coexist_off")
-                ),
-                0xFF53C9A3,
-                () -> {
-                    this.editDraft.setActiveRule(id, rule.withCoexist(!rule.coexist()));
-                    this.ctxOpen = false;
-                }
-            ));
+            if (this.activeTab == Tab.ACTIVE) {
+                this.ctxEntries.add(new CtxEntry(
+                    ProgressionLocalization.tr(
+                        "screen.swampwanderer.ctx.toggle_coexist",
+                        ProgressionLocalization.tr(rule.coexist() ? "button.swampwanderer.coexist_on" : "button.swampwanderer.coexist_off")
+                    ),
+                    0xFF53C9A3,
+                    () -> {
+                        this.editDraft.setActiveRule(id, rule.withCoexist(!rule.coexist()));
+                        this.ctxOpen = false;
+                    }
+                ));
+            }
             this.ctxEntries.add(new CtxEntry(
                 ProgressionLocalization.tr("button.swampwanderer.remove_node"), 0xFFE06C6C,
                 () -> {
-                    this.editDraft.removeActiveNode(id);
+                    removeNodeForTab(this.editDraft, id);
                     if (id.equals(this.linkingChildSkillId)) {
                         this.linkingChildSkillId = null;
                     }
@@ -541,20 +682,19 @@ public class ProgressionScreen extends Screen {
                 ProgressionLocalization.tr("screen.swampwanderer.ctx.add_here"), 0xFF5CE072,
                 () -> openSkillPicker(wx, wy, null)
             ));
-            this.ctxEntries.add(new CtxEntry(
-                ProgressionLocalization.tr("button.swampwanderer.starter_preset"), 0xFF53C9A3,
-                () -> {
-                    this.editDraft.applyStarterPreset();
-                    this.ctxOpen = false;
-                }
-            ));
+            if (this.activeTab == Tab.ACTIVE) {
+                this.ctxEntries.add(new CtxEntry(
+                    ProgressionLocalization.tr("button.swampwanderer.starter_preset"), 0xFF53C9A3,
+                    () -> {
+                        this.editDraft.applyStarterPreset();
+                        this.ctxOpen = false;
+                    }
+                ));
+            }
             this.ctxEntries.add(new CtxEntry(
                 ProgressionLocalization.tr("button.swampwanderer.auto_layout"), 0xFF9EA4B3,
                 () -> {
-                    this.editDraft.setActiveTreeLayout(
-                        ProgressionTreeLayout.exportDefaultActiveLayout(this.cachedSkills, this.editDraft)
-                    );
-                    this.editDraft.setCustomActiveTreeEnabled(true);
+                    setLayoutForTab(this.editDraft, exportDefaultLayoutForTab(this.editDraft));
                     this.ctxOpen = false;
                     rebuildGraphAndSelection();
                 }
@@ -562,8 +702,7 @@ public class ProgressionScreen extends Screen {
             this.ctxEntries.add(new CtxEntry(
                 ProgressionLocalization.tr("button.swampwanderer.clear_tree"), 0xFFE06C6C,
                 () -> {
-                    this.editDraft.setActiveTreeLayout(Map.of());
-                    this.editDraft.setCustomActiveTreeEnabled(true);
+                    setLayoutForTab(this.editDraft, Map.of());
                     this.selectedNodeId = null;
                     this.ctxOpen = false;
                     rebuildGraphAndSelection();
@@ -579,21 +718,21 @@ public class ProgressionScreen extends Screen {
 
     private void toggleLinkModeForSelected() {
         TreeNode selected = getSelectedNode();
-        if (selected == null || selected.kind() != NodeKind.ACTIVE_SKILL || selected.activeSkill() == null) {
+        if (!isEditableNode(selected)) {
             return;
         }
-        ResourceLocation id = selected.activeSkill().id();
+        ResourceLocation id = nodeEntryId(selected);
         this.incompatibleSourceSkillId = null;
         this.linkingChildSkillId = id.equals(this.linkingChildSkillId) ? null : id;
     }
 
     private void removeSelectedFromCustomTree() {
         TreeNode selected = getSelectedNode();
-        if (selected == null || selected.kind() != NodeKind.ACTIVE_SKILL || selected.activeSkill() == null || this.editDraft == null) {
+        if (!isEditableNode(selected) || this.editDraft == null) {
             return;
         }
-        ResourceLocation id = selected.activeSkill().id();
-        this.editDraft.removeActiveNode(id);
+        ResourceLocation id = nodeEntryId(selected);
+        removeNodeForTab(this.editDraft, id);
         if (id.equals(this.linkingChildSkillId)) {
             this.linkingChildSkillId = null;
         }
@@ -608,7 +747,7 @@ public class ProgressionScreen extends Screen {
         if (this.editDraft == null || childId == null || parentId == null || childId.equals(parentId)) {
             return;
         }
-        ActiveNodeLayout childLayout = this.editDraft.getActiveTreeLayoutView().get(childId);
+        ActiveNodeLayout childLayout = getLayoutViewForTab(this.editDraft).get(childId);
         if (childLayout == null) {
             return;
         }
@@ -618,12 +757,12 @@ public class ProgressionScreen extends Screen {
         } else if (!wouldCreateCycle(childId, parentId)) {
             deps.add(parentId);
         }
-        this.editDraft.putActiveNode(childId, new ActiveNodeLayout(childLayout.x(), childLayout.y(), deps));
+        putNodeForTab(this.editDraft, childId, new ActiveNodeLayout(childLayout.x(), childLayout.y(), deps));
         rebuildGraphAndSelection();
     }
 
     private boolean wouldCreateCycle(ResourceLocation childId, ResourceLocation candidateParentId) {
-        Map<ResourceLocation, ActiveNodeLayout> layout = this.editDraft.getActiveTreeLayoutView();
+        Map<ResourceLocation, ActiveNodeLayout> layout = getLayoutViewForTab(this.editDraft);
         Set<ResourceLocation> visited = new HashSet<>();
         ArrayDeque<ResourceLocation> queue = new ArrayDeque<>();
         queue.add(candidateParentId);
@@ -656,19 +795,33 @@ public class ProgressionScreen extends Screen {
             PacketDistributor.sendToServer(new ActiveSkillActionPayload(
                 node.activeSkill().id(), ActiveSkillActionPayload.ACTION_UPGRADE
             ));
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            PacketDistributor.sendToServer(new ActiveSkillActionPayload(
+                node.magicSpell().id(), ActiveSkillActionPayload.ACTION_UPGRADE_MAGIC
+            ));
         }
     }
 
     private void onInspectorEquip() {
         TreeNode node = getSelectedNode();
-        if (node == null || node.kind() != NodeKind.ACTIVE_SKILL || node.activeSkill() == null) {
+        if (node == null) {
             return;
         }
-        boolean equipped = ProgressionClientState.isSkillEquipped(node.activeSkill().id());
-        PacketDistributor.sendToServer(new ActiveSkillActionPayload(
-            node.activeSkill().id(),
-            equipped ? ActiveSkillActionPayload.ACTION_UNEQUIP : ActiveSkillActionPayload.ACTION_EQUIP
-        ));
+        if (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null) {
+            boolean equipped = ProgressionClientState.isSkillEquipped(node.activeSkill().id());
+            PacketDistributor.sendToServer(new ActiveSkillActionPayload(
+                node.activeSkill().id(),
+                equipped ? ActiveSkillActionPayload.ACTION_UNEQUIP : ActiveSkillActionPayload.ACTION_EQUIP
+            ));
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            ResourceLocation spellId = node.magicSpell().id();
+            int existingSlot = ProgressionClientState.findSpellSlot(spellId);
+            if (existingSlot >= 0) {
+                PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(existingSlot, EquipBuiltInSpellPayload.EMPTY_ID));
+            } else {
+                PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(-1, spellId));
+            }
+        }
     }
 
     private TreeNode getSelectedNode() {
@@ -683,16 +836,22 @@ public class ProgressionScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         this.customClicks.clear();
+        this.customRightClicks.clear();
         this.hoverHints.clear();
         rebuildGraphAndSelection();
         syncInspectorButtons();
 
         super.render(g, mouseX, mouseY, partialTick);
         renderTopBarInfo(g);
-        TreeNode hoveredNode = renderTreeCanvas(g, mouseX, mouseY);
+        TreeNode hoveredNode = null;
+        if (this.activeTab == Tab.MAGIC && !this.editMode) {
+            renderWitcherMagicScreen(g, mouseX, mouseY);
+        } else {
+            hoveredNode = renderTreeCanvas(g, mouseX, mouseY);
+        }
         renderRailsAndDrawer(g, mouseX, mouseY);
 
-        if (getSelectedNode() != null) {
+        if (getSelectedNode() != null && !(this.activeTab == Tab.MAGIC && !this.editMode)) {
             renderFloatingInspector(g, mouseX, mouseY);
         }
 
@@ -706,6 +865,9 @@ public class ProgressionScreen extends Screen {
     }
 
     private boolean renderActiveHoverHint(GuiGraphics g, int mouseX, int mouseY) {
+        if (this.chaptersOpen && ProgressionUi.contains(RAIL_W + 1, this.canvasY, DRAWER_W, this.canvasH, mouseX, mouseY)) {
+            return false;
+        }
         for (int i = this.hoverHints.size() - 1; i >= 0; i--) {
             HoverHint hint = this.hoverHints.get(i);
             if (ProgressionUi.contains(hint.x, hint.y, hint.w, hint.h, mouseX, mouseY)) {
@@ -717,25 +879,37 @@ public class ProgressionScreen extends Screen {
     }
 
     private void renderTopBarInfo(GuiGraphics g) {
-        int points = this.activeTab == Tab.PASSIVE
-            ? ProgressionClientState.getPassivePoints()
-            : ProgressionClientState.getActivePoints();
-        String key = this.activeTab == Tab.PASSIVE
-            ? "screen.swampwanderer.points.passive"
-            : "screen.swampwanderer.points.active";
+        int points = switch (this.activeTab) {
+            case PASSIVE -> ProgressionClientState.getPassivePoints();
+            case ACTIVE -> ProgressionClientState.getActivePoints();
+            case MAGIC -> ProgressionClientState.getMagicPoints();
+        };
+        String key = switch (this.activeTab) {
+            case PASSIVE -> "screen.swampwanderer.points.passive";
+            case ACTIVE -> "screen.swampwanderer.points.active";
+            case MAGIC -> "screen.swampwanderer.points.magic";
+        };
         Component ptsText = ProgressionLocalization.tr(key, points);
         int w = this.font.width(ptsText);
         Player player = this.minecraft != null ? this.minecraft.player : null;
         boolean canEdit = ProgressionNetwork.canUseDevMenu(player);
         int rightReserve = 24 + 46 + (canEdit ? 36 : 0);
         int badgeX = this.width - rightReserve - w - 10;
-        int bg = this.activeTab == Tab.PASSIVE ? 0xFF2B2024 : 0xFF1E2B26;
-        int accent = this.activeTab == Tab.PASSIVE ? 0xFFE05A5A : 0xFF53C9A3;
+        int bg = switch (this.activeTab) {
+            case PASSIVE -> 0xFF2B2024;
+            case ACTIVE -> 0xFF1E2B26;
+            case MAGIC -> 0xFF261E30;
+        };
+        int accent = switch (this.activeTab) {
+            case PASSIVE -> 0xFFE05A5A;
+            case ACTIVE -> 0xFF53C9A3;
+            case MAGIC -> 0xFFB07CE8;
+        };
         g.fill(badgeX, 5, badgeX + w + 8, 19, bg);
         g.fill(badgeX, 5, badgeX + w + 8, 6, accent);
         g.drawString(this.font, ptsText, badgeX + 4, 8, 0xFFF2F4F8);
 
-        if (this.editMode && this.activeTab == Tab.ACTIVE) {
+        if (this.editMode && isTreeTab()) {
             g.fill(RAIL_W + 1, TOP_BAR_H + 1, this.width - RAIL_W - 1, TOP_BAR_H + 20, 0xE61C1E26);
             g.fill(RAIL_W + 1, TOP_BAR_H + 20, this.width - RAIL_W - 1, TOP_BAR_H + 21, 0xFF5A4932);
         }
@@ -750,9 +924,9 @@ public class ProgressionScreen extends Screen {
         this.customClicks.add(new UiClick(0, arrowY, RAIL_W, 28, () -> this.chaptersOpen = !this.chaptersOpen));
         this.hoverHints.add(new HoverHint(0, arrowY, RAIL_W, 28, ProgressionLocalization.tr("tip.swampwanderer.chapters")));
 
-        // Bottom-right FTB Quests Edit Mode Pencil icon (only for Creative/OP on Active tab)
+        // Bottom-right FTB Quests Edit Mode Pencil icon (only for Creative/OP on Active/Magic tabs)
         Player player = this.minecraft != null ? this.minecraft.player : null;
-        if (this.activeTab == Tab.ACTIVE && ProgressionNetwork.canUseDevMenu(player)) {
+        if (isTreeTab() && ProgressionNetwork.canUseDevMenu(player)) {
             int px = this.width - RAIL_W + 3;
             int py = this.height - 20;
             boolean hoverPen = !this.pickerOpen && ProgressionUi.contains(px - 2, py - 2, 18, 18, mouseX, mouseY);
@@ -762,37 +936,30 @@ public class ProgressionScreen extends Screen {
             this.hoverHints.add(new HoverHint(px - 2, py - 2, 18, 18, ProgressionLocalization.tr("tip.swampwanderer.pencil")));
         }
 
-        // Collapsible Left Chapters Drawer (FTB Quests style)
+        // Collapsible Left Chapters Drawer (FTB Quests style, rendered above 3D tree icons)
         if (!this.chaptersOpen) {
             return;
         }
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 400.0F);
         int dx = RAIL_W + 1;
         int dy = this.canvasY;
         int dh = this.canvasH;
-        g.fill(dx, dy, dx + DRAWER_W, dy + dh, 0xEE181A21);
-        g.fill(dx + DRAWER_W - 1, dy, dx + DRAWER_W, dy + dh, 0xFF3A3C46);
-        g.fill(dx, dy, dx + DRAWER_W, dy + 15, 0xFF23252F);
-        g.drawString(this.font, ProgressionLocalization.tr("screen.swampwanderer.chapters"), dx + 6, dy + 4, 0xFFB8BDC9);
+        g.fill(dx, dy, dx + DRAWER_W, dy + dh, 0xFF0E0F14);
+        g.fill(dx + DRAWER_W - 1, dy, dx + DRAWER_W, dy + dh, 0xFF7D6129);
+        g.fill(dx, dy, dx + DRAWER_W, dy + 15, 0xFF17141C);
+        g.fill(dx, dy + 15, dx + DRAWER_W, dy + 16, 0xFF5A451E);
+        g.drawString(this.font, ProgressionLocalization.tr("screen.swampwanderer.chapters"), dx + 6, dy + 4, 0xFFD4AF37);
 
-        int ry = dy + 18;
+        int ry = dy + 19;
         int rowH = 18;
-        if (this.activeTab == Tab.PASSIVE) {
-            ry = addDrawerRow(g, dx + 4, ry, DRAWER_W - 8, rowH, "all",
-                ProgressionLocalization.tr("filter.swampwanderer.all"), 0xFF9EA4B3, mouseX, mouseY);
-            for (PassiveStat stat : PassiveStat.values()) {
-                if (!activeConfig().getPassiveRule(stat).enabled()) {
-                    continue;
-                }
-                ry = addDrawerRow(g, dx + 4, ry, DRAWER_W - 8, rowH, stat.id(),
-                    ProgressionLocalization.tr(stat.titleKey()), stat.accentColor(), mouseX, mouseY);
-            }
-        } else {
-            for (int i = 0; i < FILTER_KEYS.length; i++) {
-                String key = FILTER_KEYS[i];
-                ry = addDrawerRow(g, dx + 4, ry, DRAWER_W - 8, rowH, key,
-                    ProgressionLocalization.tr("filter.swampwanderer." + key), FILTER_COLORS[i], mouseX, mouseY);
-            }
-        }
+        ry = addDrawerTabRow(g, dx + 4, ry, DRAWER_W - 8, rowH, Tab.PASSIVE,
+            ProgressionLocalization.tr("tab.swampwanderer.passive"), 0xFFE05A5A, mouseX, mouseY);
+        ry = addDrawerTabRow(g, dx + 4, ry, DRAWER_W - 8, rowH, Tab.ACTIVE,
+            ProgressionLocalization.tr("tab.swampwanderer.active"), 0xFF53C9A3, mouseX, mouseY);
+        addDrawerTabRow(g, dx + 4, ry, DRAWER_W - 8, rowH, Tab.MAGIC,
+            ProgressionLocalization.tr("tab.swampwanderer.magic"), 0xFFB07CE8, mouseX, mouseY);
+        g.pose().popPose();
     }
 
     private int addDrawerRow(
@@ -829,6 +996,355 @@ public class ProgressionScreen extends Screen {
         return y + h + 3;
     }
 
+    private int addDrawerTabRow(
+        GuiGraphics g, int x, int y, int w, int h, Tab tab, Component label, int accentColor, int mouseX, int mouseY
+    ) {
+        boolean selected = this.activeTab == tab;
+        boolean hovered = !this.pickerOpen && ProgressionUi.contains(x, y, w, h, mouseX, mouseY);
+        int bgTop = selected ? 0xFF332A1E : (hovered ? 0xFF26232E : 0xFF1A1922);
+        int bgBottom = selected ? 0xFF1C1712 : (hovered ? 0xFF16151D : 0xFF0E0E14);
+        int border = selected ? 0xFFE5C158 : (hovered ? accentColor : 0xFF463D2C);
+
+        g.fill(x, y + h, x + w, y + h + 1, 0x77000000);
+        g.fillGradient(x, y, x + w, y + h, bgTop, bgBottom);
+        g.fill(x + 3, y + 1, x + w - 1, y + 2, 0x28FFF2CC);
+        g.fill(x + 3, y + h - 2, x + w - 1, y + h - 1, 0x88000000);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, 0x77000000);
+
+        g.fill(x, y, x + 3, y + h, accentColor);
+        g.fill(x, y, x + w, y + 1, border);
+        g.fill(x, y + h - 1, x + w, y + h, border);
+        g.fill(x + w - 1, y, x + w, y + h, border);
+
+        String clipped = this.font.plainSubstrByWidth(label.getString(), w - 10);
+        g.drawString(this.font, clipped, x + 7, y + 5, selected ? 0xFFFFE58A : 0xFFD0D4E0);
+
+        this.customClicks.add(new UiClick(x, y, w, h, () -> {
+            this.chaptersOpen = false;
+            switchTab(tab);
+        }));
+        return y + h + 3;
+    }
+
+    private void renderWitcherMagicScreen(GuiGraphics g, int mouseX, int mouseY) {
+        ProgressionConfig config = activeConfig();
+        int leftX = this.canvasX + 6;
+        int leftY = this.canvasY + 6;
+        int leftW = Math.min(220, Math.max(150, (int) (this.canvasW * 0.42f)));
+        int leftH = this.canvasH - 12;
+
+        // Left Panel: icon-based role filters + spell grid + points footer
+        ProgressionUi.drawPanelFrame(g, leftX, leftY, leftW, leftH);
+
+        net.minecraft.world.item.ItemStack[] roleFilterIcons = {
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHER_STAR),
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLAZE_POWDER),
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD),
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE),
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL),
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COMPASS)
+        };
+        int fx = leftX + 6;
+        int fy = leftY + 3;
+        int tabW = Math.max(20, (leftW - 12 - (MAGIC_FILTER_KEYS.length - 1) * 3) / MAGIC_FILTER_KEYS.length);
+        int tabH = 18;
+        for (int i = 0; i < MAGIC_FILTER_KEYS.length; i++) {
+            String key = MAGIC_FILTER_KEYS[i];
+            String locKey = "all".equals(key) ? "filter.swampwanderer.all" : ("magic_role.swampwanderer." + key);
+            Component lbl = ProgressionLocalization.tr(locKey);
+            boolean active = key.equals(this.focusCategory);
+            boolean hov = ProgressionUi.contains(fx, fy, tabW, tabH, mouseX, mouseY);
+            int bgTop = active ? 0xFF3D2E52 : (hov ? 0xFF2A2B38 : 0xFF1C1D26);
+            int bgBottom = active ? 0xFF221A2F : (hov ? 0xFF191A22 : 0xFF101117);
+            int border = active ? MAGIC_FILTER_COLORS[i] : (hov ? 0xFF8C7245 : 0xFF473D2B);
+            g.fillGradient(fx, fy, fx + tabW, fy + tabH, bgTop, bgBottom);
+            g.fill(fx + 1, fy + 1, fx + tabW - 1, fy + 2, 0x28FFF2CC);
+            g.fill(fx + 1, fy + tabH - 2, fx + tabW - 1, fy + tabH - 1, 0x88000000);
+            g.fill(fx, fy, fx + tabW, fy + 1, border);
+            g.fill(fx, fy + tabH - 1, fx + tabW, fy + tabH, border);
+            g.fill(fx, fy, fx + 1, fy + tabH, border);
+            g.fill(fx + tabW - 1, fy, fx + tabW, fy + tabH, border);
+            g.renderItem(roleFilterIcons[i], fx + (tabW - 16) / 2, fy + 1);
+            this.customClicks.add(new UiClick(fx, fy, tabW, tabH, () -> {
+                this.focusCategory = key;
+                this.magicGridScroll = 0;
+            }));
+            this.hoverHints.add(new HoverHint(fx, fy, tabW, tabH, lbl));
+            fx += tabW + 3;
+        }
+
+        int gridX = leftX + 6;
+        int gridY = leftY + 29;
+        int gridW = leftW - 18;
+        int gridH = Math.max(40, (leftY + leftH - 22) - gridY);
+
+        List<MagicSpellView> filtered = new ArrayList<>();
+        for (MagicSpellView spell : this.cachedMagicSpells) {
+            if (config.getMagicRule(spell.id()).mode() == SkillAvailability.DISABLED) {
+                continue;
+            }
+            if (!"all".equals(this.focusCategory) && !this.focusCategory.equals(spell.roleKey())) {
+                continue;
+            }
+            filtered.add(spell);
+        }
+
+        int cellW = 34;
+        int cellH = 34;
+        int gap = 4;
+        int cols = Math.max(3, (gridW + gap) / (cellW + gap));
+        int rows = Math.max(1, (filtered.size() + cols - 1) / cols);
+        int totalH = rows * (cellH + gap) - gap;
+        int maxScroll = Math.max(0, totalH - gridH);
+        this.magicGridScroll = Math.max(0, Math.min(maxScroll, this.magicGridScroll));
+
+        // Auto-select first visible spell if nothing is selected so "Select node" never appears
+        TreeNode selNode = getSelectedNode();
+        if ((selNode == null || selNode.kind() != NodeKind.MAGIC_SPELL) && !filtered.isEmpty()) {
+            this.selectedNodeId = ProgressionTreeLayout.magicSpellNodeId(filtered.get(0).id());
+            selNode = getSelectedNode();
+        }
+        ResourceLocation selectedSpellId = (selNode != null && selNode.kind() == NodeKind.MAGIC_SPELL && selNode.magicSpell() != null)
+            ? selNode.magicSpell().id()
+            : null;
+
+        g.enableScissor(gridX, gridY, gridX + gridW, gridY + gridH);
+        for (int i = 0; i < filtered.size(); i++) {
+            MagicSpellView spell = filtered.get(i);
+            int col = i % cols;
+            int row = i / cols;
+            int cx = gridX + col * (cellW + gap);
+            int cy = gridY + row * (cellH + gap) - this.magicGridScroll;
+            if (cy + cellH < gridY || cy > gridY + gridH) {
+                continue;
+            }
+            ActiveRule rule = config.getMagicRule(spell.id());
+            boolean scrollUnlocked = ProgressionClientState.isMagicScrollUnlocked(spell.id());
+            boolean learned = rule.mode() == SkillAvailability.ALWAYS_ACTIVE
+                || rule.mode() == SkillAvailability.STARTER_LEARNED
+                || ProgressionClientState.isMagicLearned(spell.id());
+            boolean equipped = ProgressionClientState.isSpellEquipped(spell.id());
+            boolean isSel = spell.id().equals(selectedSpellId);
+            boolean hovered = ProgressionUi.contains(cx, Math.max(gridY, cy), cellW, Math.min(cy + cellH, gridY + gridH) - Math.max(gridY, cy), mouseX, mouseY);
+
+            int bg = isSel ? 0xFF2B2438 : (learned ? 0xFF1E2926 : (scrollUnlocked ? (hovered ? 0xFF232530 : 0xFF16171E) : 0xFF0D0E12));
+            int border = isSel ? 0xFFFFD875 : (equipped ? 0xFF67F0B2 : (learned ? spell.accentColor() : (scrollUnlocked ? 0xFF4C5062 : 0xFF282A34)));
+            g.fill(cx, cy, cx + cellW, cy + cellH, bg);
+            g.fill(cx, cy, cx + cellW, cy + 1, border);
+            g.fill(cx, cy + cellH - 1, cx + cellW, cy + cellH, border);
+            g.fill(cx, cy, cx + 1, cy + cellH, border);
+            g.fill(cx + cellW - 1, cy, cx + cellW, cy + cellH, border);
+
+            if (!scrollUnlocked) {
+                g.drawCenteredString(this.font, "?", cx + cellW / 2, cy + 12, 0xFF7D6129);
+            } else {
+                if (spell.texture() != null) {
+                    if (!learned) {
+                        g.setColor(0.55f, 0.55f, 0.62f, 1.0f);
+                    }
+                    g.blit(spell.texture(), cx + 9, cy + 4, 16, 16, 0.0f, 0.0f, 16, 16, 16, 16);
+                    g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+                }
+
+                int rank = ProgressionClientState.getMagicRank(spell.id());
+                String rankStr = rank + "/" + rule.maxLevel();
+                g.drawCenteredString(this.font, rankStr, cx + cellW / 2, cy + 23, learned ? 0xFFD8E4FF : 0xFF9EA4B3);
+            }
+
+            if (equipped) {
+                g.fill(cx + 2, cy + 2, cx + 6, cy + 6, 0xFF67F0B2);
+            }
+
+            if (cy + cellH > gridY && cy < gridY + gridH) {
+                int cy1 = Math.max(gridY, cy);
+                int cy2 = Math.min(gridY + gridH, cy + cellH);
+                this.customClicks.add(new UiClick(cx, cy1, cellW, cy2 - cy1, () -> {
+                    this.selectedNodeId = ProgressionTreeLayout.magicSpellNodeId(spell.id());
+                    this.descScroll = 0;
+                    syncInspectorButtons();
+                }));
+            }
+            if (hovered) {
+                this.hoverHints.add(new HoverHint(cx, cy, cellW, cellH,
+                    scrollUnlocked
+                        ? spell.displayName().copy().append(" • ").append(spell.roleName())
+                        : Component.literal("???")
+                ));
+            }
+        }
+        g.disableScissor();
+
+        int barX = gridX + gridW + 3;
+        g.fill(barX, gridY, barX + 4, gridY + gridH, 0xFF121318);
+        if (maxScroll > 0) {
+            int thumbH = Math.max(16, Math.round((gridH / (float) totalH) * gridH));
+            int thumbY = gridY + Math.round((this.magicGridScroll / (float) maxScroll) * (gridH - thumbH));
+            g.fill(barX, thumbY, barX + 4, thumbY + thumbH, 0xFFB07CE8);
+        }
+
+        // Left panel footer: points available
+        g.fill(leftX + 1, leftY + leftH - 18, leftX + leftW - 1, leftY + leftH - 1, 0xFF161820);
+        g.drawString(
+            this.font,
+            ProgressionLocalization.tr("screen.swampwanderer.points.magic", ProgressionClientState.getMagicPoints()),
+            leftX + 8, leftY + leftH - 13, 0xFFE8C868
+        );
+
+        // Right Top Panel: Witcher 3 4x3 Slotted Groups + Central Grimoire Diamond
+        int rightX = leftX + leftW + 8;
+        int rightW = Math.max(150, this.canvasX + this.canvasW - rightX - 6);
+        int topH = Math.max(120, this.inspY - leftY - 6);
+        ProgressionUi.drawPanelFrame(g, rightX, leftY, rightW, topH);
+
+        int unlockedSlots = ProgressionClientState.getUnlockedSpellSlotCount();
+        int selectedSlot = ProgressionClientState.getSelectedSpellSlot();
+        // 4 groups of 3 slots evenly spaced in a balanced 2x2 grid
+        int slotAreaTop = leftY + 22;
+        int slotAreaH = Math.max(76, topH - 28);
+        g.drawString(
+            this.font,
+            Component.literal("Слоти"),
+            rightX + 8, leftY + 7, 0xFFD4AF37
+        );
+
+        int slotCols = 6;
+        int slotRows = 2;
+        int padX = 10;
+        int padY = 6;
+        int slotGap = 6;
+        int maxWSize = (rightW - padX * 2 - (slotCols - 1) * slotGap) / slotCols;
+        int maxHSize = (slotAreaH - padY * 2 - (slotRows - 1) * slotGap) / slotRows;
+        int slotSize = Math.max(24, Math.min(maxWSize, maxHSize));
+        int slotsGridW = slotCols * slotSize + (slotCols - 1) * slotGap;
+        int slotsGridH = slotRows * slotSize + (slotRows - 1) * slotGap;
+        int startX = rightX + Math.max(padX, (rightW - slotsGridW) / 2);
+        int startY = slotAreaTop + Math.max(padY, (slotAreaH - slotsGridH) / 2);
+        int iconSize = Math.max(16, slotSize - 8);
+
+        boolean selectedIsLearned = selectedSpellId != null && (
+            config.getMagicRule(selectedSpellId).mode() == SkillAvailability.ALWAYS_ACTIVE
+            || config.getMagicRule(selectedSpellId).mode() == SkillAvailability.STARTER_LEARNED
+            || ProgressionClientState.isMagicLearned(selectedSpellId)
+        );
+
+        for (int slotIdx = 0; slotIdx < 12; slotIdx++) {
+            int sc = slotIdx % slotCols;
+            int sr = slotIdx / slotCols;
+            int sx = startX + sc * (slotSize + slotGap);
+            int sy = startY + sr * (slotSize + slotGap);
+            final int finalSlotIdx = slotIdx;
+            boolean unlocked = slotIdx < unlockedSlots;
+            boolean hovered = ProgressionUi.contains(sx, sy, slotSize, slotSize, mouseX, mouseY);
+            ResourceLocation eqId = unlocked ? ProgressionClientState.getEquippedSpellInSlot(slotIdx) : null;
+            MagicSpellView eqView = eqId != null ? this.magicById.get(eqId) : null;
+            boolean isActiveSlot = unlocked && slotIdx == selectedSlot;
+
+            int border = !unlocked ? 0xFF2B261C : (isActiveSlot ? 0xFFFFD875 : (eqView != null ? eqView.accentColor() : 0xFF5A451E));
+            ProgressionUi.drawRecessedSlot(g, sx, sy, slotSize, border);
+            if (isActiveSlot) {
+                g.fill(sx + 1, sy + 1, sx + slotSize - 1, sy + slotSize - 1, 0x26FFD875);
+            } else if (hovered && unlocked) {
+                g.fill(sx + 1, sy + 1, sx + slotSize - 1, sy + slotSize - 1, 0x1EFFFFFF);
+            }
+
+            if (!unlocked) {
+                g.drawCenteredString(this.font, "x", sx + slotSize / 2, sy + slotSize / 2 - 4, 0xFF555866);
+                this.hoverHints.add(new HoverHint(sx, sy, slotSize, slotSize,
+                    ProgressionLocalization.tr("stat.swampwanderer.spell_slots")
+                ));
+            } else if (eqView != null && eqView.texture() != null) {
+                int ix = sx + (slotSize - iconSize) / 2;
+                int iy = sy + (slotSize - iconSize) / 2;
+                g.blit(eqView.texture(), ix, iy, iconSize, iconSize, 0.0f, 0.0f, 16, 16, 16, 16);
+                this.hoverHints.add(new HoverHint(sx, sy, slotSize, slotSize,
+                    eqView.displayName().copy().append(" (ПКМ — зняти)")
+                ));
+                this.customClicks.add(new UiClick(sx, sy, slotSize, slotSize, () -> {
+                    if (selectedIsLearned && !selectedSpellId.equals(eqId)) {
+                        PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, selectedSpellId));
+                    } else {
+                        ProgressionClientState.setSelectedSpellSlotLocal(finalSlotIdx);
+                        this.selectedNodeId = ProgressionTreeLayout.magicSpellNodeId(eqId);
+                        this.descScroll = 0;
+                        syncInspectorButtons();
+                    }
+                }));
+                this.customRightClicks.add(new UiClick(sx, sy, slotSize, slotSize, () ->
+                    PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, EquipBuiltInSpellPayload.EMPTY_ID))
+                ));
+            } else {
+                g.drawCenteredString(this.font, String.valueOf(slotIdx + 1), sx + slotSize / 2, sy + slotSize / 2 - 4, 0xFF7D6129);
+                this.hoverHints.add(new HoverHint(sx, sy, slotSize, slotSize,
+                    ProgressionLocalization.tr("tooltip.swampwanderer.slot_empty", slotIdx + 1)
+                ));
+                this.customClicks.add(new UiClick(sx, sy, slotSize, slotSize, () -> {
+                    ProgressionClientState.setSelectedSpellSlotLocal(finalSlotIdx);
+                    if (selectedIsLearned) {
+                        PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, selectedSpellId));
+                    }
+                }));
+            }
+        }
+
+        // Right Bottom Panel: Selected Spell Inspector
+        ProgressionUi.drawPanelFrame(g, this.inspX, this.inspY, rightW, this.inspH);
+        if (selNode != null && selNode.kind() == NodeKind.MAGIC_SPELL && selNode.magicSpell() != null) {
+            MagicSpellView spell = selNode.magicSpell();
+            ActiveRule rule = config.getMagicRule(spell.id());
+            int rank = ProgressionClientState.getMagicRank(spell.id());
+            boolean learned = rule.mode() == SkillAvailability.ALWAYS_ACTIVE
+                || rule.mode() == SkillAvailability.STARTER_LEARNED
+                || ProgressionClientState.isMagicLearned(spell.id());
+
+            boolean scrollUnlocked = ProgressionClientState.isMagicScrollUnlocked(spell.id());
+            if (!scrollUnlocked) {
+                g.drawString(this.font, "???", this.inspX + 8, this.inspY + 8, 0xFF7D6129);
+                g.fill(this.inspX + 8, this.inspY + 29, this.inspX + 30, this.inspY + 51, 0xFF0A0A0E);
+                g.drawCenteredString(this.font, "?", this.inspX + 19, this.inspY + 36, 0xFF7D6129);
+                g.drawString(this.font, "??? • ???", this.inspX + 36, this.inspY + 36, 0xFF6B5B3E);
+                g.drawString(this.font, "???", this.inspX + 8, this.inspY + 57, 0xFF838794);
+                g.drawString(this.font, "Потрібен світок Iron's Spells", this.inspX + 8, this.inspY + 70, 0xFFFFB84D);
+            } else {
+                g.drawString(this.font, spell.displayName(), this.inspX + 8, this.inspY + 8, 0xFFD4AF37);
+                g.fill(this.inspX + 8, this.inspY + 29, this.inspX + 30, this.inspY + 51, 0xFF0A0A0E);
+                if (spell.texture() != null) {
+                    g.blit(spell.texture(), this.inspX + 11, this.inspY + 32, 16, 16, 0.0f, 0.0f, 16, 16, 16, 16);
+                }
+                g.drawString(
+                    this.font,
+                    spell.roleName().copy().append(" • ").append(spell.schoolName())
+                        .append(" • ").append(ProgressionLocalization.tr("screen.swampwanderer.active.rank", rank, rule.maxLevel())),
+                    this.inspX + 36, this.inspY + 36, spell.accentColor()
+                );
+
+                int descY = this.inspY + 55;
+                int descH = Math.max(16, (this.inspY + this.inspH - 26) - descY);
+                Component desc = spell.description().getString().isBlank()
+                    ? ProgressionLocalization.tr("screen.swampwanderer.no_magic_description")
+                    : spell.description();
+                List<FormattedCharSequence> lines = this.font.split(desc, rightW - 16);
+                int maxDescScroll = Math.max(0, lines.size() * 10 - descH);
+                this.descScroll = Math.max(0, Math.min(maxDescScroll, this.descScroll));
+                g.enableScissor(this.inspX + 6, descY, this.inspX + rightW - 6, descY + descH);
+                for (int i = 0; i < lines.size(); i++) {
+                    int dy = descY + i * 10 - this.descScroll;
+                    if (dy + 10 >= descY && dy <= descY + descH) {
+                        g.drawString(this.font, lines.get(i), this.inspX + 8, dy, learned ? 0xFFB8BCC8 : 0xFF838794);
+                    }
+                }
+                g.disableScissor();
+            }
+        } else {
+            g.drawCenteredString(
+                this.font,
+                ProgressionLocalization.tr("screen.swampwanderer.select_node"),
+                this.inspX + rightW / 2,
+                this.inspY + this.inspH / 2 - 4,
+                0xFF7B8090
+            );
+        }
+    }
+
     private TreeNode renderTreeCanvas(GuiGraphics g, int mouseX, int mouseY) {
         int x1 = this.canvasX;
         int y1 = this.canvasY;
@@ -847,16 +1363,12 @@ public class ProgressionScreen extends Screen {
 
         g.enableScissor(x1, y1, x2, y2);
 
-        // Subtle FTB Quests blueprint grid over semi-transparent world
-        int gridStep = Math.max(10, Math.round(ProgressionTreeLayout.GRID_SNAP * this.zoom));
-        int offX = Math.floorMod(Math.round(centerX), gridStep);
-        int offY = Math.floorMod(Math.round(centerY), gridStep);
-        for (int gx = x1 + offX; gx < x2; gx += gridStep) {
-            g.fill(gx, y1, gx + 1, y2, 0x26FFFFFF);
-        }
-        for (int gy = y1 + offY; gy < y2; gy += gridStep) {
-            g.fill(x1, gy, x2, gy + 1, 0x26FFFFFF);
-        }
+        // Solid deep matte dark background with subtle edge depth vignette
+        g.fillGradient(x1, y1, x2, y2, 0xFF0B0B10, 0xFF060609);
+        g.fill(x1, y1, x2, y1 + 4, 0x55000000);
+        g.fill(x1, y2 - 4, x2, y2, 0x55000000);
+        g.fill(x1, y1, x1 + 4, y2, 0x44000000);
+        g.fill(x2 - 4, y1, x2, y2, 0x44000000);
 
         if (this.currentGraph.nodes().isEmpty()) {
             Component emptyMsg = ProgressionLocalization.tr(
@@ -870,7 +1382,7 @@ public class ProgressionScreen extends Screen {
         }
 
         // Dependency lines
-        boolean drawArrows = this.activeTab == Tab.ACTIVE;
+        boolean drawArrows = isTreeTab();
         for (TreeNode node : this.currentGraph.nodes()) {
             for (String parentId : node.parentNodeIds()) {
                 TreeNode parent = this.currentGraph.byId().get(parentId);
@@ -893,7 +1405,7 @@ public class ProgressionScreen extends Screen {
         // Live link preview line in Edit Mode
         if (this.editMode && (this.linkingChildSkillId != null || this.incompatibleSourceSkillId != null)) {
             ResourceLocation srcId = this.linkingChildSkillId != null ? this.linkingChildSkillId : this.incompatibleSourceSkillId;
-            TreeNode srcNode = this.currentGraph.byId().get(ProgressionTreeLayout.activeSkillNodeId(srcId));
+            TreeNode srcNode = this.currentGraph.byId().get(entryNodeIdForTab(srcId));
             if (srcNode != null) {
                 float sx = centerX + srcNode.x() * this.zoom;
                 float sy = centerY + srcNode.y() * this.zoom;
@@ -945,11 +1457,12 @@ public class ProgressionScreen extends Screen {
         boolean unlocked = isNodeUnlocked(node, config);
         boolean nextPassiveStep = isNodeNextPassiveStep(node, config);
         boolean equipped = isNodeEquipped(node);
-        boolean categoryFocusMatch = this.activeTab == Tab.ACTIVE
-            && !"all".equals(this.focusCategory)
-            && node.kind() == NodeKind.ACTIVE_SKILL
-            && node.activeSkill() != null
-            && this.focusCategory.equals(node.activeSkill().categoryKey());
+        boolean categoryFocusMatch = !"all".equals(this.focusCategory) && (
+            (this.activeTab == Tab.ACTIVE && node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null
+                && this.focusCategory.equals(node.activeSkill().categoryKey()))
+            || (this.activeTab == Tab.MAGIC && node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null
+                && this.focusCategory.equals(node.magicSpell().roleKey()))
+        );
 
         if (selected) {
             g.fill(x - 3, y - 3, x + size + 3, y + size + 3, 0x55FFD875);
@@ -981,6 +1494,14 @@ public class ProgressionScreen extends Screen {
             }
             g.blit(node.texture(), x + pad, y + pad, iconSize, iconSize, 0.0f, 0.0f, 128, 128, 128, 128);
             g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.texture() != null) {
+            int pad = Math.max(2, Math.round(size * 0.12f));
+            int iconSize = Math.max(8, size - pad * 2);
+            if (!unlocked && !this.editMode) {
+                g.setColor(0.50f, 0.50f, 0.56f, 1.0f);
+            }
+            g.blit(node.texture(), x + pad, y + pad, iconSize, iconSize, 0.0f, 0.0f, 16, 16, 16, 16);
+            g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
         } else if (!node.iconStack().isEmpty()) {
             float itemScale = size / 24.0f;
             g.pose().pushPose();
@@ -1003,6 +1524,13 @@ public class ProgressionScreen extends Screen {
                 ProgressionUi.drawFtbCheckmark(g, x + size, y);
             }
         } else if (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null) {
+            if (unlocked) {
+                ProgressionUi.drawFtbCheckmark(g, x + size, y);
+            }
+            if (equipped) {
+                g.fill(x + 2, y + 2, x + 6, y + 6, 0xFF67F0B2);
+            }
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
             if (unlocked) {
                 ProgressionUi.drawFtbCheckmark(g, x + size, y);
             }
@@ -1033,6 +1561,12 @@ public class ProgressionScreen extends Screen {
                 || mode == SkillAvailability.STARTER_LEARNED
                 || ProgressionClientState.isSkillLearned(node.activeSkill().id());
         }
+        if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            SkillAvailability mode = config.getMagicRule(node.magicSpell().id()).mode();
+            return mode == SkillAvailability.ALWAYS_ACTIVE
+                || mode == SkillAvailability.STARTER_LEARNED
+                || ProgressionClientState.isMagicLearned(node.magicSpell().id());
+        }
         return false;
     }
 
@@ -1046,9 +1580,13 @@ public class ProgressionScreen extends Screen {
     }
 
     private boolean isNodeEquipped(TreeNode node) {
-        return node.kind() == NodeKind.ACTIVE_SKILL
-            && node.activeSkill() != null
-            && ProgressionClientState.isSkillEquipped(node.activeSkill().id());
+        if (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null) {
+            return ProgressionClientState.isSkillEquipped(node.activeSkill().id());
+        }
+        if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            return ProgressionClientState.isSpellEquipped(node.magicSpell().id());
+        }
+        return false;
     }
 
     private boolean areActivePrerequisitesMet(ResourceLocation skillId, ProgressionConfig config) {
@@ -1069,11 +1607,41 @@ public class ProgressionScreen extends Screen {
         return true;
     }
 
+    private boolean areMagicPrerequisitesMet(ResourceLocation spellId, ProgressionConfig config) {
+        if (!config.isCustomMagicTreeEnabled()) {
+            return true;
+        }
+        for (ResourceLocation depId : config.getMagicPrerequisites(spellId)) {
+            ActiveRule depRule = config.getMagicRule(depId);
+            if (depRule.mode() == SkillAvailability.DISABLED
+                || depRule.mode() == SkillAvailability.ALWAYS_ACTIVE
+                || depRule.mode() == SkillAvailability.STARTER_LEARNED) {
+                continue;
+            }
+            if (!ProgressionClientState.isMagicLearned(depId)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void renderFloatingInspector(GuiGraphics g, int mouseX, int mouseY) {
         TreeNode node = getSelectedNode();
         if (node == null) {
             return;
         }
+        g.pose().pushPose();
+        g.pose().translate(0.0f, 0.0f, 500.0f);
+        RenderSystem.disableDepthTest();
+        try {
+            renderFloatingInspectorInner(g, node, mouseX, mouseY);
+        } finally {
+            RenderSystem.enableDepthTest();
+            g.pose().popPose();
+        }
+    }
+
+    private void renderFloatingInspectorInner(GuiGraphics g, TreeNode node, int mouseX, int mouseY) {
         int x1 = this.inspX;
         int y1 = this.inspY;
         int x2 = x1 + FLOATING_INSP_W;
@@ -1108,6 +1676,8 @@ public class ProgressionScreen extends Screen {
 
         if (node.kind() == NodeKind.ACTIVE_SKILL && node.texture() != null) {
             g.blit(node.texture(), ix + 3, iy + 3, 24, 24, 0.0f, 0.0f, 128, 128, 128, 128);
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.texture() != null) {
+            g.blit(node.texture(), ix + 3, iy + 3, 24, 24, 0.0f, 0.0f, 16, 16, 16, 16);
         } else if (!node.iconStack().isEmpty()) {
             float scale = 1.4f;
             g.pose().pushPose();
@@ -1131,8 +1701,8 @@ public class ProgressionScreen extends Screen {
         g.fill(x1 + 6, curY, x2 - 6, curY + 1, 0xFF2E303A);
         curY += 5;
 
-        if (this.editMode && node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null) {
-            renderEditInspector(g, node.activeSkill(), x1, curY, y2, mouseX, mouseY);
+        if (this.editMode && isEditableNode(node)) {
+            renderEditInspector(g, nodeEntryId(node), x1, curY, y2, mouseX, mouseY);
             return;
         }
 
@@ -1142,9 +1712,9 @@ public class ProgressionScreen extends Screen {
             PassiveRule rule = config.getPassiveRule(stat);
             int rank = Math.min(ProgressionClientState.getPassiveRank(stat), rule.maxLevel());
             int stepRank = node.passiveStepRank();
-            double totalBonus = PassiveStat.cumulativeBonus(rule.perLevel(), rank, rule.maxLevel());
-            double stepAmount = PassiveStat.stepBonus(rule.perLevel(), stepRank, rule.maxLevel());
-            double stepMult = PassiveStat.stepMultiplier(stepRank, rule.maxLevel());
+            double totalBonus = PassiveStat.cumulativeBonus(stat, rule.perLevel(), rank, rule.maxLevel());
+            double stepAmount = PassiveStat.stepBonus(stat, rule.perLevel(), stepRank, rule.maxLevel());
+            double stepMult = PassiveStat.stepMultiplier(stat, stepRank, rule.maxLevel());
 
             g.drawString(this.font, ProgressionLocalization.tr(
                 "tooltip.swampwanderer.rank_info", rank, rule.maxLevel(), PassiveStat.formatAmount(totalBonus)
@@ -1215,11 +1785,43 @@ public class ProgressionScreen extends Screen {
             description = view.description().getString().isBlank()
                 ? ProgressionLocalization.tr("screen.swampwanderer.no_description")
                 : view.description();
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            MagicSpellView view = node.magicSpell();
+            ActiveRule rule = config.getMagicRule(view.id());
+            int rank = ProgressionClientState.getMagicRank(view.id());
+            boolean alwaysActive = rule.mode() == SkillAvailability.ALWAYS_ACTIVE;
+            boolean starter = rule.mode() == SkillAvailability.STARTER_LEARNED;
+            boolean learned = alwaysActive || starter || ProgressionClientState.isMagicLearned(view.id());
+            boolean prereqsMet = areMagicPrerequisitesMet(view.id(), config);
+
+            g.drawString(this.font, view.roleName().copy().append(" • ").append(view.schoolName()), x1 + 7, curY, view.accentColor());
+            curY += 10;
+            g.drawString(
+                this.font,
+                ProgressionLocalization.tr("mode.swampwanderer." + rule.mode().name()),
+                x1 + 7, curY, alwaysActive ? 0xFF7DE8A5 : (starter ? 0xFF7BE3FF : 0xFFE8C868)
+            );
+            curY += 10;
+            String statusKey = learned ? "status.swampwanderer.learned"
+                : (!prereqsMet ? "status.swampwanderer.requires_parent" : "status.swampwanderer.locked");
+            int statusCol = learned ? 0xFFF2D272 : (!prereqsMet ? 0xFFE07A7A : 0xFF8B8E9C);
+            g.drawString(this.font, ProgressionLocalization.tr(statusKey), x1 + 7, curY, statusCol);
+            curY += 10;
+            g.drawString(
+                this.font,
+                ProgressionLocalization.tr("screen.swampwanderer.active.rank", rank, rule.maxLevel())
+                    .copy().append(" (-" + (rank * rule.reductionPerLevelPercent()) + "% мана)"),
+                x1 + 7, curY, 0xFFD0A3FF
+            );
+            curY += 12;
+            description = view.description().getString().isBlank()
+                ? ProgressionLocalization.tr("screen.swampwanderer.no_magic_description")
+                : view.description();
         } else {
             return;
         }
 
-        int actionTop = this.activeTab == Tab.ACTIVE ? (y2 - 46) : (y2 - 28);
+        int actionTop = isTreeTab() ? (y2 - 46) : (y2 - 28);
         int descH = Math.max(12, actionTop - curY - 4);
         List<FormattedCharSequence> descLines = this.font.split(description, FLOATING_INSP_W - 14);
         int maxDescScroll = Math.max(0, descLines.size() * 10 - descH);
@@ -1236,14 +1838,13 @@ public class ProgressionScreen extends Screen {
     }
 
     private void renderEditInspector(
-        GuiGraphics g, ActiveSkillView view, int x1, int curY, int y2, int mouseX, int mouseY
+        GuiGraphics g, ResourceLocation id, int x1, int curY, int y2, int mouseX, int mouseY
     ) {
-        ActiveNodeLayout layout = this.editDraft != null ? this.editDraft.getActiveTreeLayoutView().get(view.id()) : null;
+        ActiveNodeLayout layout = this.editDraft != null ? getLayoutViewForTab(this.editDraft).get(id) : null;
         if (layout == null) {
             return;
         }
-        ResourceLocation id = view.id();
-        ActiveRule rule = this.editDraft.getActiveRule(id);
+        ActiveRule rule = getRuleForTab(this.editDraft, id);
         int maxY = y2 - 46;
 
         // Mode & Coexist toggles side-by-side
@@ -1255,37 +1856,39 @@ public class ProgressionScreen extends Screen {
             case DISABLED -> 0xFF5E3131;
         };
         String modeTxt = ProgressionLocalization.tr("mode.swampwanderer.short." + rule.mode().name()).getString();
-        ProgressionUi.drawMiniButton(g, this.font, x1 + 7, curY, halfW, 14, modeTxt, true, mouseX, mouseY, modeCol);
-        this.customClicks.add(new UiClick(x1 + 7, curY, halfW, 14, () ->
-            this.editDraft.setActiveRule(id, rule.withValues(rule.mode().next(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost()))
+        ProgressionUi.drawMiniButton(g, this.font, x1 + 7, curY, this.activeTab == Tab.ACTIVE ? halfW : FLOATING_INSP_W - 14, 14, modeTxt, true, mouseX, mouseY, modeCol);
+        this.customClicks.add(new UiClick(x1 + 7, curY, this.activeTab == Tab.ACTIVE ? halfW : FLOATING_INSP_W - 14, 14, () ->
+            setRuleForTab(this.editDraft, id, rule.withValues(rule.mode().next(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost()))
         ));
-        this.hoverHints.add(new HoverHint(x1 + 7, curY, halfW, 14, ProgressionLocalization.tr("tip.swampwanderer.mode")));
+        this.hoverHints.add(new HoverHint(x1 + 7, curY, this.activeTab == Tab.ACTIVE ? halfW : FLOATING_INSP_W - 14, 14, ProgressionLocalization.tr("tip.swampwanderer.mode")));
 
-        String stackTxt = ProgressionLocalization.tr(rule.coexist() ? "button.swampwanderer.coexist_on" : "button.swampwanderer.coexist_off").getString();
-        ProgressionUi.drawMiniButton(
-            g, this.font, x1 + 9 + halfW, curY, halfW, 14, stackTxt, true, mouseX, mouseY,
-            rule.coexist() ? 0xFF2D5148 : 0xFF383A44
-        );
-        this.customClicks.add(new UiClick(x1 + 9 + halfW, curY, halfW, 14, () ->
-            this.editDraft.setActiveRule(id, rule.withCoexist(!rule.coexist()))
-        ));
-        this.hoverHints.add(new HoverHint(x1 + 9 + halfW, curY, halfW, 14, ProgressionLocalization.tr("tip.swampwanderer.coexist")));
+        if (this.activeTab == Tab.ACTIVE) {
+            String stackTxt = ProgressionLocalization.tr(rule.coexist() ? "button.swampwanderer.coexist_on" : "button.swampwanderer.coexist_off").getString();
+            ProgressionUi.drawMiniButton(
+                g, this.font, x1 + 9 + halfW, curY, halfW, 14, stackTxt, true, mouseX, mouseY,
+                rule.coexist() ? 0xFF2D5148 : 0xFF383A44
+            );
+            this.customClicks.add(new UiClick(x1 + 9 + halfW, curY, halfW, 14, () ->
+                this.editDraft.setActiveRule(id, rule.withCoexist(!rule.coexist()))
+            ));
+            this.hoverHints.add(new HoverHint(x1 + 9 + halfW, curY, halfW, 14, ProgressionLocalization.tr("tip.swampwanderer.coexist")));
+        }
         curY += 17;
 
         curY = drawInspectorStepper(g, x1 + 7, curY, ProgressionLocalization.tr("dev.swampwanderer.max_level").getString(),
             String.valueOf(rule.maxLevel()), ProgressionLocalization.tr("tip.swampwanderer.max_level"), mouseX, mouseY,
-            () -> this.editDraft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel() - 1, rule.reductionPerLevelPercent(), rule.pointCost())),
-            () -> this.editDraft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel() + 1, rule.reductionPerLevelPercent(), rule.pointCost()))
+            () -> setRuleForTab(this.editDraft, id, rule.withValues(rule.mode(), rule.maxLevel() - 1, rule.reductionPerLevelPercent(), rule.pointCost())),
+            () -> setRuleForTab(this.editDraft, id, rule.withValues(rule.mode(), rule.maxLevel() + 1, rule.reductionPerLevelPercent(), rule.pointCost()))
         );
         curY = drawInspectorStepper(g, x1 + 7, curY, ProgressionLocalization.tr("dev.swampwanderer.cost").getString(),
             String.valueOf(rule.pointCost()), ProgressionLocalization.tr("tip.swampwanderer.cost"), mouseX, mouseY,
-            () -> this.editDraft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() - 1)),
-            () -> this.editDraft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() + 1))
+            () -> setRuleForTab(this.editDraft, id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() - 1)),
+            () -> setRuleForTab(this.editDraft, id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() + 1))
         );
         curY = drawInspectorStepper(g, x1 + 7, curY, ProgressionLocalization.tr("dev.swampwanderer.reduction").getString(),
             rule.reductionPerLevelPercent() + "%", ProgressionLocalization.tr("tip.swampwanderer.reduction"), mouseX, mouseY,
-            () -> this.editDraft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() - 1, rule.pointCost())),
-            () -> this.editDraft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() + 1, rule.pointCost()))
+            () -> setRuleForTab(this.editDraft, id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() - 1, rule.pointCost())),
+            () -> setRuleForTab(this.editDraft, id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() + 1, rule.pointCost()))
         );
 
         curY += 3;
@@ -1304,8 +1907,8 @@ public class ProgressionScreen extends Screen {
             }
         }
 
-        // Incompatible overrides (cleanly separated label + right-aligned button, zero overlap)
-        if (curY + 24 <= maxY) {
+        // Incompatible overrides (only on Active tab)
+        if (this.activeTab == Tab.ACTIVE && curY + 24 <= maxY) {
             String incHeader = this.font.plainSubstrByWidth(
                 ProgressionLocalization.tr("screen.swampwanderer.incompatible_list").getString(),
                 FLOATING_INSP_W - 72
@@ -1346,7 +1949,9 @@ public class ProgressionScreen extends Screen {
         GuiGraphics g, int x1, int curY, ResourceLocation refId, int mouseX, int mouseY, Runnable onRemove
     ) {
         ActiveSkillView refView = this.skillsById.get(refId);
-        String name = refView != null ? refView.displayName().getString() : refId.getPath();
+        MagicSpellView magicView = this.magicById.get(refId);
+        String name = refView != null ? refView.displayName().getString()
+            : (magicView != null ? magicView.displayName().getString() : refId.getPath());
         String clipped = this.font.plainSubstrByWidth(name, FLOATING_INSP_W - 32);
         g.fill(x1 + 6, curY, x1 + FLOATING_INSP_W - 6, curY + 11, 0xFF23252E);
         g.drawString(this.font, clipped, x1 + 9, curY + 2, 0xFFE3E6EE);
@@ -1416,9 +2021,12 @@ public class ProgressionScreen extends Screen {
 
         int fx = mx + 8;
         int fy = my + 45;
-        for (int i = 0; i < FILTER_KEYS.length; i++) {
-            String key = FILTER_KEYS[i];
-            Component lbl = ProgressionLocalization.tr("filter.swampwanderer." + key);
+        String[] filterKeys = activeFilterKeys();
+        String locPrefix = activeFilterLocPrefix();
+        for (int i = 0; i < filterKeys.length; i++) {
+            String key = filterKeys[i];
+            String locKey = (this.activeTab == Tab.MAGIC && "all".equals(key)) ? "filter.swampwanderer.all" : (locPrefix + key);
+            Component lbl = ProgressionLocalization.tr(locKey);
             int w = Math.max(24, this.font.width(lbl) + 8);
             if (fx + w > mx + mw - 8) {
                 break;
@@ -1440,19 +2048,36 @@ public class ProgressionScreen extends Screen {
         int listW = mw - 22;
         int listH = mh - 71;
         String q = this.pickerQuery.trim().toLowerCase(Locale.ROOT);
-        List<ActiveSkillView> list = new ArrayList<>();
-        for (ActiveSkillView view : this.cachedSkills) {
-            if (!"all".equals(this.pickerFilter) && !this.pickerFilter.equals(view.categoryKey())) {
-                continue;
-            }
-            if (!q.isEmpty()) {
-                String name = view.displayName().getString().toLowerCase(Locale.ROOT);
-                String idStr = view.id().toString().toLowerCase(Locale.ROOT);
-                if (!name.contains(q) && !idStr.contains(q)) {
+        record PickerItem(ResourceLocation id, Component name, int color, ResourceLocation tex, boolean isMagic) {}
+        List<PickerItem> list = new ArrayList<>();
+        if (this.activeTab == Tab.MAGIC) {
+            for (MagicSpellView spell : this.cachedMagicSpells) {
+                if (!"all".equals(this.pickerFilter) && !this.pickerFilter.equals(spell.roleKey())) {
                     continue;
                 }
+                if (!q.isEmpty()) {
+                    String name = spell.displayName().getString().toLowerCase(Locale.ROOT);
+                    String idStr = spell.id().toString().toLowerCase(Locale.ROOT);
+                    if (!name.contains(q) && !idStr.contains(q)) {
+                        continue;
+                    }
+                }
+                list.add(new PickerItem(spell.id(), spell.displayName(), spell.accentColor(), spell.texture(), true));
             }
-            list.add(view);
+        } else {
+            for (ActiveSkillView view : this.cachedSkills) {
+                if (!"all".equals(this.pickerFilter) && !this.pickerFilter.equals(view.categoryKey())) {
+                    continue;
+                }
+                if (!q.isEmpty()) {
+                    String name = view.displayName().getString().toLowerCase(Locale.ROOT);
+                    String idStr = view.id().toString().toLowerCase(Locale.ROOT);
+                    if (!name.contains(q) && !idStr.contains(q)) {
+                        continue;
+                    }
+                }
+                list.add(new PickerItem(view.id(), view.displayName(), view.accentColor(), view.texture(), false));
+            }
         }
 
         int rowH = 22;
@@ -1461,25 +2086,26 @@ public class ProgressionScreen extends Screen {
         this.pickerScroll = Math.max(0, Math.min(maxScroll, this.pickerScroll));
 
         Map<ResourceLocation, ActiveNodeLayout> placed = this.editDraft != null
-            ? this.editDraft.getActiveTreeLayoutView()
+            ? getLayoutViewForTab(this.editDraft)
             : Map.of();
 
         g.enableScissor(listX, listY, listX + listW, listY + listH);
         for (int i = 0; i < list.size(); i++) {
-            ActiveSkillView view = list.get(i);
+            PickerItem item = list.get(i);
             int ry = listY + i * (rowH + 2) - this.pickerScroll;
             if (ry + rowH < listY || ry > listY + listH) {
                 continue;
             }
             boolean hovered = ProgressionUi.contains(listX, Math.max(listY, ry), listW, Math.min(ry + rowH, listY + listH) - Math.max(listY, ry), mouseX, mouseY);
-            boolean alreadyPlaced = placed.containsKey(view.id());
+            boolean alreadyPlaced = placed.containsKey(item.id());
 
             g.fill(listX, ry, listX + listW, ry + rowH, hovered ? 0xFF2B2E3A : 0xFF21232B);
-            g.fill(listX, ry, listX + 3, ry + rowH, view.accentColor());
-            if (view.texture() != null) {
-                g.blit(view.texture(), listX + 6, ry + 3, 16, 16, 0.0f, 0.0f, 128, 128, 128, 128);
+            g.fill(listX, ry, listX + 3, ry + rowH, item.color());
+            if (item.tex() != null) {
+                int texRes = item.isMagic() ? 16 : 128;
+                g.blit(item.tex(), listX + 6, ry + 3, 16, 16, 0.0f, 0.0f, texRes, texRes, texRes, texRes);
             }
-            String name = this.font.plainSubstrByWidth(view.displayName().getString(), listW - 86);
+            String name = this.font.plainSubstrByWidth(item.name().getString(), listW - 86);
             g.drawString(this.font, name, listX + 26, ry + 7, 0xFFF2F4F8);
             if (alreadyPlaced) {
                 g.drawString(this.font, "✓", listX + listW - 14, ry + 7, 0xFF5CE072);
@@ -1490,18 +2116,18 @@ public class ProgressionScreen extends Screen {
                 int cy2 = Math.min(listY + listH, ry + rowH);
                 this.customClicks.add(new UiClick(listX, cy1, listW, cy2 - cy1, () -> {
                     if (this.editDraft != null) {
-                        ActiveNodeLayout existing = this.editDraft.getActiveTreeLayoutView().get(view.id());
+                        ActiveNodeLayout existing = getLayoutViewForTab(this.editDraft).get(item.id());
                         List<ResourceLocation> deps = existing != null
                             ? new ArrayList<>(existing.dependencies())
                             : new ArrayList<>();
                         if (this.pickerPendingParentId != null
-                            && !this.pickerPendingParentId.equals(view.id())
+                            && !this.pickerPendingParentId.equals(item.id())
                             && !deps.contains(this.pickerPendingParentId)
-                            && !wouldCreateCycle(view.id(), this.pickerPendingParentId)) {
+                            && !wouldCreateCycle(item.id(), this.pickerPendingParentId)) {
                             deps.add(this.pickerPendingParentId);
                         }
-                        this.editDraft.putActiveNode(view.id(), new ActiveNodeLayout(this.pickerTargetX, this.pickerTargetY, deps));
-                        this.selectedNodeId = ProgressionTreeLayout.activeSkillNodeId(view.id());
+                        putNodeForTab(this.editDraft, item.id(), new ActiveNodeLayout(this.pickerTargetX, this.pickerTargetY, deps));
+                        this.selectedNodeId = entryNodeIdForTab(item.id());
                         closeSkillPicker();
                         rebuildGraphAndSelection();
                     }
@@ -1532,9 +2158,10 @@ public class ProgressionScreen extends Screen {
             return;
         }
 
-        if (this.editMode && this.activeTab == Tab.ACTIVE) {
+        if (this.editMode && isTreeTab()) {
             this.upgradeButton.active = true;
-            boolean isLinking = node.activeSkill() != null && node.activeSkill().id().equals(this.linkingChildSkillId);
+            ResourceLocation selId = nodeEntryId(node);
+            boolean isLinking = selId != null && selId.equals(this.linkingChildSkillId);
             this.upgradeButton.setMessage(ProgressionLocalization.tr(
                 isLinking ? "button.swampwanderer.link_cancel" : "button.swampwanderer.link_parent"
             ));
@@ -1566,10 +2193,11 @@ public class ProgressionScreen extends Screen {
             int rank = ProgressionClientState.getActiveRank(view.id());
             int pts = ProgressionClientState.getActivePoints();
 
+            boolean scrollUnlocked = ProgressionClientState.isMagicScrollUnlocked(view.id());
             boolean maxed = learned && rank >= rule.maxLevel();
-            this.upgradeButton.active = !maxed && pts >= rule.pointCost() && (learned || prereqsMet);
+            this.upgradeButton.active = !maxed && pts >= rule.pointCost() && (learned || (scrollUnlocked && prereqsMet));
             this.upgradeButton.setMessage(!learned
-                ? (!prereqsMet
+                ? ((!scrollUnlocked || !prereqsMet)
                     ? ProgressionLocalization.tr("button.swampwanderer.locked")
                     : ProgressionLocalization.tr("button.swampwanderer.learn_pts", rule.pointCost()))
                 : (maxed
@@ -1577,6 +2205,34 @@ public class ProgressionScreen extends Screen {
                     : ProgressionLocalization.tr("button.swampwanderer.upgrade_pts", rule.pointCost())));
 
             if (this.equipButton != null) {
+                this.equipButton.active = learned;
+                this.equipButton.setMessage(ProgressionLocalization.tr(
+                    equipped ? "button.swampwanderer.unequip"
+                        : (learned ? "button.swampwanderer.equip" : "button.swampwanderer.locked")
+                ));
+            }
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            MagicSpellView view = node.magicSpell();
+            ActiveRule rule = config.getMagicRule(view.id());
+            boolean alwaysActive = rule.mode() == SkillAvailability.ALWAYS_ACTIVE;
+            boolean starter = rule.mode() == SkillAvailability.STARTER_LEARNED;
+            boolean learned = alwaysActive || starter || ProgressionClientState.isMagicLearned(view.id());
+            boolean prereqsMet = areMagicPrerequisitesMet(view.id(), config);
+            int rank = ProgressionClientState.getMagicRank(view.id());
+            int pts = ProgressionClientState.getMagicPoints();
+
+            boolean scrollUnlocked = ProgressionClientState.isMagicScrollUnlocked(view.id());
+            boolean maxed = learned && rank >= rule.maxLevel();
+            this.upgradeButton.active = !maxed && pts >= rule.pointCost() && (learned || (scrollUnlocked && prereqsMet));
+            this.upgradeButton.setMessage(!learned
+                ? ((!scrollUnlocked || !prereqsMet)
+                    ? ProgressionLocalization.tr("button.swampwanderer.locked")
+                    : ProgressionLocalization.tr("button.swampwanderer.learn_pts", rule.pointCost()))
+                : (maxed
+                    ? ProgressionLocalization.tr("button.swampwanderer.max")
+                    : ProgressionLocalization.tr("button.swampwanderer.upgrade_pts", rule.pointCost())));
+            if (this.equipButton != null) {
+                boolean equipped = ProgressionClientState.isSpellEquipped(view.id());
                 this.equipButton.active = learned;
                 this.equipButton.setMessage(ProgressionLocalization.tr(
                     equipped ? "button.swampwanderer.unequip"
@@ -1593,9 +2249,9 @@ public class ProgressionScreen extends Screen {
             PassiveRule rule = config.getPassiveRule(node.passiveStat());
             int rank = Math.min(ProgressionClientState.getPassiveRank(node.passiveStat()), rule.maxLevel());
             int stepRank = node.passiveStepRank();
-            double totalBonus = PassiveStat.cumulativeBonus(rule.perLevel(), rank, rule.maxLevel());
-            double stepAmount = PassiveStat.stepBonus(rule.perLevel(), stepRank, rule.maxLevel());
-            double stepMult = PassiveStat.stepMultiplier(stepRank, rule.maxLevel());
+            double totalBonus = PassiveStat.cumulativeBonus(node.passiveStat(), rule.perLevel(), rank, rule.maxLevel());
+            double stepAmount = PassiveStat.stepBonus(node.passiveStat(), rule.perLevel(), stepRank, rule.maxLevel());
+            double stepMult = PassiveStat.stepMultiplier(node.passiveStat(), stepRank, rule.maxLevel());
             tip.add(node.label().copy().append(" • " + stepRank).withStyle(ChatFormatting.GOLD));
             tip.add(ProgressionLocalization.tr(
                 "tooltip.swampwanderer.step_bonus",
@@ -1625,6 +2281,19 @@ public class ProgressionScreen extends Screen {
                 equipped ? "status.swampwanderer.equipped"
                     : (learned ? "status.swampwanderer.learned" : "status.swampwanderer.locked")
             ).withStyle(equipped ? ChatFormatting.GREEN : (learned ? ChatFormatting.YELLOW : ChatFormatting.GRAY)));
+            tip.add(ProgressionLocalization.tr("screen.swampwanderer.active.rank", rank, rule.maxLevel()).withStyle(ChatFormatting.LIGHT_PURPLE));
+        } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
+            MagicSpellView spell = node.magicSpell();
+            tip.add(node.label().copy().withStyle(ChatFormatting.GOLD));
+            ActiveRule rule = config.getMagicRule(spell.id());
+            int rank = ProgressionClientState.getMagicRank(spell.id());
+            boolean learned = rule.mode() == SkillAvailability.ALWAYS_ACTIVE
+                || rule.mode() == SkillAvailability.STARTER_LEARNED
+                || ProgressionClientState.isMagicLearned(spell.id());
+            tip.add(spell.roleName().copy().append(" • ").append(spell.schoolName()).withStyle(ChatFormatting.AQUA));
+            tip.add(ProgressionLocalization.tr(
+                learned ? "status.swampwanderer.learned" : "status.swampwanderer.locked"
+            ).withStyle(learned ? ChatFormatting.YELLOW : ChatFormatting.GRAY));
             tip.add(ProgressionLocalization.tr("screen.swampwanderer.active.rank", rank, rule.maxLevel()).withStyle(ChatFormatting.LIGHT_PURPLE));
         }
         g.renderComponentTooltip(this.font, tip, mouseX, mouseY);
@@ -1664,7 +2333,17 @@ public class ProgressionScreen extends Screen {
         }
 
         if (button == 0) {
-            for (UiClick click : this.customClicks) {
+            for (int i = this.customClicks.size() - 1; i >= 0; i--) {
+                UiClick click = this.customClicks.get(i);
+                if (ProgressionUi.contains(click.x, click.y, click.w, click.h, mouseX, mouseY)) {
+                    playClick();
+                    click.action.run();
+                    return true;
+                }
+            }
+        } else if (button == 1) {
+            for (int i = this.customRightClicks.size() - 1; i >= 0; i--) {
+                UiClick click = this.customRightClicks.get(i);
                 if (ProgressionUi.contains(click.x, click.y, click.w, click.h, mouseX, mouseY)) {
                     playClick();
                     click.action.run();
@@ -1679,15 +2358,15 @@ public class ProgressionScreen extends Screen {
 
         if (ProgressionUi.contains(this.canvasX, this.canvasY, this.canvasW, this.canvasH, mouseX, mouseY)) {
             TreeNode hit = findNodeAt(mouseX, mouseY);
-            if (this.editMode && this.activeTab == Tab.ACTIVE) {
+            if (this.editMode && isTreeTab()) {
                 if (button == 1) {
                     playClick();
                     openContextMenu((int) mouseX, (int) mouseY, hit);
                     return true;
                 }
-                if (button == 0 && hit != null && hit.kind() == NodeKind.ACTIVE_SKILL && hit.activeSkill() != null) {
-                    ResourceLocation hitId = hit.activeSkill().id();
-                    if (this.incompatibleSourceSkillId != null && this.editDraft != null) {
+                if (button == 0 && isEditableNode(hit)) {
+                    ResourceLocation hitId = nodeEntryId(hit);
+                    if (this.incompatibleSourceSkillId != null && this.editDraft != null && this.activeTab == Tab.ACTIVE) {
                         playClick();
                         this.editDraft.toggleIncompatiblePair(this.incompatibleSourceSkillId, hitId);
                         this.incompatibleSourceSkillId = null;
@@ -1699,11 +2378,9 @@ public class ProgressionScreen extends Screen {
                         this.linkingChildSkillId = null;
                         return true;
                     }
-                    if (Screen.hasShiftDown() && getSelectedNode() != null
-                        && getSelectedNode().kind() == NodeKind.ACTIVE_SKILL
-                        && getSelectedNode().activeSkill() != null) {
+                    if (Screen.hasShiftDown() && isEditableNode(getSelectedNode())) {
                         playClick();
-                        toggleDependency(getSelectedNode().activeSkill().id(), hitId);
+                        toggleDependency(nodeEntryId(getSelectedNode()), hitId);
                         return true;
                     }
                     this.draggingSkillId = hitId;
@@ -1730,9 +2407,9 @@ public class ProgressionScreen extends Screen {
             this.totalDragDistance += Math.hypot(dragX, dragY);
             float wx = ProgressionTreeLayout.snapToGrid(screenToWorldX(mouseX));
             float wy = ProgressionTreeLayout.snapToGrid(screenToWorldY(mouseY));
-            ActiveNodeLayout old = this.editDraft.getActiveTreeLayoutView().get(this.draggingSkillId);
+            ActiveNodeLayout old = getLayoutViewForTab(this.editDraft).get(this.draggingSkillId);
             if (old != null) {
-                this.editDraft.putActiveNode(this.draggingSkillId, new ActiveNodeLayout(wx, wy, old.dependencies()));
+                putNodeForTab(this.editDraft, this.draggingSkillId, new ActiveNodeLayout(wx, wy, old.dependencies()));
                 rebuildGraphAndSelection();
             }
             return true;
@@ -1834,6 +2511,19 @@ public class ProgressionScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (this.pickerOpen) {
             this.pickerScroll = Math.max(0, this.pickerScroll - (int) (scrollY * 18));
+            return true;
+        }
+        if (this.activeTab == Tab.MAGIC && !this.editMode) {
+            int leftW = Math.min(230, Math.max(150, (int) (this.canvasW * 0.43f)));
+            int leftX = this.canvasX + 6;
+            if (ProgressionUi.contains(leftX, this.canvasY + 6, leftW, this.canvasH - 12, mouseX, mouseY)) {
+                this.magicGridScroll = Math.max(0, this.magicGridScroll - (int) (scrollY * 22));
+                return true;
+            }
+            if (ProgressionUi.contains(this.inspX, this.inspY, this.width - RAIL_W - 6 - this.inspX, this.inspH, mouseX, mouseY)) {
+                this.descScroll = Math.max(0, this.descScroll - (int) (scrollY * 14));
+                return true;
+            }
             return true;
         }
         if (getSelectedNode() != null

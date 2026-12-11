@@ -10,32 +10,93 @@ import net.minecraft.client.gui.GuiGraphics;
 public final class ProgressionUi {
     private ProgressionUi() {}
 
-    public static void drawPanelFrame(GuiGraphics g, int left, int top, int width, int height) {
+    public static void drawBoxFrame(GuiGraphics g, int left, int top, int width, int height) {
         int right = left + width;
         int bottom = top + height;
 
-        // Outer FTB Quests dark charcoal frame + inner slate border + header strip
-        g.fill(left - 1, top - 1, right + 1, bottom + 1, 0xFF0E0F13);
-        g.fill(left, top, right, bottom, 0xF71E1F25);
-        g.fill(left + 1, top + 1, right - 1, top + 24, 0xFF282A33);
+        // Soft outer drop shadow for depth
+        g.fill(left - 2, top - 2, right + 2, bottom + 2, 0x44000000);
+        g.fill(left - 1, top - 1, right + 1, bottom + 1, 0xFF050507);
 
-        g.fill(left, top, right, top + 1, 0xFF3E404B);
-        g.fill(left, bottom - 1, right, bottom, 0xFF3E404B);
-        g.fill(left, top, left + 1, bottom, 0xFF3E404B);
-        g.fill(right - 1, top, right, bottom, 0xFF3E404B);
+        // Subtle vertical gradient inside panel body
+        g.fillGradient(left, top, right, bottom, 0xFF14141B, 0xFF0A0A0F);
 
-        g.fill(left + 1, top + 24, right - 1, top + 25, 0xFF3A3C46);
+        // 3D inner bevel (soft top/left highlight, deep bottom/right shadow)
+        g.fill(left + 1, top + 1, right - 1, top + 2, 0x22FFD875);
+        g.fill(left + 1, top + 1, left + 2, bottom - 1, 0x1AFFD875);
+        g.fill(left + 1, bottom - 2, right - 1, bottom - 1, 0x88000000);
+        g.fill(right - 2, top + 1, right - 1, bottom - 1, 0x88000000);
+
+        // Antique gold outer border + ornate bright gold corner brackets
+        int goldBorder = 0xFF7D6129;
+        int goldCorner = 0xFFE5C158;
+        g.fill(left, top, right, top + 1, goldBorder);
+        g.fill(left, bottom - 1, right, bottom, goldBorder);
+        g.fill(left, top, left + 1, bottom, goldBorder);
+        g.fill(right - 1, top, right, bottom, goldBorder);
+
+        g.fill(left, top, left + 5, top + 1, goldCorner);
+        g.fill(left, top, left + 1, top + 5, goldCorner);
+        g.fill(right - 5, top, right, top + 1, goldCorner);
+        g.fill(right - 1, top, right, top + 5, goldCorner);
+        g.fill(left, bottom - 1, left + 5, bottom, goldCorner);
+        g.fill(left, bottom - 5, left + 1, bottom, goldCorner);
+        g.fill(right - 5, bottom - 1, right, bottom, goldCorner);
+        g.fill(right - 1, bottom - 5, right, bottom, goldCorner);
+
+        // Corner diamond accent pixels
+        g.fill(left + 2, top + 2, left + 3, top + 3, 0x88FFEBA8);
+        g.fill(right - 3, top + 2, right - 2, top + 3, 0x88FFEBA8);
+        g.fill(left + 2, bottom - 3, left + 3, bottom - 2, 0x88FFEBA8);
+        g.fill(right - 3, bottom - 3, right - 2, bottom - 2, 0x88FFEBA8);
+    }
+
+    public static void drawPanelFrame(GuiGraphics g, int left, int top, int width, int height) {
+        int right = left + width;
+        drawBoxFrame(g, left, top, width, height);
+
+        // Elevated header gradient + 2px beveled divider shadow
+        g.fillGradient(left + 1, top + 1, right - 1, top + 24, 0xFF201B27, 0xFF141219);
+        g.fill(left + 1, top + 1, right - 1, top + 2, 0x26FFD875);
+        g.fill(left + 1, top + 24, right - 1, top + 25, 0xFF6B5322);
+        g.fill(left + 1, top + 25, right - 1, top + 26, 0x77000000);
+    }
+
+    public static void drawRecessedSlot(GuiGraphics g, int sx, int sy, int size, int borderColor) {
+        // Recessed vertical gradient (darker top, slightly lighter bottom = carved-in depth)
+        g.fillGradient(sx + 1, sy + 1, sx + size - 1, sy + size - 1, 0xFF050508, 0xFF0D0E14);
+
+        // Inner top & left shadow + subtle bottom & right warm catch-light
+        g.fill(sx + 1, sy + 1, sx + size - 1, sy + 2, 0xCC010102);
+        g.fill(sx + 1, sy + 1, sx + 2, sy + size - 1, 0xCC010102);
+        g.fill(sx + 2, sy + size - 2, sx + size - 1, sy + size - 1, 0x28A8853A);
+        g.fill(sx + size - 2, sy + 2, sx + size - 1, sy + size - 1, 0x28A8853A);
+
+        // Outer border + subtle gold corner pixels
+        g.fill(sx, sy, sx + size, sy + 1, borderColor);
+        g.fill(sx, sy + size - 1, sx + size, sy + size, borderColor);
+        g.fill(sx, sy, sx + 1, sy + size, borderColor);
+        g.fill(sx + size - 1, sy, sx + size, sy + size, borderColor);
+        g.fill(sx, sy, sx + 2, sy + 1, 0xFF9C7A34);
+        g.fill(sx + size - 2, sy, sx + size, sy + 1, 0xFF9C7A34);
+        g.fill(sx, sy + size - 1, sx + 2, sy + size, 0xFF9C7A34);
+        g.fill(sx + size - 2, sy + size - 1, sx + size, sy + size, 0xFF9C7A34);
     }
 
     public static void drawFtbOverlayBackdrop(GuiGraphics g, int width, int height, int topBarH, int railW) {
-        // Semi-transparent canvas matching FTB Quests reference over live world
-        g.fill(0, 0, width, topBarH, 0xEC16171D);
-        g.fill(0, topBarH, width, topBarH + 1, 0xFF393B46);
-        g.fill(0, topBarH + 1, railW, height, 0xE616171D);
-        g.fill(width - railW, topBarH + 1, width, height, 0xE616171D);
-        g.fill(railW, topBarH + 1, railW + 1, height, 0xFF343642);
-        g.fill(width - railW - 1, topBarH + 1, width - railW, height, 0xFF343642);
-        g.fill(railW + 1, topBarH + 1, width - railW - 1, height, 0xA413151B);
+        // Deep matte black & gold backdrop with subtle gradients and rail shadows
+        g.fillGradient(0, 0, width, topBarH, 0xFF15131C, 0xFF0B0B10);
+        g.fill(0, topBarH, width, topBarH + 1, 0xFF7D6129);
+        g.fillGradient(0, topBarH + 1, railW, height, 0xFF0E0D14, 0xFF09090D);
+        g.fillGradient(width - railW, topBarH + 1, width, height, 0xFF0E0D14, 0xFF09090D);
+        g.fill(railW, topBarH + 1, railW + 1, height, 0xFF4A3918);
+        g.fill(width - railW - 1, topBarH + 1, width - railW, height, 0xFF4A3918);
+        g.fillGradient(railW + 1, topBarH + 1, width - railW - 1, height, 0xFF0A0A0E, 0xFF060609);
+
+        // Soft drop shadow beneath the top bar and beside the rails
+        g.fill(railW + 1, topBarH + 1, width - railW - 1, topBarH + 4, 0x55000000);
+        g.fill(railW + 1, topBarH + 1, railW + 3, height, 0x44000000);
+        g.fill(width - railW - 3, topBarH + 1, width - railW - 1, height, 0x44000000);
     }
 
     public static void drawFtbPencilIcon(GuiGraphics g, int x, int y, boolean active) {

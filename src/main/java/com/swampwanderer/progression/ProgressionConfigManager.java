@@ -1,6 +1,7 @@
 package com.swampwanderer.progression;
 
 import com.swampwanderer.compat.EpicFightSkillBridge;
+import com.swampwanderer.compat.IronsSpellbooksCompat;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -35,5 +36,6 @@ public final class ProgressionConfigManager {
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
         data.applyAttributes(player, ACTIVE_CONFIG);
         EpicFightSkillBridge.applyConfigToPlayer(player, ACTIVE_CONFIG);
+        IronsSpellbooksCompat.applyConfigToPlayer(player, ACTIVE_CONFIG);
     }
 }

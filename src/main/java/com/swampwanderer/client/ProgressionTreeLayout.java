@@ -1,6 +1,7 @@
 package com.swampwanderer.client;
 
 import com.swampwanderer.compat.EpicFightSkillBridge.ActiveSkillView;
+import com.swampwanderer.compat.IronsSpellbooksCompat.MagicSpellView;
 import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.ProgressionConfig;
 import com.swampwanderer.progression.ProgressionConfig.ActiveNodeLayout;
@@ -25,7 +26,8 @@ public final class ProgressionTreeLayout {
         ORIGIN,
         CATEGORY_HUB,
         PASSIVE_STAT,
-        ACTIVE_SKILL
+        ACTIVE_SKILL,
+        MAGIC_SPELL
     }
 
     public record TreeNode(
@@ -39,12 +41,13 @@ public final class ProgressionTreeLayout {
         PassiveStat passiveStat,
         int passiveStepRank,
         ActiveSkillView activeSkill,
+        MagicSpellView magicSpell,
         ResourceLocation texture,
         ItemStack iconStack,
         List<String> parentNodeIds
     ) {
         public boolean selectable() {
-            return kind == NodeKind.PASSIVE_STAT || kind == NodeKind.ACTIVE_SKILL;
+            return kind == NodeKind.PASSIVE_STAT || kind == NodeKind.ACTIVE_SKILL || kind == NodeKind.MAGIC_SPELL;
         }
     }
 
@@ -64,6 +67,10 @@ public final class ProgressionTreeLayout {
         return "active:" + skillId;
     }
 
+    public static String magicSpellNodeId(ResourceLocation spellId) {
+        return "magic:" + spellId;
+    }
+
     public static TreeGraph buildPassiveTree(ProgressionConfig config) {
         List<TreeNode> nodes = new ArrayList<>();
         Map<String, TreeNode> byId = new LinkedHashMap<>();
@@ -81,10 +88,11 @@ public final class ProgressionTreeLayout {
         Map<PassiveStat, ItemStack> icons = Map.of(
             PassiveStat.HEALTH, new ItemStack(Items.GOLDEN_APPLE),
             PassiveStat.STAMINA, new ItemStack(Items.FEATHER),
-            PassiveStat.MANA, new ItemStack(Items.LAPIS_LAZULI)
+            PassiveStat.MANA, new ItemStack(Items.LAPIS_LAZULI),
+            PassiveStat.SPELL_SLOTS, new ItemStack(Items.ENCHANTED_BOOK)
         );
 
-        float colSpacing = 74.0f;
+        float colSpacing = 88.0f;
         float startX = -(enabledStats.size() - 1) * 0.5f * colSpacing;
         float headerY = -72.0f;
         float firstStepY = -24.0f;
@@ -109,6 +117,7 @@ public final class ProgressionTreeLayout {
                 0,
                 null,
                 null,
+                null,
                 icon.copy(),
                 List.of()
             );
@@ -130,6 +139,7 @@ public final class ProgressionTreeLayout {
                     statTitle,
                     stat,
                     r,
+                    null,
                     null,
                     null,
                     icon.copy(),
@@ -187,6 +197,7 @@ public final class ProgressionTreeLayout {
                 null,
                 0,
                 view,
+                null,
                 view.texture(),
                 ItemStack.EMPTY,
                 List.copyOf(parents)
@@ -233,6 +244,7 @@ public final class ProgressionTreeLayout {
             ProgressionLocalization.tr("node.swampwanderer.active_origin"),
             null,
             0,
+            null,
             null,
             null,
             new ItemStack(Items.NETHERITE_SWORD),
@@ -289,6 +301,7 @@ public final class ProgressionTreeLayout {
                 0,
                 null,
                 null,
+                null,
                 catIcons[c],
                 List.of(origin.nodeId())
             );
@@ -331,6 +344,7 @@ public final class ProgressionTreeLayout {
                     null,
                     0,
                     rootSkill,
+                    null,
                     rootSkill.texture(),
                     ItemStack.EMPTY,
                     List.of(hubId)
@@ -389,6 +403,7 @@ public final class ProgressionTreeLayout {
                 null,
                 0,
                 child,
+                null,
                 child.texture(),
                 ItemStack.EMPTY,
                 List.of(parentNode.nodeId())
@@ -398,5 +413,201 @@ public final class ProgressionTreeLayout {
             placeChildren(child, childNode, dirX, dirY, cursorY, childrenMap, nodes, byId);
             cursorY += dirY * (span * 40.0f);
         }
+    }
+
+    public static TreeGraph buildMagicTree(List<MagicSpellView> allSpells, ProgressionConfig config) {
+        if (config.isCustomMagicTreeEnabled()) {
+            return buildCustomMagicTree(allSpells, config);
+        }
+        return buildDefaultMagicTree(allSpells, config);
+    }
+
+    private static TreeGraph buildCustomMagicTree(List<MagicSpellView> allSpells, ProgressionConfig config) {
+        List<TreeNode> nodes = new ArrayList<>();
+        Map<String, TreeNode> byId = new LinkedHashMap<>();
+
+        Map<ResourceLocation, MagicSpellView> bySpellId = new HashMap<>();
+        for (MagicSpellView view : allSpells) {
+            if (config.getMagicRule(view.id()).mode() != SkillAvailability.DISABLED) {
+                bySpellId.put(view.id(), view);
+            }
+        }
+
+        Map<ResourceLocation, ActiveNodeLayout> layout = config.getMagicTreeLayoutView();
+        for (Map.Entry<ResourceLocation, ActiveNodeLayout> entry : layout.entrySet()) {
+            ResourceLocation spellId = entry.getKey();
+            MagicSpellView view = bySpellId.get(spellId);
+            if (view == null) {
+                continue;
+            }
+            ActiveNodeLayout placed = entry.getValue();
+            List<String> parents = new ArrayList<>();
+            for (ResourceLocation dep : placed.dependencies()) {
+                if (layout.containsKey(dep) && bySpellId.containsKey(dep) && !dep.equals(spellId)) {
+                    parents.add(magicSpellNodeId(dep));
+                }
+            }
+            String nodeId = magicSpellNodeId(spellId);
+            TreeNode node = new TreeNode(
+                nodeId,
+                NodeKind.MAGIC_SPELL,
+                placed.x(),
+                placed.y(),
+                26,
+                view.accentColor(),
+                view.displayName(),
+                null,
+                0,
+                null,
+                view,
+                view.texture(),
+                ItemStack.EMPTY,
+                List.copyOf(parents)
+            );
+            nodes.add(node);
+            byId.put(nodeId, node);
+        }
+        return new TreeGraph(nodes, byId);
+    }
+
+    public static Map<ResourceLocation, ActiveNodeLayout> exportDefaultMagicLayout(
+        List<MagicSpellView> allSpells,
+        ProgressionConfig config
+    ) {
+        TreeGraph defaultGraph = buildDefaultMagicTree(allSpells, config);
+        Map<ResourceLocation, ActiveNodeLayout> out = new LinkedHashMap<>();
+        for (TreeNode node : defaultGraph.nodes()) {
+            if (node.kind() != NodeKind.MAGIC_SPELL || node.magicSpell() == null) {
+                continue;
+            }
+            List<ResourceLocation> deps = new ArrayList<>();
+            for (String pid : node.parentNodeIds()) {
+                TreeNode parent = defaultGraph.byId().get(pid);
+                if (parent != null && parent.kind() == NodeKind.MAGIC_SPELL && parent.magicSpell() != null) {
+                    deps.add(parent.magicSpell().id());
+                }
+            }
+            out.put(node.magicSpell().id(), new ActiveNodeLayout(snapToGrid(node.x()), snapToGrid(node.y()), deps));
+        }
+        return out;
+    }
+
+    private static TreeGraph buildDefaultMagicTree(List<MagicSpellView> allSpells, ProgressionConfig config) {
+        List<TreeNode> nodes = new ArrayList<>();
+        Map<String, TreeNode> byId = new LinkedHashMap<>();
+
+        TreeNode origin = new TreeNode(
+            "magic:origin",
+            NodeKind.ORIGIN,
+            0.0f,
+            0.0f,
+            26,
+            0xFFB07CE8,
+            ProgressionLocalization.tr("node.swampwanderer.magic_origin"),
+            null,
+            0,
+            null,
+            null,
+            null,
+            new ItemStack(Items.ENCHANTED_BOOK),
+            List.of()
+        );
+        nodes.add(origin);
+        byId.put(origin.nodeId(), origin);
+
+        String[] roles = {"attack", "defense", "summon", "control", "utility"};
+        float[][] hubCoords = {
+            {-80.0f, -48.0f},
+            {80.0f, -48.0f},
+            {-80.0f, 48.0f},
+            {80.0f, 48.0f},
+            {0.0f, 96.0f}
+        };
+        float[][] dirs = {
+            {-1.0f, -1.0f},
+            {1.0f, -1.0f},
+            {-1.0f, 1.0f},
+            {1.0f, 1.0f},
+            {0.0f, 1.0f}
+        };
+        int[] roleColors = {0xFFE06D53, 0xFF56C296, 0xFFB07CE8, 0xFFE6BA5C, 0xFF5AA9E6};
+        ItemStack[] roleIcons = {
+            new ItemStack(Items.BLAZE_POWDER),
+            new ItemStack(Items.GOLDEN_APPLE),
+            new ItemStack(Items.BONE),
+            new ItemStack(Items.ENDER_PEARL),
+            new ItemStack(Items.COMPASS)
+        };
+
+        Map<String, List<MagicSpellView>> grouped = new HashMap<>();
+        for (MagicSpellView view : allSpells) {
+            if (config.getMagicRule(view.id()).mode() == SkillAvailability.DISABLED) {
+                continue;
+            }
+            grouped.computeIfAbsent(view.roleKey(), k -> new ArrayList<>()).add(view);
+        }
+
+        for (int c = 0; c < roles.length; c++) {
+            String roleKey = roles[c];
+            String hubId = "magic_hub:" + roleKey;
+            float hx = hubCoords[c][0];
+            float hy = hubCoords[c][1];
+            TreeNode hub = new TreeNode(
+                hubId,
+                NodeKind.CATEGORY_HUB,
+                hx,
+                hy,
+                22,
+                roleColors[c],
+                ProgressionLocalization.tr("magic_role.swampwanderer." + roleKey),
+                null,
+                0,
+                null,
+                null,
+                null,
+                roleIcons[c],
+                List.of(origin.nodeId())
+            );
+            nodes.add(hub);
+            byId.put(hubId, hub);
+
+            List<MagicSpellView> roleSpells = grouped.getOrDefault(roleKey, List.of());
+            int cols = roleKey.equals("utility") ? 4 : 3;
+            for (int i = 0; i < roleSpells.size(); i++) {
+                MagicSpellView spell = roleSpells.get(i);
+                int col = i % cols;
+                int row = i / cols;
+                float sx;
+                float sy;
+                if (dirs[c][0] == 0.0f) {
+                    sx = hx + (col - (cols - 1) * 0.5f) * 38.0f;
+                    sy = hy + 42.0f + row * 38.0f;
+                } else {
+                    sx = hx + dirs[c][0] * (44.0f + col * 38.0f);
+                    sy = hy + dirs[c][1] * (12.0f + row * 38.0f);
+                }
+                String nodeId = magicSpellNodeId(spell.id());
+                TreeNode node = new TreeNode(
+                    nodeId,
+                    NodeKind.MAGIC_SPELL,
+                    snapToGrid(sx),
+                    snapToGrid(sy),
+                    26,
+                    spell.accentColor(),
+                    spell.displayName(),
+                    null,
+                    0,
+                    null,
+                    spell,
+                    spell.texture(),
+                    ItemStack.EMPTY,
+                    List.of(hubId)
+                );
+                nodes.add(node);
+                byId.put(nodeId, node);
+            }
+        }
+
+        return new TreeGraph(nodes, byId);
     }
 }

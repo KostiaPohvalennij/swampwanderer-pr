@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,7 @@ import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillCategories;
 import yesman.epicfight.skill.SkillCategory;
 import yesman.epicfight.skill.SkillContainer;
+import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
@@ -123,6 +125,26 @@ public final class EpicFightSkillBridge {
             return;
         }
         Internal.clearPlayerAux(playerId);
+    }
+
+    public static List<ResourceLocation> getDodgeSoundIds() {
+        if (!isLoaded()) {
+            return List.of();
+        }
+        return List.of(
+            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH.get().getLocation(),
+            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_SMALL.get().getLocation(),
+            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_BIG.get().getLocation(),
+            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_SHARP.get().getLocation(),
+            yesman.epicfight.registry.entries.EpicFightSounds.ROLL.get().getLocation()
+        );
+    }
+
+    public static void executeGodOfWarDodge(ServerPlayer player, boolean isDoubleTap, CompoundTag args) {
+        if (!isLoaded() || player == null) {
+            return;
+        }
+        Internal.executeGodOfWarDodge(player, isDoubleTap, args);
     }
 
     private static final class Internal {
@@ -494,6 +516,64 @@ public final class EpicFightSkillBridge {
         private static void syncSlot(ServerPlayer player, SkillContainer container) {
             EpicFightNetworkManager.sendToPlayer(container.createSyncPacketToLocalPlayer(), player);
             EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(container.createSyncPacketToRemotePlayer(), player);
+        }
+
+        private static final ResourceLocation STEP_ID = ResourceLocation.fromNamespaceAndPath("epicfight", "step");
+        private static final ResourceLocation ROLL_ID = ResourceLocation.fromNamespaceAndPath("epicfight", "roll");
+        private static final ResourceLocation PRECISE_ROLL_ID = ResourceLocation.fromNamespaceAndPath("wom", "precise_roll");
+
+        private static void executeGodOfWarDodge(ServerPlayer player, boolean isDoubleTap, CompoundTag clientArgs) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            if (patch == null || !patch.isEpicFightMode()) {
+                return;
+            }
+            ProgressionConfig config = ProgressionConfigManager.get();
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+
+            ResourceLocation targetId = STEP_ID;
+            if (isDoubleTap) {
+                targetId = ROLL_ID;
+                Skill preciseSkill = EpicFightRegistries.SKILL.get(PRECISE_ROLL_ID);
+                ActiveRule preciseRule = config.getActiveRule(PRECISE_ROLL_ID);
+                if (preciseSkill != null && preciseRule.mode() != SkillAvailability.DISABLED) {
+                    boolean hasPrecise = preciseRule.mode() == SkillAvailability.ALWAYS_ACTIVE
+                        || preciseRule.mode() == SkillAvailability.STARTER_LEARNED
+                        || data.getActiveRank(PRECISE_ROLL_ID) > 0
+                        || patch.getPlayerSkills().hasLearned(preciseSkill);
+                    if (hasPrecise) {
+                        targetId = PRECISE_ROLL_ID;
+                    }
+                }
+            }
+
+            if (config.getActiveRule(targetId).mode() == SkillAvailability.DISABLED) {
+                return;
+            }
+            Skill skill = EpicFightRegistries.SKILL.get(targetId);
+            if (skill == null) {
+                return;
+            }
+            SkillContainer dodgeSlot = patch.getSkill(SkillSlots.DODGE);
+            if (dodgeSlot == null) {
+                return;
+            }
+            if (dodgeSlot.getSkill() != skill) {
+                dodgeSlot.setSkill(skill, true);
+                syncSlot(player, dodgeSlot);
+            }
+            if (isDoubleTap) {
+                for (ResourceLocation soundId : getDodgeSoundIds()) {
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(
+                        soundId,
+                        net.minecraft.sounds.SoundSource.PLAYERS
+                    ));
+                }
+            }
+            CompoundTag args = clientArgs != null ? clientArgs.copy() : new CompoundTag();
+            boolean casted = dodgeSlot.requestCasting(patch, args);
+            if (!casted && isDoubleTap && patch.hasStamina(skill.getConsumption())) {
+                skill.executeOnServer(dodgeSlot, args);
+            }
         }
 
         private static String categoryKey(SkillCategory category) {

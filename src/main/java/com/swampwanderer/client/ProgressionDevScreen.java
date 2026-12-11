@@ -2,6 +2,8 @@ package com.swampwanderer.client;
 
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.compat.EpicFightSkillBridge.ActiveSkillView;
+import com.swampwanderer.compat.IronsSpellbooksCompat;
+import com.swampwanderer.compat.IronsSpellbooksCompat.MagicSpellView;
 import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.ProgressionConfig;
 import com.swampwanderer.progression.ProgressionConfig.ActiveRule;
@@ -29,6 +31,7 @@ public class ProgressionDevScreen extends Screen {
     private static final int DEV_ACTIVE_ROW_H = 38;
     private static final int DEV_ACTIVE_GAP = 4;
     private static final String[] FILTER_KEYS = {"all", "dodge", "guard", "mover", "identity"};
+    private static final String[] MAGIC_FILTER_KEYS = {"all", "attack", "defense", "summon", "control", "utility"};
 
     private final ProgressionScreen.Tab returnTab;
     private ProgressionScreen.Tab devTab;
@@ -42,6 +45,7 @@ public class ProgressionDevScreen extends Screen {
     private int panelH;
 
     private List<ActiveSkillView> cachedSkills = List.of();
+    private List<MagicSpellView> cachedMagicSpells = List.of();
     private final List<ClickAction> clickActions = new ArrayList<>();
     private final List<HoverTip> hoverTips = new ArrayList<>();
 
@@ -63,6 +67,7 @@ public class ProgressionDevScreen extends Screen {
         this.left = 4;
         this.top = 24;
         this.cachedSkills = ProgressionLocalization.localizeActiveSkills(EpicFightSkillBridge.listActiveSkills());
+        this.cachedMagicSpells = IronsSpellbooksCompat.listMagicSpells();
         populateWidgets();
     }
 
@@ -88,21 +93,30 @@ public class ProgressionDevScreen extends Screen {
             ProgressionLocalization.tr("tab.swampwanderer.dev_active"), this.devTab == ProgressionScreen.Tab.ACTIVE, 0xFF53C9A3,
             () -> switchDevTab(ProgressionScreen.Tab.ACTIVE)
         ));
+        addRenderableWidget(new InventoryTabWidget(
+            () -> this.left, () -> this.top, 288, -21, 96, 21,
+            ProgressionLocalization.tr("tab.swampwanderer.dev_magic"), this.devTab == ProgressionScreen.Tab.MAGIC, 0xFFB07CE8,
+            () -> switchDevTab(ProgressionScreen.Tab.MAGIC)
+        ));
 
         addRenderableWidget(Button.builder(Component.literal("x"), btn -> this.onClose())
             .bounds(this.left + this.panelW - 20, this.top + 6, 14, 14)
             .build());
 
-        if (this.devTab == ProgressionScreen.Tab.ACTIVE) {
+        if (this.devTab == ProgressionScreen.Tab.ACTIVE || this.devTab == ProgressionScreen.Tab.MAGIC) {
             int fx = this.left + 10;
             int fy = this.top + 30;
-            int[] widths = {34, 62, 54, 42, 74};
-            for (int i = 0; i < FILTER_KEYS.length; i++) {
-                String key = FILTER_KEYS[i];
-                int w = widths[i];
+            String[] keys = this.devTab == ProgressionScreen.Tab.MAGIC ? MAGIC_FILTER_KEYS : FILTER_KEYS;
+            int color = this.devTab == ProgressionScreen.Tab.MAGIC ? 0xFFB07CE8 : 0xFF53C9A3;
+            for (String key : keys) {
+                String locKey = this.devTab == ProgressionScreen.Tab.MAGIC && !"all".equals(key)
+                    ? "magic_role.swampwanderer." + key
+                    : "filter.swampwanderer." + key;
+                Component lbl = ProgressionLocalization.tr(locKey);
+                int w = Math.max(34, this.font.width(lbl) + 12);
                 addRenderableWidget(new InventoryTabWidget(
                     () -> this.left, () -> this.top, fx - this.left, fy - this.top, w, 16,
-                    ProgressionLocalization.tr("filter.swampwanderer." + key), key.equals(this.activeFilter), 0xFF53C9A3,
+                    lbl, key.equals(this.activeFilter), color,
                     () -> {
                         this.activeFilter = key;
                         this.scrollOffset = 0;
@@ -117,15 +131,19 @@ public class ProgressionDevScreen extends Screen {
         int by = this.top + this.panelH - 26;
         addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_passive"), btn ->
             PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_PASSIVE_POINTS, 5))
-        ).bounds(this.left + 10, by, 68, 18).build());
+        ).bounds(this.left + 10, by, 64, 18).build());
 
         addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_active"), btn ->
             PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_ACTIVE_POINTS, 5))
-        ).bounds(this.left + 82, by, 68, 18).build());
+        ).bounds(this.left + 78, by, 64, 18).build());
+
+        addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_magic"), btn ->
+            PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_MAGIC_POINTS, 5))
+        ).bounds(this.left + 146, by, 64, 18).build());
 
         addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_reset"), btn ->
             PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.RESET_OWN_RANKS, 0))
-        ).bounds(this.left + 154, by, 68, 18).build());
+        ).bounds(this.left + 214, by, 64, 18).build());
 
         addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_save"), btn ->
             PacketDistributor.sendToServer(new SaveDevConfigPayload(this.draft.toTag()))
@@ -137,6 +155,7 @@ public class ProgressionDevScreen extends Screen {
             return;
         }
         this.devTab = tab;
+        this.activeFilter = "all";
         this.scrollOffset = 0;
         populateWidgets();
     }
@@ -158,14 +177,15 @@ public class ProgressionDevScreen extends Screen {
         String ptsSummary = ProgressionLocalization.tr(
             "screen.swampwanderer.dev.points_summary",
             ProgressionClientState.getPassivePoints(),
-            ProgressionClientState.getActivePoints()
+            ProgressionClientState.getActivePoints(),
+            ProgressionClientState.getMagicPoints()
         ).getString();
         g.drawString(this.font, ptsSummary, this.left + 138, this.top + 9, 0xFF9DF09F);
 
         if (this.devTab == ProgressionScreen.Tab.PASSIVE) {
             renderPassiveDevRows(g, mouseX, mouseY);
         } else {
-            renderActiveDevRows(g, mouseX, mouseY);
+            renderRuleDevRows(g, mouseX, mouseY, this.devTab == ProgressionScreen.Tab.MAGIC);
         }
         for (int i = this.hoverTips.size() - 1; i >= 0; i--) {
             HoverTip tip = this.hoverTips.get(i);
@@ -177,80 +197,100 @@ public class ProgressionDevScreen extends Screen {
     }
 
     private void renderPassiveDevRows(GuiGraphics g, int mouseX, int mouseY) {
-        int rx = this.left + 10;
-        int rw = this.panelW - 20;
-        int ry = this.top + 34;
-        int rowH = 48;
+        int listX = this.left + 10;
+        int listY = this.top + 34;
+        int listW = this.panelW - 26;
+        int listH = Math.max(40, this.panelH - 80);
+        int rowH = 42;
+        int gap = 4;
 
-        for (PassiveStat stat : PassiveStat.values()) {
+        PassiveStat[] stats = PassiveStat.values();
+        int totalH = stats.length * (rowH + gap) - gap;
+        int maxScroll = Math.max(0, totalH - listH);
+        this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset));
+
+        g.enableScissor(listX, listY, listX + listW, listY + listH);
+        for (int i = 0; i < stats.length; i++) {
+            PassiveStat stat = stats[i];
+            int ry = listY + i * (rowH + gap) - this.scrollOffset;
+            if (ry + rowH < listY || ry > listY + listH) {
+                continue;
+            }
             PassiveRule rule = this.draft.getPassiveRule(stat);
-            g.fill(rx, ry, rx + rw, ry + rowH, 0xFF1A171E);
-            g.fill(rx, ry, rx + 3, ry + rowH, stat.accentColor());
-            g.fill(rx, ry + rowH - 1, rx + rw, ry + rowH, 0xFF332B24);
+            g.fill(listX, ry, listX + listW, ry + rowH, 0xFF1A171E);
+            g.fill(listX, ry, listX + 3, ry + rowH, stat.accentColor());
+            g.fill(listX, ry + rowH - 1, listX + listW, ry + rowH, 0xFF332B24);
 
-            g.drawString(this.font, ProgressionLocalization.tr(stat.titleKey()), rx + 10, ry + 6, 0xFFF5ECD8);
-            double maxTotal = PassiveStat.cumulativeBonus(rule.perLevel(), rule.maxLevel(), rule.maxLevel());
+            g.drawString(this.font, ProgressionLocalization.tr(stat.titleKey()), listX + 10, ry + 5, 0xFFF5ECD8);
+            double maxTotal = PassiveStat.cumulativeBonus(stat, rule.perLevel(), rule.maxLevel(), rule.maxLevel());
             g.drawString(
                 this.font,
                 ProgressionLocalization.tr("dev.swampwanderer.max_total", PassiveStat.formatAmount(maxTotal)),
-                rx + 102, ry + 6, 0xFF7BE3FF
+                listX + 102, ry + 5, 0xFF7BE3FF
             );
 
-            // Enabled toggle button
             String toggleTxt = ProgressionLocalization.tr(
                 rule.enabled() ? "button.swampwanderer.enabled" : "button.swampwanderer.disabled"
             ).getString();
-            addClickableButton(
-                g, rx + rw - 64, ry + 4, 56, 14, toggleTxt,
+            addScissoredButton(
+                g, listX, listY, listW, listH,
+                listX + listW - 64, ry + 3, 56, 13, toggleTxt,
                 rule.enabled() ? 0xFF2F5E3F : 0xFF633232, mouseX, mouseY,
                 () -> this.draft.setPassiveRule(stat, new PassiveRule(!rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost()))
             );
-            this.hoverTips.add(new HoverTip(rx + rw - 64, ry + 4, 56, 14, ProgressionLocalization.tr("tip.swampwanderer.enabled")));
+            addScissoredHoverTip(listX, listY, listW, listH, listX + listW - 64, ry + 3, 56, 13, ProgressionLocalization.tr("tip.swampwanderer.enabled"));
 
-            // Stepper 1: Per Level
-            int sy = ry + 25;
+            int sy = ry + 22;
             double stepPer = Screen.hasShiftDown() ? stat.stepAmount() * 5.0 : stat.stepAmount();
-            drawStepper(
-                g, rx + 8, sy,
+            drawScissoredStepper(
+                g, listX, listY, listW, listH,
+                listX + 8, sy,
                 ProgressionLocalization.tr("dev.swampwanderer.per_level").getString(),
                 PassiveStat.formatAmount(rule.perLevel()),
                 mouseX, mouseY,
                 () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel() - stepPer, rule.maxLevel(), rule.pointCost())),
                 () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel() + stepPer, rule.maxLevel(), rule.pointCost()))
             );
-            this.hoverTips.add(new HoverTip(rx + 8, sy, 92, 14, ProgressionLocalization.tr("tip.swampwanderer.per_level")));
+            addScissoredHoverTip(listX, listY, listW, listH, listX + 8, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.per_level"));
 
-            // Stepper 2: Max Level
             int stepMax = Screen.hasShiftDown() ? 5 : 1;
-            drawStepper(
-                g, rx + 108, sy,
+            drawScissoredStepper(
+                g, listX, listY, listW, listH,
+                listX + 108, sy,
                 ProgressionLocalization.tr("dev.swampwanderer.max_level").getString(),
                 String.valueOf(rule.maxLevel()),
                 mouseX, mouseY,
                 () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel() - stepMax, rule.pointCost())),
                 () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel() + stepMax, rule.pointCost()))
             );
-            this.hoverTips.add(new HoverTip(rx + 108, sy, 92, 14, ProgressionLocalization.tr("tip.swampwanderer.max_level")));
+            addScissoredHoverTip(listX, listY, listW, listH, listX + 108, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.max_level"));
 
-            // Stepper 3: Point Cost
-            drawStepper(
-                g, rx + 206, sy,
+            drawScissoredStepper(
+                g, listX, listY, listW, listH,
+                listX + 206, sy,
                 ProgressionLocalization.tr("dev.swampwanderer.cost").getString(),
                 String.valueOf(rule.pointCost()),
                 mouseX, mouseY,
                 () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost() - 1)),
                 () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost() + 1))
             );
-            this.hoverTips.add(new HoverTip(rx + 206, sy, 92, 14, ProgressionLocalization.tr("tip.swampwanderer.cost")));
+            addScissoredHoverTip(listX, listY, listW, listH, listX + 206, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.cost"));
+        }
+        g.disableScissor();
 
-            ry += rowH + 5;
+        int barX = listX + listW + 4;
+        g.fill(barX, listY, barX + 4, listY + listH, 0xFF131116);
+        if (maxScroll > 0) {
+            int thumbH = Math.max(18, Math.round((listH / (float) totalH) * listH));
+            int thumbY = listY + Math.round((this.scrollOffset / (float) maxScroll) * (listH - thumbH));
+            g.fill(barX, thumbY, barX + 4, thumbY + thumbH, 0xFFC8A252);
         }
 
         g.drawCenteredString(
             this.font,
             ProgressionLocalization.tr("dev.swampwanderer.shift_hint"),
             this.left + this.panelW / 2,
-            this.top + this.panelH - 41,
+            this.top + this.panelH - 40,
             0xFF9A9080
         );
     }
@@ -268,38 +308,58 @@ public class ProgressionDevScreen extends Screen {
         return out;
     }
 
-    private void renderActiveDevRows(GuiGraphics g, int mouseX, int mouseY) {
+    private record DevRuleEntry(ResourceLocation id, Component displayName, int accentColor) {}
+
+    private List<DevRuleEntry> getFilteredDevEntries(boolean magic) {
+        List<DevRuleEntry> out = new ArrayList<>();
+        if (magic) {
+            for (MagicSpellView spell : this.cachedMagicSpells) {
+                if ("all".equals(this.activeFilter) || this.activeFilter.equals(spell.roleKey())) {
+                    out.add(new DevRuleEntry(spell.id(), spell.displayName(), spell.accentColor()));
+                }
+            }
+        } else {
+            for (ActiveSkillView view : this.cachedSkills) {
+                if ("all".equals(this.activeFilter) || this.activeFilter.equals(view.categoryKey())) {
+                    out.add(new DevRuleEntry(view.id(), view.displayName(), view.accentColor()));
+                }
+            }
+        }
+        return out;
+    }
+
+    private void renderRuleDevRows(GuiGraphics g, int mouseX, int mouseY, boolean magic) {
         int listX = this.left + 10;
         int listY = this.top + 51;
         int listW = this.panelW - 26;
         int listH = this.panelH - 84;
 
-        List<ActiveSkillView> skills = getFilteredSkills();
-        if (skills.isEmpty()) {
+        List<DevRuleEntry> entries = getFilteredDevEntries(magic);
+        if (entries.isEmpty()) {
             g.drawCenteredString(this.font, ProgressionLocalization.tr("screen.swampwanderer.no_skills"), this.left + this.panelW / 2, listY + 42, 0xFFAAAAAA);
             return;
         }
 
-        int totalH = skills.size() * (DEV_ACTIVE_ROW_H + DEV_ACTIVE_GAP) - DEV_ACTIVE_GAP;
+        int totalH = entries.size() * (DEV_ACTIVE_ROW_H + DEV_ACTIVE_GAP) - DEV_ACTIVE_GAP;
         int maxScroll = Math.max(0, totalH - listH);
         this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset));
 
         g.enableScissor(listX, listY, listX + listW, listY + listH);
-        for (int i = 0; i < skills.size(); i++) {
-            ActiveSkillView view = skills.get(i);
+        for (int i = 0; i < entries.size(); i++) {
+            DevRuleEntry view = entries.get(i);
             int ry = listY + i * (DEV_ACTIVE_ROW_H + DEV_ACTIVE_GAP) - this.scrollOffset;
             if (ry + DEV_ACTIVE_ROW_H < listY || ry > listY + listH) {
                 continue;
             }
 
             ResourceLocation id = view.id();
-            ActiveRule rule = this.draft.getActiveRule(id);
+            ActiveRule rule = magic ? this.draft.getMagicRule(id) : this.draft.getActiveRule(id);
 
             g.fill(listX, ry, listX + listW, ry + DEV_ACTIVE_ROW_H, 0xFF1A171E);
             g.fill(listX, ry, listX + 3, ry + DEV_ACTIVE_ROW_H, view.accentColor());
             g.fill(listX, ry + DEV_ACTIVE_ROW_H - 1, listX + listW, ry + DEV_ACTIVE_ROW_H, 0xFF332B24);
 
-            String clippedName = this.font.plainSubstrByWidth(view.displayName().getString(), listW - 180);
+            String clippedName = this.font.plainSubstrByWidth(view.displayName().getString(), listW - (magic ? 100 : 180));
             g.drawString(this.font, clippedName, listX + 8, ry + 4, 0xFFF5ECD8);
 
             // Availability mode cycler
@@ -313,17 +373,22 @@ public class ProgressionDevScreen extends Screen {
             addScissoredButton(
                 g, listX, listY, listW, listH,
                 listX + listW - 86, ry + 3, 82, 13, modeTxt, modeColor, mouseX, mouseY,
-                () -> this.draft.setActiveRule(id, rule.withValues(rule.mode().next(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost()))
+                () -> {
+                    ActiveRule updated = rule.withValues(rule.mode().next(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost());
+                    if (magic) this.draft.setMagicRule(id, updated); else this.draft.setActiveRule(id, updated);
+                }
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + listW - 86, ry + 3, 82, 13, ProgressionLocalization.tr("tip.swampwanderer.mode"));
 
-            String stackTxt = ProgressionLocalization.tr(rule.coexist() ? "button.swampwanderer.coexist_on" : "button.swampwanderer.coexist_off").getString();
-            addScissoredButton(
-                g, listX, listY, listW, listH,
-                listX + listW - 166, ry + 3, 76, 13, stackTxt, rule.coexist() ? 0xFF2D5148 : 0xFF383A44, mouseX, mouseY,
-                () -> this.draft.setActiveRule(id, rule.withCoexist(!rule.coexist()))
-            );
-            addScissoredHoverTip(listX, listY, listW, listH, listX + listW - 166, ry + 3, 76, 13, ProgressionLocalization.tr("tip.swampwanderer.coexist"));
+            if (!magic) {
+                String stackTxt = ProgressionLocalization.tr(rule.coexist() ? "button.swampwanderer.coexist_on" : "button.swampwanderer.coexist_off").getString();
+                addScissoredButton(
+                    g, listX, listY, listW, listH,
+                    listX + listW - 166, ry + 3, 76, 13, stackTxt, rule.coexist() ? 0xFF2D5148 : 0xFF383A44, mouseX, mouseY,
+                    () -> this.draft.setActiveRule(id, rule.withCoexist(!rule.coexist()))
+                );
+                addScissoredHoverTip(listX, listY, listW, listH, listX + listW - 166, ry + 3, 76, 13, ProgressionLocalization.tr("tip.swampwanderer.coexist"));
+            }
 
             int sy = ry + 20;
             drawScissoredStepper(
@@ -332,8 +397,14 @@ public class ProgressionDevScreen extends Screen {
                 ProgressionLocalization.tr("dev.swampwanderer.max_level").getString(),
                 String.valueOf(rule.maxLevel()),
                 mouseX, mouseY,
-                () -> this.draft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel() - 1, rule.reductionPerLevelPercent(), rule.pointCost())),
-                () -> this.draft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel() + 1, rule.reductionPerLevelPercent(), rule.pointCost()))
+                () -> {
+                    ActiveRule u = rule.withValues(rule.mode(), rule.maxLevel() - 1, rule.reductionPerLevelPercent(), rule.pointCost());
+                    if (magic) this.draft.setMagicRule(id, u); else this.draft.setActiveRule(id, u);
+                },
+                () -> {
+                    ActiveRule u = rule.withValues(rule.mode(), rule.maxLevel() + 1, rule.reductionPerLevelPercent(), rule.pointCost());
+                    if (magic) this.draft.setMagicRule(id, u); else this.draft.setActiveRule(id, u);
+                }
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + 8, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.max_level"));
 
@@ -343,8 +414,14 @@ public class ProgressionDevScreen extends Screen {
                 ProgressionLocalization.tr("dev.swampwanderer.reduction").getString(),
                 rule.reductionPerLevelPercent() + "%",
                 mouseX, mouseY,
-                () -> this.draft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() - 1, rule.pointCost())),
-                () -> this.draft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() + 1, rule.pointCost()))
+                () -> {
+                    ActiveRule u = rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() - 1, rule.pointCost());
+                    if (magic) this.draft.setMagicRule(id, u); else this.draft.setActiveRule(id, u);
+                },
+                () -> {
+                    ActiveRule u = rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent() + 1, rule.pointCost());
+                    if (magic) this.draft.setMagicRule(id, u); else this.draft.setActiveRule(id, u);
+                }
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + 106, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.reduction"));
 
@@ -354,8 +431,14 @@ public class ProgressionDevScreen extends Screen {
                 ProgressionLocalization.tr("dev.swampwanderer.cost").getString(),
                 String.valueOf(rule.pointCost()),
                 mouseX, mouseY,
-                () -> this.draft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() - 1)),
-                () -> this.draft.setActiveRule(id, rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() + 1))
+                () -> {
+                    ActiveRule u = rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() - 1);
+                    if (magic) this.draft.setMagicRule(id, u); else this.draft.setActiveRule(id, u);
+                },
+                () -> {
+                    ActiveRule u = rule.withValues(rule.mode(), rule.maxLevel(), rule.reductionPerLevelPercent(), rule.pointCost() + 1);
+                    if (magic) this.draft.setMagicRule(id, u); else this.draft.setActiveRule(id, u);
+                }
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + 208, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.cost"));
         }
@@ -366,7 +449,7 @@ public class ProgressionDevScreen extends Screen {
         if (maxScroll > 0) {
             int thumbH = Math.max(18, Math.round((listH / (float) totalH) * listH));
             int thumbY = listY + Math.round((this.scrollOffset / (float) maxScroll) * (listH - thumbH));
-            g.fill(barX, thumbY, barX + 4, thumbY + thumbH, 0xFFC8A252);
+            g.fill(barX, thumbY, barX + 4, thumbY + thumbH, magic ? 0xFFB07CE8 : 0xFFC8A252);
         }
     }
 
@@ -439,10 +522,17 @@ public class ProgressionDevScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (this.devTab == ProgressionScreen.Tab.ACTIVE) {
+        if (this.devTab == ProgressionScreen.Tab.PASSIVE) {
+            int listH = Math.max(40, this.panelH - 80);
+            int totalH = PassiveStat.values().length * (42 + 4) - 4;
+            int maxScroll = Math.max(0, totalH - listH);
+            this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset - (int) (scrollY * 18)));
+            return true;
+        }
+        if (this.devTab == ProgressionScreen.Tab.ACTIVE || this.devTab == ProgressionScreen.Tab.MAGIC) {
             int listH = this.panelH - 84;
-            List<ActiveSkillView> skills = getFilteredSkills();
-            int totalH = skills.size() * (DEV_ACTIVE_ROW_H + DEV_ACTIVE_GAP) - DEV_ACTIVE_GAP;
+            List<DevRuleEntry> entries = getFilteredDevEntries(this.devTab == ProgressionScreen.Tab.MAGIC);
+            int totalH = entries.size() * (DEV_ACTIVE_ROW_H + DEV_ACTIVE_GAP) - DEV_ACTIVE_GAP;
             int maxScroll = Math.max(0, totalH - listH);
             this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset - (int) (scrollY * 18)));
             return true;

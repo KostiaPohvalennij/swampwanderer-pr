@@ -26,14 +26,15 @@ public final class ProgressionCommand {
             Commands.literal("progression")
                 .requires(src -> src.hasPermission(2))
                 .then(Commands.literal("points")
-                    .then(buildPoolBranch("passive", true))
-                    .then(buildPoolBranch("active", false)))
+                    .then(buildPoolBranch("passive", 0))
+                    .then(buildPoolBranch("active", 1))
+                    .then(buildPoolBranch("magic", 2)))
         );
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildPoolBranch(
         String name,
-        boolean passive
+        int pool
     ) {
         return Commands.literal(name)
             .then(Commands.literal("add")
@@ -41,7 +42,7 @@ public final class ProgressionCommand {
                     .executes(ctx -> modifyPoints(
                         ctx.getSource(),
                         List.of(ctx.getSource().getPlayerOrException()),
-                        passive,
+                        pool,
                         false,
                         IntegerArgumentType.getInteger(ctx, "amount")
                     ))
@@ -49,7 +50,7 @@ public final class ProgressionCommand {
                         .executes(ctx -> modifyPoints(
                             ctx.getSource(),
                             EntityArgument.getPlayers(ctx, "targets"),
-                            passive,
+                            pool,
                             false,
                             IntegerArgumentType.getInteger(ctx, "amount")
                         )))))
@@ -58,7 +59,7 @@ public final class ProgressionCommand {
                     .executes(ctx -> modifyPoints(
                         ctx.getSource(),
                         List.of(ctx.getSource().getPlayerOrException()),
-                        passive,
+                        pool,
                         true,
                         IntegerArgumentType.getInteger(ctx, "amount")
                     ))
@@ -66,7 +67,7 @@ public final class ProgressionCommand {
                         .executes(ctx -> modifyPoints(
                             ctx.getSource(),
                             EntityArgument.getPlayers(ctx, "targets"),
-                            passive,
+                            pool,
                             true,
                             IntegerArgumentType.getInteger(ctx, "amount")
                         )))));
@@ -75,28 +76,38 @@ public final class ProgressionCommand {
     private static int modifyPoints(
         CommandSourceStack source,
         Collection<ServerPlayer> players,
-        boolean passive,
+        int pool,
         boolean setExact,
         int amount
     ) {
         for (ServerPlayer player : players) {
             PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
-            if (passive) {
+            if (pool == 0) {
                 if (setExact) {
                     data.setPassivePoints(amount);
                 } else {
                     data.addPassivePoints(amount);
                 }
-            } else {
+            } else if (pool == 1) {
                 if (setExact) {
                     data.setActivePoints(amount);
                 } else {
                     data.addActivePoints(amount);
                 }
+            } else {
+                if (setExact) {
+                    data.setMagicPoints(amount);
+                } else {
+                    data.addMagicPoints(amount);
+                }
             }
             ProgressionNetwork.syncTo(player);
         }
-        String key = passive ? "command.swampwanderer.points.passive" : "command.swampwanderer.points.active";
+        String key = switch (pool) {
+            case 0 -> "command.swampwanderer.points.passive";
+            case 1 -> "command.swampwanderer.points.active";
+            default -> "command.swampwanderer.points.magic";
+        };
         source.sendSuccess(() -> Component.translatable(key, amount, players.size()), true);
         return players.size();
     }

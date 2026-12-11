@@ -42,6 +42,16 @@ public enum PassiveStat {
         200.0,
         10,
         0xFF4CA8FF
+    ),
+    SPELL_SLOTS(
+        "spell_slots",
+        null,
+        1.0,
+        1.0,
+        1.0,
+        2.0,
+        10,
+        0xFFB07CE8
     );
 
     /**
@@ -132,6 +142,9 @@ public enum PassiveStat {
     }
 
     public Optional<Holder.Reference<Attribute>> resolveAttribute() {
+        if (attributeId == null) {
+            return Optional.empty();
+        }
         return BuiltInRegistries.ATTRIBUTE.getHolder(attributeId);
     }
 
@@ -182,6 +195,29 @@ public enum PassiveStat {
             delta = Math.max(0.25, (mean - 1.5) / ((lastCount - 1) * 0.5));
         }
         return mean + (lastIndex - (lastCount - 1) * 0.5) * delta;
+    }
+
+    public boolean isLinear() {
+        return this == SPELL_SLOTS;
+    }
+
+    public static double stepMultiplier(PassiveStat stat, int stepRank, int maxLevel) {
+        if (stat != null && stat.isLinear()) {
+            return (stepRank > 0 && maxLevel > 0) ? 1.0 : 0.0;
+        }
+        return stepMultiplier(stepRank, maxLevel);
+    }
+
+    public static double stepBonus(PassiveStat stat, double basePerLevel, int stepRank, int maxLevel) {
+        return basePerLevel * stepMultiplier(stat, stepRank, maxLevel);
+    }
+
+    public static double cumulativeBonus(PassiveStat stat, double basePerLevel, int rank, int maxLevel) {
+        if (stat != null && stat.isLinear()) {
+            int clampedRank = Math.max(0, Math.min(rank, maxLevel));
+            return Math.round(clampedRank * basePerLevel * 10000.0) / 10000.0;
+        }
+        return cumulativeBonus(basePerLevel, rank, maxLevel);
     }
 
     public static double stepBonus(double basePerLevel, int stepRank, int maxLevel) {

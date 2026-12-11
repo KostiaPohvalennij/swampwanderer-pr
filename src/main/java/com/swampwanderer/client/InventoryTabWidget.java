@@ -67,18 +67,28 @@ public class InventoryTabWidget extends AbstractButton {
         int w = getWidth();
         int h = getHeight();
 
-        int bgTop = selected ? 0xFF2B241E : (isHoveredOrFocused() ? 0xFF252028 : 0xFF17141A);
-        int bgBottom = selected ? 0xFF1E1915 : 0xFF110F14;
-        int border = selected ? 0xFFD2A957 : (isHoveredOrFocused() ? 0xFF8C7245 : 0xFF473E35);
+        int bgTop = selected ? 0xFF342A20 : (isHoveredOrFocused() ? 0xFF29242E : 0xFF1B1820);
+        int bgBottom = selected ? 0xFF1A1510 : (isHoveredOrFocused() ? 0xFF151319 : 0xFF0E0D12);
+        int border = selected ? 0xFFE5C158 : (isHoveredOrFocused() ? 0xFF9C7D46 : 0xFF4D4236);
 
+        // Outer drop shadow for button depth
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x55000000);
         g.fillGradient(x, y, x + w, y + h, bgTop, bgBottom);
+
+        // 3D raised bevel
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x38FFF2CC);
+        g.fill(x + 1, y + 1, x + 2, y + h - 1, 0x22FFF2CC);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x88000000);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, 0x88000000);
+
         g.fill(x, y, x + w, y + 1, border);
         g.fill(x, y, x + 1, y + h, border);
         g.fill(x + w - 1, y, x + w, y + h, border);
         if (!selected) {
             g.fill(x, y + h - 1, x + w, y + h, 0xFF342C24);
         }
-        g.fill(x + 2, y + 2, x + w - 2, y + 4, selected ? accentColor : ((accentColor & 0x00FFFFFF) | 0x66000000));
+        g.fill(x + 2, y + 2, x + w - 2, y + 4, selected ? accentColor : ((accentColor & 0x00FFFFFF) | 0x77000000));
+        g.fill(x + 2, y + 4, x + w - 2, y + 5, 0x55000000);
 
         Font font = Minecraft.getInstance().font;
         int textColor = selected ? 0xFFF7E7C0 : (isHoveredOrFocused() ? 0xFFE3D7BE : 0xFFA59B8C);

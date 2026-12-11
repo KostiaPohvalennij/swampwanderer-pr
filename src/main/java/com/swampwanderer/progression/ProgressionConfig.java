@@ -1,5 +1,6 @@
 package com.swampwanderer.progression;
 
+import com.swampwanderer.compat.IronsSpellbooksCompat;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -86,7 +87,7 @@ public final class ProgressionConfig {
         }
 
         public ActiveRule clamped() {
-            int clampedMax = Math.max(1, Math.min(10, maxLevel));
+            int clampedMax = Math.max(1, Math.min(20, maxLevel));
             int clampedReduction = Math.max(0, Math.min(15, reductionPerLevelPercent));
             int clampedCost = Math.max(1, Math.min(10, pointCost));
             return new ActiveRule(
@@ -120,8 +121,11 @@ public final class ProgressionConfig {
 
     private final EnumMap<PassiveStat, PassiveRule> passiveRules = new EnumMap<>(PassiveStat.class);
     private final Map<ResourceLocation, ActiveRule> activeRules = new HashMap<>();
+    private final Map<ResourceLocation, ActiveRule> magicRules = new HashMap<>();
     private boolean customActiveTreeEnabled = false;
+    private boolean customMagicTreeEnabled = false;
     private final Map<ResourceLocation, ActiveNodeLayout> activeTreeLayout = new LinkedHashMap<>();
+    private final Map<ResourceLocation, ActiveNodeLayout> magicTreeLayout = new LinkedHashMap<>();
 
     public ProgressionConfig() {
         resetDefaults();
@@ -132,8 +136,19 @@ public final class ProgressionConfig {
             passiveRules.put(stat, new PassiveRule(true, stat.defaultPerLevel(), stat.defaultMaxLevel(), 1));
         }
         activeRules.clear();
+        ActiveRule baseActive = new ActiveRule(SkillAvailability.ALWAYS_ACTIVE, 5, 6, 1, true, List.of());
+        activeRules.put(ResourceLocation.fromNamespaceAndPath("epicfight", "guard"), baseActive);
+        activeRules.put(ResourceLocation.fromNamespaceAndPath("epicfight", "step"), baseActive);
+        activeRules.put(ResourceLocation.fromNamespaceAndPath("epicfight", "roll"), baseActive);
+        activeRules.put(
+            ResourceLocation.fromNamespaceAndPath("wom", "enderstep"),
+            new ActiveRule(SkillAvailability.DISABLED, 5, 6, 1, false, List.of())
+        );
+        magicRules.clear();
         customActiveTreeEnabled = false;
+        customMagicTreeEnabled = false;
         activeTreeLayout.clear();
+        magicTreeLayout.clear();
     }
 
     public ProgressionConfig copy() {
@@ -220,6 +235,80 @@ public final class ProgressionConfig {
         return node != null ? node.dependencies() : List.of();
     }
 
+    public ActiveRule getMagicRule(ResourceLocation spellId) {
+        if (spellId == null) {
+            return ActiveRule.DEFAULT;
+        }
+        ActiveRule existing = magicRules.get(spellId);
+        if (existing != null) {
+            return existing;
+        }
+        int defMax = IronsSpellbooksCompat.getDefaultMaxLevel(spellId);
+        return new ActiveRule(SkillAvailability.LEARNABLE, defMax, ActiveRule.DEFAULT.reductionPerLevelPercent(), ActiveRule.DEFAULT.pointCost(), false, List.of());
+    }
+
+    public void setMagicRule(ResourceLocation spellId, ActiveRule rule) {
+        if (spellId != null) {
+            magicRules.put(spellId, rule.clamped());
+        }
+    }
+
+    public Map<ResourceLocation, ActiveRule> getMagicRulesView() {
+        return Map.copyOf(magicRules);
+    }
+
+    public boolean isCustomMagicTreeEnabled() {
+        return customMagicTreeEnabled;
+    }
+
+    public void setCustomMagicTreeEnabled(boolean enabled) {
+        this.customMagicTreeEnabled = enabled;
+    }
+
+    public Map<ResourceLocation, ActiveNodeLayout> getMagicTreeLayoutView() {
+        return Map.copyOf(magicTreeLayout);
+    }
+
+    public void setMagicTreeLayout(Map<ResourceLocation, ActiveNodeLayout> layout) {
+        magicTreeLayout.clear();
+        if (layout != null) {
+            layout.forEach((id, node) -> {
+                if (id != null && node != null) {
+                    magicTreeLayout.put(id, node);
+                }
+            });
+        }
+    }
+
+    public void putMagicNode(ResourceLocation spellId, ActiveNodeLayout node) {
+        if (spellId != null && node != null) {
+            magicTreeLayout.put(spellId, node);
+        }
+    }
+
+    public void removeMagicNode(ResourceLocation spellId) {
+        if (spellId == null) {
+            return;
+        }
+        magicTreeLayout.remove(spellId);
+        for (Map.Entry<ResourceLocation, ActiveNodeLayout> entry : new ArrayList<>(magicTreeLayout.entrySet())) {
+            ActiveNodeLayout old = entry.getValue();
+            if (old.dependencies().contains(spellId)) {
+                List<ResourceLocation> filtered = new ArrayList<>(old.dependencies());
+                filtered.remove(spellId);
+                magicTreeLayout.put(entry.getKey(), new ActiveNodeLayout(old.x(), old.y(), filtered));
+            }
+        }
+    }
+
+    public List<ResourceLocation> getMagicPrerequisites(ResourceLocation spellId) {
+        if (!customMagicTreeEnabled || spellId == null) {
+            return List.of();
+        }
+        ActiveNodeLayout node = magicTreeLayout.get(spellId);
+        return node != null ? node.dependencies() : List.of();
+    }
+
     public boolean conflictsWith(ResourceLocation a, ResourceLocation b, boolean sameCategory) {
         if (a == null || b == null || a.equals(b)) {
             return false;
@@ -251,8 +340,11 @@ public final class ProgressionConfig {
         for (String idStr : starterSkills) {
             ResourceLocation id = ResourceLocation.parse(idStr);
             ActiveRule cur = getActiveRule(id);
-            setActiveRule(id, cur.withValues(SkillAvailability.STARTER_LEARNED, cur.maxLevel(), cur.reductionPerLevelPercent(), cur.pointCost()));
+            setActiveRule(id, cur.withValues(SkillAvailability.ALWAYS_ACTIVE, cur.maxLevel(), cur.reductionPerLevelPercent(), cur.pointCost()));
         }
+        ResourceLocation enderstepId = ResourceLocation.fromNamespaceAndPath("wom", "enderstep");
+        ActiveRule enderCur = getActiveRule(enderstepId);
+        setActiveRule(enderstepId, enderCur.withValues(SkillAvailability.DISABLED, enderCur.maxLevel(), enderCur.reductionPerLevelPercent(), enderCur.pointCost()));
     }
 
     public CompoundTag toTag() {
@@ -269,8 +361,18 @@ public final class ProgressionConfig {
         }
         root.put("passives", passivesTag);
 
-        CompoundTag activesTag = new CompoundTag();
-        for (Map.Entry<ResourceLocation, ActiveRule> entry : activeRules.entrySet()) {
+        root.put("actives", writeRulesTag(activeRules));
+        root.putBoolean("customActiveTree", customActiveTreeEnabled);
+        root.put("activeTree", writeTreeTag(activeTreeLayout));
+        root.put("magics", writeRulesTag(magicRules));
+        root.putBoolean("customMagicTree", customMagicTreeEnabled);
+        root.put("magicTree", writeTreeTag(magicTreeLayout));
+        return root;
+    }
+
+    private static CompoundTag writeRulesTag(Map<ResourceLocation, ActiveRule> map) {
+        CompoundTag out = new CompoundTag();
+        for (Map.Entry<ResourceLocation, ActiveRule> entry : map.entrySet()) {
             ActiveRule rule = entry.getValue();
             CompoundTag r = new CompoundTag();
             r.putString("mode", rule.mode().name());
@@ -283,12 +385,14 @@ public final class ProgressionConfig {
                 incTag.add(StringTag.valueOf(inc.toString()));
             }
             r.put("incompatible", incTag);
-            activesTag.put(entry.getKey().toString(), r);
+            out.put(entry.getKey().toString(), r);
         }
-        root.put("actives", activesTag);
-        root.putBoolean("customActiveTree", customActiveTreeEnabled);
-        CompoundTag treeTag = new CompoundTag();
-        for (Map.Entry<ResourceLocation, ActiveNodeLayout> entry : activeTreeLayout.entrySet()) {
+        return out;
+    }
+
+    private static CompoundTag writeTreeTag(Map<ResourceLocation, ActiveNodeLayout> map) {
+        CompoundTag out = new CompoundTag();
+        for (Map.Entry<ResourceLocation, ActiveNodeLayout> entry : map.entrySet()) {
             ActiveNodeLayout node = entry.getValue();
             CompoundTag n = new CompoundTag();
             n.putFloat("x", node.x());
@@ -298,10 +402,9 @@ public final class ProgressionConfig {
                 depsTag.add(StringTag.valueOf(dep.toString()));
             }
             n.put("deps", depsTag);
-            treeTag.put(entry.getKey().toString(), n);
+            out.put(entry.getKey().toString(), n);
         }
-        root.put("activeTree", treeTag);
-        return root;
+        return out;
     }
 
     public void fromTag(CompoundTag root) {
@@ -323,51 +426,64 @@ public final class ProgressionConfig {
             }
         }
         if (root.contains("actives", Tag.TAG_COMPOUND)) {
-            CompoundTag activesTag = root.getCompound("actives");
-            for (String key : activesTag.getAllKeys()) {
-                ResourceLocation skillId = ResourceLocation.tryParse(key);
-                if (skillId != null && activesTag.contains(key, Tag.TAG_COMPOUND)) {
-                    CompoundTag r = activesTag.getCompound(key);
-                    SkillAvailability mode = SkillAvailability.byNameOrDefault(r.getString("mode"));
-                    int max = r.contains("maxLevel") ? r.getInt("maxLevel") : ActiveRule.DEFAULT.maxLevel();
-                    int red = r.contains("reductionPct") ? r.getInt("reductionPct") : ActiveRule.DEFAULT.reductionPerLevelPercent();
-                    int cost = r.contains("pointCost") ? r.getInt("pointCost") : ActiveRule.DEFAULT.pointCost();
-                    boolean coexist = r.getBoolean("coexist");
-                    List<ResourceLocation> inc = new ArrayList<>();
-                    if (r.contains("incompatible", Tag.TAG_LIST)) {
-                        ListTag incTag = r.getList("incompatible", Tag.TAG_STRING);
-                        for (int i = 0; i < incTag.size(); i++) {
-                            ResourceLocation incId = ResourceLocation.tryParse(incTag.getString(i));
-                            if (incId != null && !incId.equals(skillId)) {
-                                inc.add(incId);
-                            }
-                        }
-                    }
-                    setActiveRule(skillId, new ActiveRule(mode, max, red, cost, coexist, inc));
-                }
-            }
+            readRulesTag(root.getCompound("actives"), activeRules);
         }
         customActiveTreeEnabled = root.getBoolean("customActiveTree");
         if (root.contains("activeTree", Tag.TAG_COMPOUND)) {
-            CompoundTag treeTag = root.getCompound("activeTree");
-            for (String key : treeTag.getAllKeys()) {
-                ResourceLocation skillId = ResourceLocation.tryParse(key);
-                if (skillId != null && treeTag.contains(key, Tag.TAG_COMPOUND)) {
-                    CompoundTag n = treeTag.getCompound(key);
-                    float nx = n.getFloat("x");
-                    float ny = n.getFloat("y");
-                    List<ResourceLocation> deps = new ArrayList<>();
-                    if (n.contains("deps", Tag.TAG_LIST)) {
-                        ListTag depsTag = n.getList("deps", Tag.TAG_STRING);
-                        for (int i = 0; i < depsTag.size(); i++) {
-                            ResourceLocation depId = ResourceLocation.tryParse(depsTag.getString(i));
-                            if (depId != null && !depId.equals(skillId)) {
-                                deps.add(depId);
-                            }
+            readTreeTag(root.getCompound("activeTree"), activeTreeLayout);
+        }
+        if (root.contains("magics", Tag.TAG_COMPOUND)) {
+            readRulesTag(root.getCompound("magics"), magicRules);
+        }
+        customMagicTreeEnabled = root.getBoolean("customMagicTree");
+        if (root.contains("magicTree", Tag.TAG_COMPOUND)) {
+            readTreeTag(root.getCompound("magicTree"), magicTreeLayout);
+        }
+    }
+
+    private static void readRulesTag(CompoundTag tag, Map<ResourceLocation, ActiveRule> dest) {
+        for (String key : tag.getAllKeys()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id != null && tag.contains(key, Tag.TAG_COMPOUND)) {
+                CompoundTag r = tag.getCompound(key);
+                SkillAvailability mode = SkillAvailability.byNameOrDefault(r.getString("mode"));
+                int max = r.contains("maxLevel") ? r.getInt("maxLevel") : ActiveRule.DEFAULT.maxLevel();
+                int red = r.contains("reductionPct") ? r.getInt("reductionPct") : ActiveRule.DEFAULT.reductionPerLevelPercent();
+                int cost = r.contains("pointCost") ? r.getInt("pointCost") : ActiveRule.DEFAULT.pointCost();
+                boolean coexist = r.getBoolean("coexist");
+                List<ResourceLocation> inc = new ArrayList<>();
+                if (r.contains("incompatible", Tag.TAG_LIST)) {
+                    ListTag incTag = r.getList("incompatible", Tag.TAG_STRING);
+                    for (int i = 0; i < incTag.size(); i++) {
+                        ResourceLocation incId = ResourceLocation.tryParse(incTag.getString(i));
+                        if (incId != null && !incId.equals(id)) {
+                            inc.add(incId);
                         }
                     }
-                    activeTreeLayout.put(skillId, new ActiveNodeLayout(nx, ny, deps));
                 }
+                dest.put(id, new ActiveRule(mode, max, red, cost, coexist, inc).clamped());
+            }
+        }
+    }
+
+    private static void readTreeTag(CompoundTag tag, Map<ResourceLocation, ActiveNodeLayout> dest) {
+        for (String key : tag.getAllKeys()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id != null && tag.contains(key, Tag.TAG_COMPOUND)) {
+                CompoundTag n = tag.getCompound(key);
+                float nx = n.getFloat("x");
+                float ny = n.getFloat("y");
+                List<ResourceLocation> deps = new ArrayList<>();
+                if (n.contains("deps", Tag.TAG_LIST)) {
+                    ListTag depsTag = n.getList("deps", Tag.TAG_STRING);
+                    for (int i = 0; i < depsTag.size(); i++) {
+                        ResourceLocation depId = ResourceLocation.tryParse(depsTag.getString(i));
+                        if (depId != null && !depId.equals(id)) {
+                            deps.add(depId);
+                        }
+                    }
+                }
+                dest.put(id, new ActiveNodeLayout(nx, ny, deps));
             }
         }
     }
@@ -387,8 +503,18 @@ public final class ProgressionConfig {
         }
         root.add("passives", passivesJson);
 
-        JsonObject activesJson = new JsonObject();
-        for (Map.Entry<ResourceLocation, ActiveRule> entry : activeRules.entrySet()) {
+        root.add("actives", writeRulesJson(activeRules));
+        root.addProperty("customActiveTree", customActiveTreeEnabled);
+        root.add("activeTree", writeTreeJson(activeTreeLayout));
+        root.add("magics", writeRulesJson(magicRules));
+        root.addProperty("customMagicTree", customMagicTreeEnabled);
+        root.add("magicTree", writeTreeJson(magicTreeLayout));
+        return root;
+    }
+
+    private static JsonObject writeRulesJson(Map<ResourceLocation, ActiveRule> map) {
+        JsonObject out = new JsonObject();
+        for (Map.Entry<ResourceLocation, ActiveRule> entry : map.entrySet()) {
             ActiveRule rule = entry.getValue();
             JsonObject obj = new JsonObject();
             obj.addProperty("mode", rule.mode().name());
@@ -401,12 +527,14 @@ public final class ProgressionConfig {
                 incArr.add(inc.toString());
             }
             obj.add("incompatibleWith", incArr);
-            activesJson.add(entry.getKey().toString(), obj);
+            out.add(entry.getKey().toString(), obj);
         }
-        root.add("actives", activesJson);
-        root.addProperty("customActiveTree", customActiveTreeEnabled);
-        JsonObject treeJson = new JsonObject();
-        for (Map.Entry<ResourceLocation, ActiveNodeLayout> entry : activeTreeLayout.entrySet()) {
+        return out;
+    }
+
+    private static JsonObject writeTreeJson(Map<ResourceLocation, ActiveNodeLayout> map) {
+        JsonObject out = new JsonObject();
+        for (Map.Entry<ResourceLocation, ActiveNodeLayout> entry : map.entrySet()) {
             ActiveNodeLayout node = entry.getValue();
             JsonObject obj = new JsonObject();
             obj.addProperty("x", node.x());
@@ -416,10 +544,9 @@ public final class ProgressionConfig {
                 depsArr.add(dep.toString());
             }
             obj.add("deps", depsArr);
-            treeJson.add(entry.getKey().toString(), obj);
+            out.add(entry.getKey().toString(), obj);
         }
-        root.add("activeTree", treeJson);
-        return root;
+        return out;
     }
 
     public void fromJson(JsonObject root) {
@@ -446,53 +573,66 @@ public final class ProgressionConfig {
             }
         }
         if (root.has("actives") && root.get("actives").isJsonObject()) {
-            JsonObject activesJson = root.getAsJsonObject("actives");
-            for (String key : activesJson.keySet()) {
-                ResourceLocation skillId = ResourceLocation.tryParse(key);
-                if (skillId != null && activesJson.get(key).isJsonObject()) {
-                    JsonObject obj = activesJson.getAsJsonObject(key);
-                    SkillAvailability mode = obj.has("mode")
-                        ? SkillAvailability.byNameOrDefault(obj.get("mode").getAsString())
-                        : SkillAvailability.LEARNABLE;
-                    int max = obj.has("maxLevel") ? obj.get("maxLevel").getAsInt() : ActiveRule.DEFAULT.maxLevel();
-                    int red = obj.has("reductionPerLevelPercent")
-                        ? obj.get("reductionPerLevelPercent").getAsInt()
-                        : ActiveRule.DEFAULT.reductionPerLevelPercent();
-                    int cost = obj.has("pointCost") ? obj.get("pointCost").getAsInt() : ActiveRule.DEFAULT.pointCost();
-                    boolean coexist = obj.has("coexist") && obj.get("coexist").getAsBoolean();
-                    List<ResourceLocation> inc = new ArrayList<>();
-                    if (obj.has("incompatibleWith") && obj.get("incompatibleWith").isJsonArray()) {
-                        for (JsonElement el : obj.getAsJsonArray("incompatibleWith")) {
-                            ResourceLocation incId = ResourceLocation.tryParse(el.getAsString());
-                            if (incId != null && !incId.equals(skillId)) {
-                                inc.add(incId);
-                            }
-                        }
-                    }
-                    setActiveRule(skillId, new ActiveRule(mode, max, red, cost, coexist, inc));
-                }
-            }
+            readRulesJson(root.getAsJsonObject("actives"), activeRules);
         }
         customActiveTreeEnabled = root.has("customActiveTree") && root.get("customActiveTree").getAsBoolean();
         if (root.has("activeTree") && root.get("activeTree").isJsonObject()) {
-            JsonObject treeJson = root.getAsJsonObject("activeTree");
-            for (String key : treeJson.keySet()) {
-                ResourceLocation skillId = ResourceLocation.tryParse(key);
-                if (skillId != null && treeJson.get(key).isJsonObject()) {
-                    JsonObject obj = treeJson.getAsJsonObject(key);
-                    float nx = obj.has("x") ? obj.get("x").getAsFloat() : 0.0f;
-                    float ny = obj.has("y") ? obj.get("y").getAsFloat() : 0.0f;
-                    List<ResourceLocation> deps = new ArrayList<>();
-                    if (obj.has("deps") && obj.get("deps").isJsonArray()) {
-                        for (JsonElement el : obj.getAsJsonArray("deps")) {
-                            ResourceLocation depId = ResourceLocation.tryParse(el.getAsString());
-                            if (depId != null && !depId.equals(skillId)) {
-                                deps.add(depId);
-                            }
+            readTreeJson(root.getAsJsonObject("activeTree"), activeTreeLayout);
+        }
+        if (root.has("magics") && root.get("magics").isJsonObject()) {
+            readRulesJson(root.getAsJsonObject("magics"), magicRules);
+        }
+        customMagicTreeEnabled = root.has("customMagicTree") && root.get("customMagicTree").getAsBoolean();
+        if (root.has("magicTree") && root.get("magicTree").isJsonObject()) {
+            readTreeJson(root.getAsJsonObject("magicTree"), magicTreeLayout);
+        }
+    }
+
+    private static void readRulesJson(JsonObject json, Map<ResourceLocation, ActiveRule> dest) {
+        for (String key : json.keySet()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id != null && json.get(key).isJsonObject()) {
+                JsonObject obj = json.getAsJsonObject(key);
+                SkillAvailability mode = obj.has("mode")
+                    ? SkillAvailability.byNameOrDefault(obj.get("mode").getAsString())
+                    : SkillAvailability.LEARNABLE;
+                int max = obj.has("maxLevel") ? obj.get("maxLevel").getAsInt() : ActiveRule.DEFAULT.maxLevel();
+                int red = obj.has("reductionPerLevelPercent")
+                    ? obj.get("reductionPerLevelPercent").getAsInt()
+                    : ActiveRule.DEFAULT.reductionPerLevelPercent();
+                int cost = obj.has("pointCost") ? obj.get("pointCost").getAsInt() : ActiveRule.DEFAULT.pointCost();
+                boolean coexist = obj.has("coexist") && obj.get("coexist").getAsBoolean();
+                List<ResourceLocation> inc = new ArrayList<>();
+                if (obj.has("incompatibleWith") && obj.get("incompatibleWith").isJsonArray()) {
+                    for (JsonElement el : obj.getAsJsonArray("incompatibleWith")) {
+                        ResourceLocation incId = ResourceLocation.tryParse(el.getAsString());
+                        if (incId != null && !incId.equals(id)) {
+                            inc.add(incId);
                         }
                     }
-                    activeTreeLayout.put(skillId, new ActiveNodeLayout(nx, ny, deps));
                 }
+                dest.put(id, new ActiveRule(mode, max, red, cost, coexist, inc).clamped());
+            }
+        }
+    }
+
+    private static void readTreeJson(JsonObject json, Map<ResourceLocation, ActiveNodeLayout> dest) {
+        for (String key : json.keySet()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id != null && json.get(key).isJsonObject()) {
+                JsonObject obj = json.getAsJsonObject(key);
+                float nx = obj.has("x") ? obj.get("x").getAsFloat() : 0.0f;
+                float ny = obj.has("y") ? obj.get("y").getAsFloat() : 0.0f;
+                List<ResourceLocation> deps = new ArrayList<>();
+                if (obj.has("deps") && obj.get("deps").isJsonArray()) {
+                    for (JsonElement el : obj.getAsJsonArray("deps")) {
+                        ResourceLocation depId = ResourceLocation.tryParse(el.getAsString());
+                        if (depId != null && !depId.equals(id)) {
+                            deps.add(depId);
+                        }
+                    }
+                }
+                dest.put(id, new ActiveNodeLayout(nx, ny, deps));
             }
         }
     }
