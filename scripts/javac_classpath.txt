@@ -1,6 +1,10 @@
 C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/geckolib-neoforge-1.21.1-4.9.6.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/curios-neoforge-9.6.1+1.21.1.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/epic-fight-21.17.3.1-mc1.21.1-neoforge.jar
+C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/irons_spellbooks-1.21.1-3.16.4.jar
+C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/irons_lib-1.21.1-2.4.0.jar
+C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/jei-1.21.1-neoforge-19.64.0.455.jar
+C:/Users/Max/AppData/Roaming/PrismLauncher/instances/vst_modpack (3)/minecraft/mods/WeaponsOfMiracles-2.0.178.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/at/yawk/lz4/lz4-java/1.10.1/lz4-java-1.10.1.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar
 C:/Users/Max/AppData/Roaming/PrismLauncher/libraries/com/electronwill/night-config/core/3.8.3/core-3.8.3.jar
