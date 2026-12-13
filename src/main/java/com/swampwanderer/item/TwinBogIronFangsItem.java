@@ -41,8 +41,19 @@
  */
 package com.swampwanderer.item;
 
+import com.swampwanderer.compat.EpicFightCompat;
+import com.swampwanderer.entity.VineFangProjectileEntity;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.Unbreakable;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -111,7 +122,9 @@ implements GeoItem {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache((GeoAnimatable)this);
 
     public TwinBogIronFangsItem() {
-        super(BOG_IRON_TIER, new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).attributes(SwordItem.createAttributes((Tier)BOG_IRON_TIER, (int)4, (float)-2.0f)));
+        super(BOG_IRON_TIER, new Item.Properties().rarity(Rarity.EPIC).stacksTo(1)
+            .component(DataComponents.UNBREAKABLE, new Unbreakable(true))
+            .attributes(SwordItem.createAttributes((Tier)BOG_IRON_TIER, (int)5, (float)-2.0f)));
     }
 
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
@@ -120,6 +133,69 @@ implements GeoItem {
 
     public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
         return true;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return 72000;
+    }
+
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.NONE;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResultHolder.pass(stack);
+        }
+
+        // If already tethered to a block/mob, holding right-click again pauses pull and enters hang/swing mode.
+        VineFangProjectileEntity activeAnchored = null;
+        for (VineFangProjectileEntity p : level.getEntitiesOfClass(
+                VineFangProjectileEntity.class, player.getBoundingBox().inflate(48.0))) {
+            if (p.getOwnerId() == player.getId()
+                && (p.getState() == VineFangProjectileEntity.STATE_ANCHORED_BLOCK
+                    || p.getState() == VineFangProjectileEntity.STATE_PULLING_MOB)) {
+                activeAnchored = p;
+                break;
+            }
+        }
+        if (activeAnchored != null) {
+            player.startUsingItem(hand);
+            if (!level.isClientSide) {
+                float curDist = (float) Mth.clamp(player.getEyePosition().distanceTo(activeAnchored.getAnchorPos()), 2.5, 26.0);
+                activeAnchored.setRopeLength(curDist);
+            }
+            return InteractionResultHolder.consume(stack);
+        }
+
+        if (player.getCooldowns().isOnCooldown(this)) {
+            return InteractionResultHolder.fail(stack);
+        }
+
+        player.startUsingItem(hand);
+        boolean useLeftHand = player.getPersistentData().getBoolean("swampwanderer_next_fang_left");
+        player.getPersistentData().putBoolean("swampwanderer_next_fang_left", !useLeftHand);
+
+        if (!level.isClientSide) {
+            for (VineFangProjectileEntity existing : level.getEntitiesOfClass(
+                    VineFangProjectileEntity.class, player.getBoundingBox().inflate(48.0),
+                    p -> p.getOwnerId() == player.getId())) {
+                existing.discardWithoutAnimReset();
+            }
+            VineFangProjectileEntity proj = VineFangProjectileEntity.create(level, player, useLeftHand, player.getLookAngle());
+            level.addFreshEntity(proj);
+            if (player instanceof ServerPlayer sp) {
+                EpicFightCompat.playFangThrowAnimation(sp, useLeftHand);
+            }
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.85f, useLeftHand ? 1.25f : 1.1f);
+            player.getCooldowns().addCooldown(this, 6);
+        }
+        return InteractionResultHolder.consume(stack);
     }
 
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
@@ -152,6 +228,9 @@ implements GeoItem {
         tooltip.add(Component.translatable("tooltip.swampwanderer.twin_bog_iron_fangs.dual_wield").withStyle(ChatFormatting.DARK_RED));
         tooltip.add(Component.translatable("tooltip.swampwanderer.twin_bog_iron_fangs.armor_shred").withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.translatable("tooltip.swampwanderer.twin_bog_iron_fangs.combo").withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.translatable("tooltip.swampwanderer.twin_bog_iron_fangs.crit").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("tooltip.swampwanderer.twin_bog_iron_fangs.root_ability").withStyle(ChatFormatting.DARK_GREEN));
+        tooltip.add(Component.translatable("tooltip.swampwanderer.twin_bog_iron_fangs.vine_grapple").withStyle(ChatFormatting.GREEN));
     }
 
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {

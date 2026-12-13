@@ -92,6 +92,14 @@ public final class InventoryTabsHandler {
         "key.categories.swampwanderer"
     );
 
+    public static final KeyMapping WEAPON_ABILITY_KEY = new KeyMapping(
+        "key.swampwanderer.weapon_ability",
+        KeyConflictContext.IN_GAME,
+        InputConstants.Type.MOUSE,
+        GLFW.GLFW_MOUSE_BUTTON_4,
+        "key.categories.swampwanderer"
+    );
+
     public static final KeyMapping CAST_BUILTIN_SPELL_KEY = new KeyMapping(
         "key.swampwanderer.cast_slot",
         KeyConflictContext.IN_GAME,
@@ -123,7 +131,7 @@ public final class InventoryTabsHandler {
 
     private static final int TOTAL_BAG_SLOTS = 54;
     private static final int LEFT_FRAME_W = 148;
-    private static final int LARGE_SLOT_SIZE = 22;
+    private static final int LARGE_SLOT_SIZE = 26;
     private static final int LARGE_SLOT_PAD = (LARGE_SLOT_SIZE - 16) / 2;
 
     private static boolean craftingMode = false;
@@ -151,6 +159,7 @@ public final class InventoryTabsHandler {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_PROGRESSION_KEY);
         event.register(QUEN_KEY);
+        event.register(WEAPON_ABILITY_KEY);
         event.register(CAST_BUILTIN_SPELL_KEY);
         event.register(CYCLE_BUILTIN_SPELL_KEY);
         for (KeyMapping km : SPELL_SLOT_KEYS) {
@@ -165,9 +174,10 @@ public final class InventoryTabsHandler {
             return;
         }
         while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {
+            boolean useEnderstep = ProgressionClientState.shouldUseEnderstepDodge();
             long now = System.currentTimeMillis();
-            boolean isDoubleTap = (now - lastDodgeTapMs) <= 380L;
-            lastDodgeTapMs = isDoubleTap ? 0L : now;
+            boolean isDoubleTap = !useEnderstep && (now - lastDodgeTapMs) <= 380L;
+            lastDodgeTapMs = (useEnderstep || isDoubleTap) ? 0L : now;
             if (isDoubleTap) {
                 net.minecraft.client.sounds.SoundManager sm = mc.getSoundManager();
                 for (ResourceLocation soundId : EpicFightSkillBridge.getDodgeSoundIds()) {
@@ -183,14 +193,21 @@ public final class InventoryTabsHandler {
             if (localPatch != null) {
                 yesman.epicfight.skill.SkillContainer dodgeSlot = localPatch.getSkill(yesman.epicfight.skill.SkillSlots.DODGE);
                 ResourceLocation targetId;
-                if (isDoubleTap) {
+                if (useEnderstep) {
+                    targetId = ResourceLocation.fromNamespaceAndPath("wom", "ender_step");
+                } else if (isDoubleTap) {
                     ResourceLocation preciseRollId = ResourceLocation.fromNamespaceAndPath("wom", "precise_roll");
                     com.swampwanderer.progression.ProgressionConfig.ActiveRule preciseRule =
                         ProgressionClientState.getConfig().getActiveRule(preciseRollId);
-                    boolean preciseEnabled = yesman.epicfight.registry.EpicFightRegistries.SKILL.get(preciseRollId) != null
+                    yesman.epicfight.skill.Skill preciseSkill =
+                        yesman.epicfight.registry.EpicFightRegistries.SKILL.get(preciseRollId);
+                    boolean preciseEnabled = preciseSkill != null
                         && preciseRule.mode() != com.swampwanderer.progression.ProgressionConfig.SkillAvailability.DISABLED
                         && (preciseRule.mode() == com.swampwanderer.progression.ProgressionConfig.SkillAvailability.ALWAYS_ACTIVE
-                            || ProgressionClientState.getActiveRank(preciseRollId) > 0);
+                            || preciseRule.mode() == com.swampwanderer.progression.ProgressionConfig.SkillAvailability.STARTER_LEARNED
+                            || ProgressionClientState.getActiveRank(preciseRollId) > 0
+                            || ProgressionClientState.getData().getLearnedMirror().contains(preciseRollId)
+                            || localPatch.getPlayerSkills().hasLearned(preciseSkill));
                     targetId = preciseEnabled
                         ? preciseRollId
                         : ResourceLocation.fromNamespaceAndPath("epicfight", "roll");
@@ -207,6 +224,12 @@ public final class InventoryTabsHandler {
                         yesman.epicfight.client.events.engine.ControlEngine.getInstance(),
                         args
                     );
+                    if (isDoubleTap && args.contains("yRot", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
+                        float forwardYRot = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance().getForwardYRot();
+                        float gatheredYRot = args.getFloat("yRot");
+                        float mirrored = net.minecraft.util.Mth.wrapDegrees(2.0f * forwardYRot - gatheredYRot);
+                        args.putFloat("yRot", mirrored);
+                    }
                 }
             }
             PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
@@ -229,6 +252,32 @@ public final class InventoryTabsHandler {
         while (QUEN_KEY.consumeClick()) {
             if (mc.screen == null) {
                 PacketDistributor.sendToServer(new ActivateQuenPayload());
+            }
+        }
+        if (mc.screen == null) {
+            com.swampwanderer.entity.VineFangProjectileEntity.clientSteerZ =
+                (mc.options.keyUp.isDown() ? 1.0f : 0.0f) - (mc.options.keyDown.isDown() ? 1.0f : 0.0f);
+            com.swampwanderer.entity.VineFangProjectileEntity.clientSteerX =
+                (mc.options.keyLeft.isDown() ? 1.0f : 0.0f) - (mc.options.keyRight.isDown() ? 1.0f : 0.0f);
+        } else {
+            com.swampwanderer.entity.VineFangProjectileEntity.clientSteerZ = 0.0f;
+            com.swampwanderer.entity.VineFangProjectileEntity.clientSteerX = 0.0f;
+        }
+        if (mc.screen == null && mc.options.keyAttack.isDown()) {
+            for (com.swampwanderer.entity.VineFangProjectileEntity p : mc.level.getEntitiesOfClass(
+                    com.swampwanderer.entity.VineFangProjectileEntity.class, mc.player.getBoundingBox().inflate(48.0))) {
+                if (p.getOwnerId() == mc.player.getId()) {
+                    mc.player.stopUsingItem();
+                    PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.DetachVineFangPayload());
+                    break;
+                }
+            }
+        }
+        while (WEAPON_ABILITY_KEY.consumeClick()) {
+            if (mc.screen == null && IronsSpellbooksCompat.isLoaded()
+                && (mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsItem
+                    || mc.player.getOffhandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsOffhandItem)) {
+                PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.CastWeaponAbilityPayload());
             }
         }
         while (CYCLE_BUILTIN_SPELL_KEY.consumeClick()) {
@@ -311,8 +360,12 @@ public final class InventoryTabsHandler {
         return Math.max(24, Math.min(30, (rw - 28) / cols));
     }
 
+    private static int unlockedBagSlots() {
+        return 27 + ProgressionClientState.getUnlockedExtraBagSlots();
+    }
+
     private static int bagTotalRows(int cols) {
-        return (TOTAL_BAG_SLOTS + cols - 1) / cols;
+        return (unlockedBagSlots() + cols - 1) / cols;
     }
 
     private static int bagVisibleRows(int bagH, int pitch) {
@@ -332,15 +385,28 @@ public final class InventoryTabsHandler {
     }
 
     private static int hotbarPitch(int rw) {
-        return Math.min(28, Math.max(24, (rw - 28) / 9));
+        return Math.max(24, (rw - 16 - LARGE_SLOT_SIZE) / 8);
     }
 
     private static int hotbarX(int imageWidth) {
         int rx = rightFrameX();
         int rw = imageWidth - rx;
         int hp = hotbarPitch(rw);
-        int hbW = 8 * hp + 16;
-        return rx + Math.max(8, (rw - hbW) / 2);
+        int hbW = 8 * hp + LARGE_SLOT_SIZE;
+        return rx + Math.max(8, (rw - hbW) / 2) + LARGE_SLOT_PAD;
+    }
+
+    private static int magicSlotPitch(int rw, int magicCount) {
+        if (magicCount <= 1) {
+            return LARGE_SLOT_SIZE;
+        }
+        return Math.min(44, Math.max(24, (rw - 16 - LARGE_SLOT_SIZE) / (magicCount - 1)));
+    }
+
+    private static int magicSlotStartX(int rx, int rw, int magicCount) {
+        int pitch = magicSlotPitch(rw, magicCount);
+        int gridW = (Math.max(1, magicCount) - 1) * pitch + LARGE_SLOT_SIZE;
+        return rx + Math.max(8, (rw - gridW) / 2);
     }
 
     private static int craftPitch(int imageWidth, int imageHeight) {
@@ -499,6 +565,11 @@ public final class InventoryTabsHandler {
                 ProgressionLocalization.tr("tab.swampwanderer.progression_short"), false, 0xFFD4AF37,
                 () -> mc.setScreen(new ProgressionScreen(Tab.PASSIVE))
             ));
+            event.addListener(new InventoryTabWidget(
+                () -> 0, () -> 0, 212, 2, 48, 20,
+                ProgressionLocalization.tr("tab.swampwanderer.theme"), false, InventoryThemeConfig.accent(),
+                () -> mc.setScreen(new InventoryThemeScreen(screen))
+            ));
         } else if (screen instanceof CreativeModeInventoryScreen creative) {
             Minecraft mc = Minecraft.getInstance();
             event.addListener(new InventoryTabWidget(
@@ -546,17 +617,17 @@ public final class InventoryTabsHandler {
             if (!craftingMode) {
                 // Frame 1 (Left): Armor + Player + Curios + Player Stats
                 ProgressionUi.drawPanelFrame(g, left, top, LEFT_FRAME_W, h);
-                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.inventory"), left + 8, top + 7, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.inventory"), left + 8, top + 7, InventoryThemeConfig.text());
 
                 int px = left + 29;
                 int py = top + 29;
                 int pw = 64;
                 int ph = Math.max(92, h - 109);
                 g.fill(px, py, px + pw, py + ph, 0xFF08080C);
-                g.fill(px, py, px + pw, py + 1, 0xFF7D6129);
-                g.fill(px, py + ph - 1, px + pw, py + ph, 0xFF7D6129);
-                g.fill(px, py, px + 1, py + ph, 0xFF7D6129);
-                g.fill(px + pw - 1, py, px + pw, py + ph, 0xFF7D6129);
+                g.fill(px, py, px + pw, py + 1, InventoryThemeConfig.border());
+                g.fill(px, py + ph - 1, px + pw, py + ph, InventoryThemeConfig.border());
+                g.fill(px, py, px + 1, py + ph, InventoryThemeConfig.border());
+                g.fill(px + pw - 1, py, px + pw, py + ph, InventoryThemeConfig.border());
                 if (mc.player != null) {
                     int entityScale = Math.max(32, Math.min(48, ph / 3));
                     InventoryScreen.renderEntityInInventoryFollowsMouse(
@@ -580,7 +651,7 @@ public final class InventoryTabsHandler {
 
                 // Stats below player model
                 int statDivY = top + 29 + ph + 6;
-                g.fill(left + 6, statDivY, left + LEFT_FRAME_W - 6, statDivY + 1, 0xFF5A451E);
+                g.fill(left + 6, statDivY, left + LEFT_FRAME_W - 6, statDivY + 1, InventoryThemeConfig.border());
                 if (mc.player != null) {
                     int hp = Math.round(mc.player.getHealth());
                     int maxHp = Math.round(mc.player.getMaxHealth());
@@ -588,15 +659,43 @@ public final class InventoryTabsHandler {
                     int stamina = BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.fromNamespaceAndPath("epicfight", "stamina"))
                         .map(attr -> (int) Math.round(mc.player.getAttributeValue(attr)))
                         .orElse(0);
-                    int mana = BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"))
+                    int maxMana = BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"))
                         .map(attr -> (int) Math.round(mc.player.getAttributeValue(attr)))
                         .orElse(0);
+                    int curMana = Math.max(0, Math.min(maxMana, IronsSpellbooksCompat.getClientMana()));
 
-                    int sy = statDivY + 8;
+                    int sy = statDivY + 5;
                     g.drawString(mc.font, "HP: " + hp + "/" + maxHp, left + 8, sy, 0xFFE06C6C);
-                    g.drawString(mc.font, "Витрив.: " + stamina, left + 8, sy + 13, 0xFF7BE08A);
-                    g.drawString(mc.font, "Мана: " + mana, left + 8, sy + 26, 0xFF74C0FC);
-                    g.drawString(mc.font, "Броня: " + armor, left + 8, sy + 39, 0xFFD4AF37);
+                    g.drawString(mc.font, "Витрив.: " + stamina, left + 8, sy + 11, 0xFF7BE08A);
+                    g.drawString(mc.font, "Мана: " + curMana + "/" + maxMana, left + 8, sy + 22, 0xFF74C0FC);
+                    g.drawString(mc.font, "Броня: " + armor, left + 8, sy + 33, InventoryThemeConfig.text());
+
+                    int rpgLvl = ProgressionClientState.getRpgLevel();
+                    int rpgXp = ProgressionClientState.getRpgXp();
+                    int rpgNext = ProgressionClientState.getRpgXpNext();
+                    int barX = left + 8;
+                    int barW = LEFT_FRAME_W - 16;
+                    int barH = 18;
+                    int barY = sy + 45;
+                    int border = InventoryThemeConfig.accent();
+                    g.fill(barX, barY, barX + barW, barY + barH, 0xCC11121A);
+                    g.renderOutline(barX, barY, barW, barH, (0xAA << 24) | (border & 0x00FFFFFF));
+
+                    String lvlStr = ProgressionLocalization.tr("hud.swampwanderer.rpg_level", rpgLvl).getString();
+                    String xpStr = rpgXp + "/" + rpgNext;
+                    g.drawString(mc.font, lvlStr, barX + 5, barY + 4, 0xFFD4AF37);
+                    int xpW = mc.font.width(xpStr);
+                    g.drawString(mc.font, xpStr, barX + barW - xpW - 5, barY + 4, 0xFFC8B8E8);
+
+                    int trackX = barX + 4;
+                    int trackY = barY + barH - 4;
+                    int trackW = barW - 8;
+                    g.fill(trackX, trackY, trackX + trackW, trackY + 2, 0xFF231D30);
+                    float pct = Math.max(0.0f, Math.min(1.0f, (float) rpgXp / Math.max(1, rpgNext)));
+                    int fillW = Math.round(trackW * pct);
+                    if (fillW > 0) {
+                        g.fill(trackX, trackY, trackX + fillW, trackY + 2, 0xFFB07CE8);
+                    }
                 }
 
                 // Frame 2 (Top-Right): 54-slot Stretched Scrollable Bag
@@ -604,7 +703,7 @@ public final class InventoryTabsHandler {
                 int rw = w - rightFrameX();
                 int bagH = h - 80;
                 ProgressionUi.drawPanelFrame(g, rx, top, rw, bagH);
-                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.bag_header"), rx + 8, top + 7, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.bag_header"), rx + 8, top + 7, InventoryThemeConfig.text());
 
                 int cols = bagCols(rw);
                 int pitch = bagPitch(rw, cols);
@@ -620,7 +719,7 @@ public final class InventoryTabsHandler {
                     }
                     for (int c = 0; c < cols; c++) {
                         int bagIdx = actualRow * cols + c;
-                        if (bagIdx >= 27 && bagIdx < TOTAL_BAG_SLOTS) {
+                        if (bagIdx >= 27 && bagIdx < unlockedBagSlots()) {
                             drawSlotBox(g, bagX + c * pitch - LARGE_SLOT_PAD, bagY + r * pitch - LARGE_SLOT_PAD, LARGE_SLOT_SIZE);
                         }
                     }
@@ -634,22 +733,22 @@ public final class InventoryTabsHandler {
                     g.fill(sbX, sbY, sbX + 4, sbY + sbH, 0xFF07070A);
                     int thumbH = Math.max(16, sbH * visRows / totalRows);
                     int thumbY = sbY + (sbH - thumbH) * bagScrollRow / maxScroll;
-                    g.fill(sbX, thumbY, sbX + 4, thumbY + thumbH, 0xFFD4AF37);
+                    g.fill(sbX, thumbY, sbX + 4, thumbY + thumbH, InventoryThemeConfig.accent());
                 }
 
                 // Frame 3 (Bottom-Center/Right): Magic Slots (single horizontal line) + Hotbar
                 int botY = top + h - 74;
                 int botH = 74;
                 ProgressionUi.drawBoxFrame(g, rx, botY, rw, botH);
-                g.fill(rx + 6, top + h - 37, rx + rw - 6, top + h - 36, 0xFF5A451E);
+                g.fill(rx + 6, top + h - 37, rx + rw - 6, top + h - 36, InventoryThemeConfig.border());
                 g.fill(rx + 6, top + h - 36, rx + rw - 6, top + h - 35, 0x66000000);
             } else {
                 ProgressionUi.drawPanelFrame(g, left, top, w, h);
-                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.crafting"), left + 12, top + 8, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.crafting"), left + 12, top + 8, InventoryThemeConfig.text());
                 int cp = craftPitch(w, h);
                 int cx0 = craftStartX(w, cp);
                 int gridX = cx0 + cp * 2;
-                g.drawString(mc.font, "→", left + gridX + cp + (cp + 24) / 2, top + 36 + cp / 2, 0xFFD4AF37);
+                g.drawString(mc.font, "→", left + gridX + cp + (cp + 24) / 2, top + 36 + cp / 2, InventoryThemeConfig.text());
             }
         } else {
             // CraftingScreen or CuriosScreen frame
@@ -678,7 +777,7 @@ public final class InventoryTabsHandler {
     }
 
     private static void drawSlotBox(GuiGraphics g, int sx, int sy, int size) {
-        ProgressionUi.drawRecessedSlot(g, sx, sy, size, 0xFF5A451E);
+        ProgressionUi.drawRecessedSlot(g, sx, sy, size, InventoryThemeConfig.slotBorder());
     }
 
     @SubscribeEvent
@@ -766,7 +865,7 @@ public final class InventoryTabsHandler {
                 }
                 for (int c = 0; c < cols; c++) {
                     int bagIdx = actualRow * cols + c;
-                    if (bagIdx < 27 || bagIdx >= TOTAL_BAG_SLOTS) {
+                    if (bagIdx < 27 || bagIdx >= unlockedBagSlots()) {
                         continue;
                     }
                     int extraIdx = bagIdx - 27;
@@ -792,10 +891,9 @@ public final class InventoryTabsHandler {
                 int maxSlots = ProgressionClientState.getUnlockedSpellSlotCount();
                 int selected = ProgressionClientState.getSelectedSpellSlot();
                 int magicCount = Math.max(1, maxSlots);
-                int magicPitch = Math.min(26, Math.max(24, (rw - 24) / magicCount));
-                int magicGridW = (magicCount - 1) * magicPitch + LARGE_SLOT_SIZE;
-                int magicStartX = left + rightFrameX() + Math.max(6, (rw - magicGridW) / 2);
-                int magicY = top + h - 64;
+                int magicPitch = magicSlotPitch(rw, magicCount);
+                int magicStartX = magicSlotStartX(left + rightFrameX(), rw, magicCount);
+                int magicY = top + h - 66;
                 Map<ResourceLocation, MagicSpellView> spells = getSpellsById();
 
                 for (int i = 0; i < maxSlots; i++) {
@@ -806,14 +904,14 @@ public final class InventoryTabsHandler {
                     ResourceLocation spellId = ProgressionClientState.getEquippedSpellInSlot(i);
                     MagicSpellView view = spellId != null ? spells.get(spellId) : null;
 
-                    int border = isSel ? 0xFFFFD875 : (hovered ? 0xFFD4AF37 : 0xFF5A451E);
+                    int border = isSel ? InventoryThemeConfig.accent() : (hovered ? InventoryThemeConfig.accentSoft(0xCC) : InventoryThemeConfig.border());
                     ProgressionUi.drawRecessedSlot(g, sx, sy, LARGE_SLOT_SIZE, border);
                     if (hovered) {
                         g.fill(sx + 1, sy + 1, sx + LARGE_SLOT_SIZE - 1, sy + LARGE_SLOT_SIZE - 1, 0x22FFD875);
                     }
 
                     if (view != null && view.texture() != null) {
-                        g.blit(view.texture(), sx + LARGE_SLOT_PAD, sy + LARGE_SLOT_PAD, 16, 16, 0.0f, 0.0f, 16, 16, 16, 16);
+                        g.blit(view.texture(), sx + 3, sy + 3, 20, 20, 0.0f, 0.0f, 16, 16, 16, 16);
                     } else {
                         g.drawCenteredString(mc.font, String.valueOf(i + 1), sx + LARGE_SLOT_SIZE / 2, sy + LARGE_SLOT_SIZE / 2 - 4, 0xFF6B5B3E);
                     }
@@ -838,7 +936,7 @@ public final class InventoryTabsHandler {
             int ay = inv.getGuiTop() + 48 + cp * 5 + 26;
             int availH = inv.getGuiTop() + inv.getYSize() - ay - 6;
             if (availH >= 24) {
-                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.available_crafts"), ax, ay, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.available_crafts"), ax, ay, InventoryThemeConfig.text());
                 List<ItemStack> craftables = findAvailable2x2Crafts(mc.player);
                 int iconSize = 18;
                 int cols = Math.max(1, (inv.getXSize() - 24) / (iconSize + 2));
@@ -982,7 +1080,7 @@ public final class InventoryTabsHandler {
             }
             for (int c = 0; c < cols; c++) {
                 int bagIdx = actualRow * cols + c;
-                if (bagIdx < 27 || bagIdx >= TOTAL_BAG_SLOTS) {
+                if (bagIdx < 27 || bagIdx >= unlockedBagSlots()) {
                     continue;
                 }
                 int extraIdx = bagIdx - 27;
@@ -1001,9 +1099,8 @@ public final class InventoryTabsHandler {
         if (IronsSpellbooksCompat.isLoaded()) {
             int maxSlots = ProgressionClientState.getUnlockedSpellSlotCount();
             int magicCount = Math.max(1, maxSlots);
-            int magicPitch = Math.min(26, Math.max(24, (rw - 24) / magicCount));
-            int magicGridW = (magicCount - 1) * magicPitch + LARGE_SLOT_SIZE;
-            int magicStartX = left + rightFrameX() + Math.max(6, (rw - magicGridW) / 2);
+            int magicPitch = magicSlotPitch(rw, magicCount);
+            int magicStartX = magicSlotStartX(left + rightFrameX(), rw, magicCount);
             int magicY = top + h - 64;
             for (int i = 0; i < maxSlots; i++) {
                 int sx = magicStartX + i * magicPitch;
@@ -1070,7 +1167,48 @@ public final class InventoryTabsHandler {
     @SubscribeEvent
     public static void onRenderHud(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || mc.screen != null || !IronsSpellbooksCompat.isLoaded()) {
+        if (mc.player == null || mc.options.hideGui || mc.screen != null) {
+            return;
+        }
+        GuiGraphics g = event.getGuiGraphics();
+
+        // Assassin Backstab Zone Indicator near crosshair
+        if (com.swampwanderer.progression.SpecializationType.computeCombinedProfile(ProgressionClientState.getData()).backstabCritChance() > 0.0) {
+            net.minecraft.world.entity.LivingEntity backstabTarget = null;
+            if (mc.crosshairPickEntity instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive()
+                && mc.player.distanceToSqr(le) <= 25.0) {
+                backstabTarget = le;
+            } else {
+                net.minecraft.world.phys.Vec3 look = mc.player.getLookAngle();
+                double bestD2 = 25.0;
+                for (net.minecraft.world.entity.LivingEntity le : mc.level.getEntitiesOfClass(
+                        net.minecraft.world.entity.LivingEntity.class, mc.player.getBoundingBox().inflate(5.0),
+                        e -> e != mc.player && e.isAlive() && !e.isSpectator())) {
+                    double d2 = mc.player.distanceToSqr(le);
+                    if (d2 < bestD2) {
+                        net.minecraft.world.phys.Vec3 dir = le.position().add(0.0, le.getBbHeight() * 0.5, 0.0)
+                            .subtract(mc.player.getEyePosition()).normalize();
+                        if (dir.dot(look) > 0.7) {
+                            bestD2 = d2;
+                            backstabTarget = le;
+                        }
+                    }
+                }
+            }
+            if (backstabTarget != null && com.swampwanderer.progression.ProgressionEvents.isBehindTarget(mc.player, backstabTarget)) {
+                int sw = mc.getWindow().getGuiScaledWidth();
+                int sh = mc.getWindow().getGuiScaledHeight();
+                String badge = "⚔ СПИНА +КРІТ";
+                int tw = mc.font.width(badge);
+                int bx = sw / 2 - tw / 2 - 4;
+                int by = sh / 2 + 13;
+                g.fill(bx, by, bx + tw + 8, by + 12, 0xBB1A0A0E);
+                g.renderOutline(bx, by, tw + 8, 12, 0xFFE04858);
+                g.drawString(mc.font, badge, bx + 4, by + 2, 0xFFFF7A88, true);
+            }
+        }
+
+        if (!IronsSpellbooksCompat.isLoaded()) {
             return;
         }
         int maxSlots = ProgressionClientState.getUnlockedSpellSlotCount();
@@ -1081,31 +1219,56 @@ public final class InventoryTabsHandler {
                 break;
             }
         }
-        if (!anyEquipped) {
+        boolean holdingFangs = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsItem
+            || mc.player.getOffhandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsOffhandItem;
+        if (!anyEquipped && !holdingFangs) {
             return;
         }
 
-        GuiGraphics g = event.getGuiGraphics();
-        int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
-        int selected = ProgressionClientState.getSelectedSpellSlot();
-        ResourceLocation spellId = ProgressionClientState.getEquippedSpellInSlot(selected);
-        MagicSpellView view = spellId != null ? getSpellsById().get(spellId) : null;
-
         int boxSize = 36;
         int sx = 10;
         int sy = screenH - boxSize - 10;
-        int border = 0xFFD4AF37;
-        ProgressionUi.drawRecessedSlot(g, sx, sy, boxSize, border);
+        int border = InventoryThemeConfig.accent();
 
-        if (view != null && view.texture() != null) {
-            g.blit(view.texture(), sx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 16, 16, 16, 16);
-            float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(spellId);
-            if (cdPct > 0.001f) {
-                drawClockwiseCooldownSweep(g, sx + 2, sy + 2, boxSize - 4, 1.0f - Math.min(1.0f, cdPct));
+        if (anyEquipped) {
+            int selected = ProgressionClientState.getSelectedSpellSlot();
+            ResourceLocation spellId = ProgressionClientState.getEquippedSpellInSlot(selected);
+            MagicSpellView view = spellId != null ? getSpellsById().get(spellId) : null;
+            ProgressionUi.drawRecessedSlot(g, sx, sy, boxSize, border);
+
+            if (view != null && view.texture() != null) {
+                g.blit(view.texture(), sx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 16, 16, 16, 16);
+                float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(spellId);
+                if (cdPct > 0.001f) {
+                    drawClockwiseCooldownSweep(g, sx + 2, sy + 2, boxSize - 4, 1.0f - Math.min(1.0f, cdPct));
+                }
+            } else {
+                g.drawCenteredString(mc.font, String.valueOf(selected + 1), sx + boxSize / 2, sy + boxSize / 2 - 4, 0xFF7D6129);
             }
-        } else {
-            g.drawCenteredString(mc.font, String.valueOf(selected + 1), sx + boxSize / 2, sy + boxSize / 2 - 4, 0xFF7D6129);
+        }
+
+        if (holdingFangs) {
+            int wx = anyEquipped ? (sx + boxSize + 6) : sx;
+            ResourceLocation rootId = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "root");
+            ResourceLocation rootTex = IronsSpellbooksCompat.getSpellIcon(rootId);
+            ProgressionUi.drawRecessedSlot(g, wx, sy, boxSize, 0xFF56C271);
+            if (rootTex != null) {
+                g.blit(rootTex, wx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 16, 16, 16, 16);
+                float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(rootId);
+                if (cdPct > 0.001f) {
+                    drawClockwiseCooldownSweep(g, wx + 2, sy + 2, boxSize - 4, 1.0f - Math.min(1.0f, cdPct));
+                }
+            }
+            String keyLbl = WEAPON_ABILITY_KEY.getTranslatedKeyMessage().getString();
+            if (keyLbl.length() > 4) {
+                keyLbl = keyLbl.replace("Mouse Button ", "M").replace("Button ", "M");
+            }
+            if (keyLbl.length() > 5) {
+                keyLbl = keyLbl.substring(0, 5);
+            }
+            int kw = mc.font.width(keyLbl);
+            g.drawString(mc.font, keyLbl, wx + boxSize - kw - 3, sy + boxSize - 10, 0xFFE6EEF5, true);
         }
     }
 

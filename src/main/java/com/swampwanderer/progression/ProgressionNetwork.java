@@ -1,10 +1,13 @@
 package com.swampwanderer.progression;
 
 import com.swampwanderer.SwampWandererMod;
+import com.swampwanderer.block.LocationBarrierBlock;
+import com.swampwanderer.block.LocationBarrierBlockEntity;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.compat.IronsSpellbooksCompat;
 import io.netty.buffer.ByteBuf;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -106,6 +109,7 @@ public final class ProgressionNetwork {
         public static final byte GRANT_ACTIVE_POINTS = 1;
         public static final byte RESET_OWN_RANKS = 2;
         public static final byte GRANT_MAGIC_POINTS = 3;
+        public static final byte GRANT_RPG_XP = 4;
 
         public static final Type<DevActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "dev_action"));
@@ -165,6 +169,48 @@ public final class ProgressionNetwork {
 
         public static final StreamCodec<ByteBuf, ActivateQuenPayload> STREAM_CODEC =
             StreamCodec.unit(new ActivateQuenPayload());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record CastWeaponAbilityPayload() implements CustomPacketPayload {
+        public static final Type<CastWeaponAbilityPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "cast_weapon_ability"));
+
+        public static final StreamCodec<ByteBuf, CastWeaponAbilityPayload> STREAM_CODEC =
+            StreamCodec.unit(new CastWeaponAbilityPayload());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record DetachVineFangPayload() implements CustomPacketPayload {
+        public static final Type<DetachVineFangPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "detach_vine_fang"));
+
+        public static final StreamCodec<ByteBuf, DetachVineFangPayload> STREAM_CODEC =
+            StreamCodec.unit(new DetachVineFangPayload());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SetDodgeStylePayload(boolean enderstep) implements CustomPacketPayload {
+        public static final Type<SetDodgeStylePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "set_dodge_style"));
+
+        public static final StreamCodec<ByteBuf, SetDodgeStylePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL,
+            SetDodgeStylePayload::enderstep,
+            SetDodgeStylePayload::new
+        );
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -306,6 +352,40 @@ public final class ProgressionNetwork {
             })
         );
         registrar.playToServer(
+            CastWeaponAbilityPayload.TYPE,
+            CastWeaponAbilityPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    IronsSpellbooksCompat.castWeaponRootSpell(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
+            DetachVineFangPayload.TYPE,
+            DetachVineFangPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.stopUsingItem();
+                    for (com.swampwanderer.entity.VineFangProjectileEntity p : serverPlayer.level().getEntitiesOfClass(
+                            com.swampwanderer.entity.VineFangProjectileEntity.class, serverPlayer.getBoundingBox().inflate(48.0),
+                            proj -> proj.getOwnerId() == serverPlayer.getId())) {
+                        p.discard();
+                    }
+                }
+            })
+        );
+        registrar.playToServer(
+            SetDodgeStylePayload.TYPE,
+            SetDodgeStylePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    data.setMulticlassEnderstep(payload.enderstep());
+                    syncTo(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
             ExtraBagClickPayload.TYPE,
             ExtraBagClickPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
@@ -328,10 +408,180 @@ public final class ProgressionNetwork {
             GodOfWarDodgePayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.getPersistentData().putLong("swampwanderer_last_dodge_tick", serverPlayer.level().getGameTime());
                     EpicFightSkillBridge.executeGodOfWarDodge(serverPlayer, payload.isDoubleTap(), payload.args());
                 }
             })
         );
+        registrar.playToServer(
+            SetLocationBarrierColorPayload.TYPE,
+            SetLocationBarrierColorPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && LocationBarrierBlock.canConfigure(serverPlayer)) {
+                    BlockPos pos = payload.pos();
+                    if (serverPlayer.level().isLoaded(pos) && serverPlayer.blockPosition().distSqr(pos) <= 64.0 * 64.0) {
+                        if (payload.connected()) {
+                            LocationBarrierBlock.applyColorConnected(serverPlayer.level(), pos, payload.rgb());
+                        } else if (serverPlayer.level().getBlockEntity(pos) instanceof LocationBarrierBlockEntity be) {
+                            be.setColor(payload.rgb());
+                        }
+                    }
+                }
+            })
+        );
+        registrar.playToServer(
+            SelectSpecializationPayload.TYPE,
+            SelectSpecializationPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    SpecializationType.BaseClass base = SpecializationType.BaseClass.byId(payload.baseId());
+                    SpecializationType.Subclass sub = SpecializationType.Subclass.byId(payload.subclassId());
+                    if (base != null && sub != null && !SpecializationType.isCompatible(base, sub)) {
+                        return;
+                    }
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (sub != null && !data.isSubclassActive(sub) && !SpecializationType.canUnlockSubclass(data.getRpgLevel())) {
+                        return;
+                    }
+                    data.setBaseClass(base);
+                    if (sub != null) {
+                        data.toggleSubclass(sub);
+                    }
+                    ProgressionConfigManager.applyToPlayer(serverPlayer);
+                    syncTo(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
+            UpgradeSpecNodePayload.TYPE,
+            UpgradeSpecNodePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (data.getSkillPoints() < 1) {
+                        return;
+                    }
+                    boolean upgraded = false;
+                    if (payload.target() == UpgradeSpecNodePayload.TARGET_BASE) {
+                        SpecializationType.BaseClass b = data.getBaseClass();
+                        if (b != null && data.getBaseClassRank(b) < b.maxRank()) {
+                            data.setBaseClassRank(b, data.getBaseClassRank(b) + 1);
+                            upgraded = true;
+                        }
+                    } else if (payload.target() == UpgradeSpecNodePayload.TARGET_SUBCLASS) {
+                        SpecializationType.Subclass m = data.getActiveMageSubclass();
+                        if (m != null && data.getSubclassRank(m) < m.maxRank()) {
+                            data.setSubclassRank(m, data.getSubclassRank(m) + 1);
+                            upgraded = true;
+                        }
+                    } else if (payload.target() == UpgradeSpecNodePayload.TARGET_BRIDGE) {
+                        SpecializationType.Subclass w = data.getActiveWarriorSubclass();
+                        if (w != null && data.getSubclassRank(w) < w.maxRank()) {
+                            data.setSubclassRank(w, data.getSubclassRank(w) + 1);
+                            upgraded = true;
+                        }
+                    }
+                    if (upgraded) {
+                        data.addSkillPoints(-1);
+                        ProgressionConfigManager.applyToPlayer(serverPlayer);
+                        syncTo(serverPlayer);
+                    }
+                }
+            })
+        );
+        registrar.playToServer(
+            SelectBridgePayload.TYPE,
+            SelectBridgePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (data.getBaseClass() == null || !data.getBaseClass().isHybridMulticlass() || data.getSubclassRank() < 3) {
+                        return;
+                    }
+                    SpecializationType.Subclass bridge = SpecializationType.Subclass.byId(payload.subclassId());
+                    if (bridge != null && !SpecializationType.isBridgeAllowed(data.getBaseClass(), bridge)) {
+                        return;
+                    }
+                    data.setBridgeSubclass(bridge);
+                    ProgressionConfigManager.applyToPlayer(serverPlayer);
+                    syncTo(serverPlayer);
+                }
+            })
+        );
+    }
+
+    public record UpgradeSpecNodePayload(byte target) implements CustomPacketPayload {
+        public static final byte TARGET_BASE = 0;
+        public static final byte TARGET_SUBCLASS = 1;
+        public static final byte TARGET_BRIDGE = 2;
+
+        public static final Type<UpgradeSpecNodePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "upgrade_spec_node"));
+
+        public static final StreamCodec<ByteBuf, UpgradeSpecNodePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BYTE,
+            UpgradeSpecNodePayload::target,
+            UpgradeSpecNodePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SelectBridgePayload(String subclassId) implements CustomPacketPayload {
+        public static final Type<SelectBridgePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "select_bridge_spec"));
+
+        public static final StreamCodec<ByteBuf, SelectBridgePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8,
+            SelectBridgePayload::subclassId,
+            SelectBridgePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SelectSpecializationPayload(String baseId, String subclassId) implements CustomPacketPayload {
+        public static final Type<SelectSpecializationPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "select_specialization"));
+
+        public static final StreamCodec<ByteBuf, SelectSpecializationPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8,
+            SelectSpecializationPayload::baseId,
+            ByteBufCodecs.STRING_UTF8,
+            SelectSpecializationPayload::subclassId,
+            SelectSpecializationPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SetLocationBarrierColorPayload(BlockPos pos, int rgb, boolean connected) implements CustomPacketPayload {
+        public static final Type<SetLocationBarrierColorPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "set_location_barrier_color"));
+
+        public static final StreamCodec<ByteBuf, SetLocationBarrierColorPayload> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC,
+            SetLocationBarrierColorPayload::pos,
+            ByteBufCodecs.INT,
+            SetLocationBarrierColorPayload::rgb,
+            ByteBufCodecs.BOOL,
+            SetLocationBarrierColorPayload::connected,
+            SetLocationBarrierColorPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     public static boolean canUseDevMenu(Player player) {
@@ -422,17 +672,17 @@ public final class ProgressionNetwork {
     private static void handleDevAction(ServerPlayer player, byte action, int amount) {
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
         int clamped = Math.max(0, Math.min(1000, amount));
-        if (action == DevActionPayload.GRANT_PASSIVE_POINTS) {
-            data.addPassivePoints(clamped);
-        } else if (action == DevActionPayload.GRANT_ACTIVE_POINTS) {
-            data.addActivePoints(clamped);
-        } else if (action == DevActionPayload.GRANT_MAGIC_POINTS) {
-            data.addMagicPoints(clamped);
+        if (action == DevActionPayload.GRANT_PASSIVE_POINTS
+            || action == DevActionPayload.GRANT_ACTIVE_POINTS
+            || action == DevActionPayload.GRANT_MAGIC_POINTS) {
+            data.addSkillPoints(clamped);
+        } else if (action == DevActionPayload.GRANT_RPG_XP) {
+            data.addRpgXp(Math.max(0, Math.min(100000, amount)));
         } else if (action == DevActionPayload.RESET_OWN_RANKS) {
             data.resetAllRanks();
-            data.setPassivePoints(0);
-            data.setActivePoints(0);
-            data.setMagicPoints(0);
+            data.setSkillPoints(0);
+            data.setRpgLevel(1);
+            data.setRpgXp(0);
             ProgressionConfigManager.applyToPlayer(player);
         } else {
             return;
@@ -448,8 +698,15 @@ public final class ProgressionNetwork {
             return;
         }
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int unlocked = data.getUnlockedExtraBagSlots(ProgressionConfigManager.get());
         ItemStack carried = player.containerMenu.getCarried();
         ItemStack slotStack = data.getExtraBagStack(extraSlot).copy();
+        if (extraSlot >= unlocked && carried.isEmpty() && slotStack.isEmpty()) {
+            return;
+        }
+        if (extraSlot >= unlocked && !carried.isEmpty()) {
+            return;
+        }
 
         if (shiftDown) {
             if (!slotStack.isEmpty()) {

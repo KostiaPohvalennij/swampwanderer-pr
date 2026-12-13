@@ -152,11 +152,26 @@ public final class EpicFightSkillBridge {
         private static final Map<UUID, Long> LAST_DOUBLE_TAP_MS = new ConcurrentHashMap<>();
         private static void registerHooks() {
             EpicFightEventHooks.Player.CONSUME_SKILL.registerEvent(event -> {
-                if (!(event.getEntityPatch().getOriginal() instanceof ServerPlayer player)) {
-                    return;
-                }
                 Skill skill = event.getSkill();
                 if (skill == null || skill.getRegistryName() == null) {
+                    return;
+                }
+                if (skill.getRegistryName().equals(ENDERSTEP_ID)) {
+                    boolean useEnderstep = false;
+                    if (event.getEntityPatch().getOriginal() instanceof ServerPlayer sp) {
+                        useEnderstep = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION).shouldUseEnderstepDodge();
+                    } else if (event.getEntityPatch().getOriginal().level().isClientSide
+                            && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+                        useEnderstep = com.swampwanderer.client.ProgressionClientState.shouldUseEnderstepDodge();
+                    }
+                    if (useEnderstep) {
+                        event.setAmount(0.0f);
+                        event.setResourceType(Skill.Resource.NONE);
+                        event.cancel();
+                        return;
+                    }
+                }
+                if (!(event.getEntityPatch().getOriginal() instanceof ServerPlayer player)) {
                     return;
                 }
                 ProgressionConfig config = ProgressionConfigManager.get();
@@ -166,8 +181,16 @@ public final class EpicFightSkillBridge {
                 }
                 PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
                 int rank = Math.min(data.getActiveRank(skill.getRegistryName()), rule.maxLevel());
+                float factor = 1.0f;
                 if (rank > 0 && rule.reductionPerLevelPercent() > 0) {
-                    float factor = Math.max(0.20f, 1.0f - (rank * rule.reductionPerLevelPercent() / 100.0f));
+                    factor *= Math.max(0.20f, 1.0f - (rank * rule.reductionPerLevelPercent() / 100.0f));
+                }
+                if (skill.getCategory() == SkillCategories.GUARD) {
+                    factor *= com.swampwanderer.progression.SpecializationType.getGuardStaminaCostMultiplier(data);
+                } else if (skill.getCategory() == SkillCategories.DODGE) {
+                    factor *= com.swampwanderer.progression.SpecializationType.getDodgeStaminaCostMultiplier(data);
+                }
+                if (factor != 1.0f) {
                     event.setAmount(event.getAmount() * factor);
                 }
             });
@@ -523,6 +546,8 @@ public final class EpicFightSkillBridge {
         private static final ResourceLocation STEP_ID = ResourceLocation.fromNamespaceAndPath("epicfight", "step");
         private static final ResourceLocation ROLL_ID = ResourceLocation.fromNamespaceAndPath("epicfight", "roll");
         private static final ResourceLocation PRECISE_ROLL_ID = ResourceLocation.fromNamespaceAndPath("wom", "precise_roll");
+        private static final ResourceLocation ENDERSTEP_ID = ResourceLocation.fromNamespaceAndPath("wom", "ender_step");
+        private static final float ENDERSTEP_MANA_COST = 20.0f;
 
         private static void executeGodOfWarDodge(ServerPlayer player, boolean isDoubleTap, CompoundTag clientArgs) {
             ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
@@ -531,6 +556,48 @@ public final class EpicFightSkillBridge {
             }
             ProgressionConfig config = ProgressionConfigManager.get();
             PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+
+            if (data.shouldUseEnderstepDodge()) {
+                Skill enderSkill = EpicFightRegistries.SKILL.get(ENDERSTEP_ID);
+                if (enderSkill != null) {
+                    if (!com.swampwanderer.compat.IronsSpellbooksCompat.hasMana(player, ENDERSTEP_MANA_COST)) {
+                        player.displayClientMessage(
+                            net.minecraft.network.chat.Component.literal("Недостатньо мани для Ендерстепу!")
+                                .withStyle(net.minecraft.ChatFormatting.AQUA),
+                            true
+                        );
+                        return;
+                    }
+                    SkillContainer dodgeSlot = patch.getSkill(SkillSlots.DODGE);
+                    if (dodgeSlot == null) {
+                        return;
+                    }
+                    if (dodgeSlot.getSkill() != enderSkill) {
+                        dodgeSlot.setSkill(enderSkill, true);
+                        syncSlot(player, dodgeSlot);
+                    }
+                    CompoundTag args = new CompoundTag();
+                    int dir = clientArgs != null ? Math.max(0, Math.min(3, clientArgs.getInt("direction"))) : 0;
+                    float yRot = (clientArgs != null && clientArgs.contains("yRot", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                        ? clientArgs.getFloat("yRot")
+                        : player.getYRot();
+                    if (!Float.isFinite(yRot)) {
+                        yRot = player.getYRot();
+                    }
+                    args.putInt("direction", dir);
+                    args.putFloat("yRot", yRot);
+
+                    boolean casted = dodgeSlot.requestCasting(patch, args);
+                    if (!casted && !patch.getEntityState().inaction()) {
+                        enderSkill.executeOnServer(dodgeSlot, args);
+                        casted = true;
+                    }
+                    if (casted) {
+                        com.swampwanderer.compat.IronsSpellbooksCompat.consumeMana(player, ENDERSTEP_MANA_COST);
+                    }
+                    return;
+                }
+            }
 
             ResourceLocation targetId = STEP_ID;
             if (isDoubleTap) {
@@ -541,6 +608,7 @@ public final class EpicFightSkillBridge {
                     boolean hasPrecise = preciseRule.mode() == SkillAvailability.ALWAYS_ACTIVE
                         || preciseRule.mode() == SkillAvailability.STARTER_LEARNED
                         || data.getActiveRank(PRECISE_ROLL_ID) > 0
+                        || data.getLearnedMirror().contains(PRECISE_ROLL_ID)
                         || patch.getPlayerSkills().hasLearned(preciseSkill);
                     if (hasPrecise) {
                         targetId = PRECISE_ROLL_ID;

@@ -37,5 +37,6 @@ public final class ProgressionConfigManager {
         data.applyAttributes(player, ACTIVE_CONFIG);
         EpicFightSkillBridge.applyConfigToPlayer(player, ACTIVE_CONFIG);
         IronsSpellbooksCompat.applyConfigToPlayer(player, ACTIVE_CONFIG);
+        IronsSpellbooksCompat.syncMana(player);
     }
 }

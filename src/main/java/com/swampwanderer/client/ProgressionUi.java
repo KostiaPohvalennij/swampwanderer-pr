@@ -19,17 +19,17 @@ public final class ProgressionUi {
         g.fill(left - 1, top - 1, right + 1, bottom + 1, 0xFF050507);
 
         // Subtle vertical gradient inside panel body
-        g.fillGradient(left, top, right, bottom, 0xFF14141B, 0xFF0A0A0F);
+        g.fillGradient(left, top, right, bottom, InventoryThemeConfig.panelTop(), InventoryThemeConfig.panelBottom());
 
         // 3D inner bevel (soft top/left highlight, deep bottom/right shadow)
-        g.fill(left + 1, top + 1, right - 1, top + 2, 0x22FFD875);
-        g.fill(left + 1, top + 1, left + 2, bottom - 1, 0x1AFFD875);
+        g.fill(left + 1, top + 1, right - 1, top + 2, InventoryThemeConfig.accentSoft(0x22));
+        g.fill(left + 1, top + 1, left + 2, bottom - 1, InventoryThemeConfig.accentSoft(0x1A));
         g.fill(left + 1, bottom - 2, right - 1, bottom - 1, 0x88000000);
         g.fill(right - 2, top + 1, right - 1, bottom - 1, 0x88000000);
 
-        // Antique gold outer border + ornate bright gold corner brackets
-        int goldBorder = 0xFF7D6129;
-        int goldCorner = 0xFFE5C158;
+        // Theme outer border + ornate accent corner brackets
+        int goldBorder = InventoryThemeConfig.border();
+        int goldCorner = InventoryThemeConfig.accent();
         g.fill(left, top, right, top + 1, goldBorder);
         g.fill(left, bottom - 1, right, bottom, goldBorder);
         g.fill(left, top, left + 1, bottom, goldBorder);
@@ -56,42 +56,43 @@ public final class ProgressionUi {
         drawBoxFrame(g, left, top, width, height);
 
         // Elevated header gradient + 2px beveled divider shadow
-        g.fillGradient(left + 1, top + 1, right - 1, top + 24, 0xFF201B27, 0xFF141219);
-        g.fill(left + 1, top + 1, right - 1, top + 2, 0x26FFD875);
-        g.fill(left + 1, top + 24, right - 1, top + 25, 0xFF6B5322);
+        g.fillGradient(left + 1, top + 1, right - 1, top + 24, InventoryThemeConfig.headerTop(), InventoryThemeConfig.headerBottom());
+        g.fill(left + 1, top + 1, right - 1, top + 2, InventoryThemeConfig.accentSoft(0x26));
+        g.fill(left + 1, top + 24, right - 1, top + 25, InventoryThemeConfig.border());
         g.fill(left + 1, top + 25, right - 1, top + 26, 0x77000000);
     }
 
     public static void drawRecessedSlot(GuiGraphics g, int sx, int sy, int size, int borderColor) {
         // Recessed vertical gradient (darker top, slightly lighter bottom = carved-in depth)
-        g.fillGradient(sx + 1, sy + 1, sx + size - 1, sy + size - 1, 0xFF050508, 0xFF0D0E14);
+        g.fillGradient(sx + 1, sy + 1, sx + size - 1, sy + size - 1, InventoryThemeConfig.slotBg(), InventoryThemeConfig.panelBottom());
 
         // Inner top & left shadow + subtle bottom & right warm catch-light
         g.fill(sx + 1, sy + 1, sx + size - 1, sy + 2, 0xCC010102);
         g.fill(sx + 1, sy + 1, sx + 2, sy + size - 1, 0xCC010102);
-        g.fill(sx + 2, sy + size - 2, sx + size - 1, sy + size - 1, 0x28A8853A);
-        g.fill(sx + size - 2, sy + 2, sx + size - 1, sy + size - 1, 0x28A8853A);
+        g.fill(sx + 2, sy + size - 2, sx + size - 1, sy + size - 1, InventoryThemeConfig.accentSoft(0x28));
+        g.fill(sx + size - 2, sy + 2, sx + size - 1, sy + size - 1, InventoryThemeConfig.accentSoft(0x28));
 
-        // Outer border + subtle gold corner pixels
+        // Outer border + subtle accent corner pixels
+        int corner = InventoryThemeConfig.accent();
         g.fill(sx, sy, sx + size, sy + 1, borderColor);
         g.fill(sx, sy + size - 1, sx + size, sy + size, borderColor);
         g.fill(sx, sy, sx + 1, sy + size, borderColor);
         g.fill(sx + size - 1, sy, sx + size, sy + size, borderColor);
-        g.fill(sx, sy, sx + 2, sy + 1, 0xFF9C7A34);
-        g.fill(sx + size - 2, sy, sx + size, sy + 1, 0xFF9C7A34);
-        g.fill(sx, sy + size - 1, sx + 2, sy + size, 0xFF9C7A34);
-        g.fill(sx + size - 2, sy + size - 1, sx + size, sy + size, 0xFF9C7A34);
+        g.fill(sx, sy, sx + 2, sy + 1, corner);
+        g.fill(sx + size - 2, sy, sx + size, sy + 1, corner);
+        g.fill(sx, sy + size - 1, sx + 2, sy + size, corner);
+        g.fill(sx + size - 2, sy + size - 1, sx + size, sy + size, corner);
     }
 
     public static void drawFtbOverlayBackdrop(GuiGraphics g, int width, int height, int topBarH, int railW) {
-        // Deep matte black & gold backdrop with subtle gradients and rail shadows
-        g.fillGradient(0, 0, width, topBarH, 0xFF15131C, 0xFF0B0B10);
-        g.fill(0, topBarH, width, topBarH + 1, 0xFF7D6129);
-        g.fillGradient(0, topBarH + 1, railW, height, 0xFF0E0D14, 0xFF09090D);
-        g.fillGradient(width - railW, topBarH + 1, width, height, 0xFF0E0D14, 0xFF09090D);
-        g.fill(railW, topBarH + 1, railW + 1, height, 0xFF4A3918);
-        g.fill(width - railW - 1, topBarH + 1, width - railW, height, 0xFF4A3918);
-        g.fillGradient(railW + 1, topBarH + 1, width - railW - 1, height, 0xFF0A0A0E, 0xFF060609);
+        // Deep matte backdrop with subtle gradients and rail shadows
+        g.fillGradient(0, 0, width, topBarH, InventoryThemeConfig.headerTop(), InventoryThemeConfig.panelBottom());
+        g.fill(0, topBarH, width, topBarH + 1, InventoryThemeConfig.border());
+        g.fillGradient(0, topBarH + 1, railW, height, InventoryThemeConfig.panelTop(), InventoryThemeConfig.panelBottom());
+        g.fillGradient(width - railW, topBarH + 1, width, height, InventoryThemeConfig.panelTop(), InventoryThemeConfig.panelBottom());
+        g.fill(railW, topBarH + 1, railW + 1, height, InventoryThemeConfig.slotBorder());
+        g.fill(width - railW - 1, topBarH + 1, width - railW, height, InventoryThemeConfig.slotBorder());
+        g.fillGradient(railW + 1, topBarH + 1, width - railW - 1, height, InventoryThemeConfig.panelBottom(), InventoryThemeConfig.slotBg());
 
         // Soft drop shadow beneath the top bar and beside the rails
         g.fill(railW + 1, topBarH + 1, width - railW - 1, topBarH + 4, 0x55000000);
@@ -176,6 +177,42 @@ public final class ProgressionUi {
         g.fill(x, y, x + 1, y + h, border);
         g.fill(x + w - 1, y, x + w, y + h, border);
         g.drawCenteredString(font, text, x + w / 2, y + (h - 8) / 2, active ? 0xFFF2F4F8 : 0xFF707480);
+    }
+
+    public static void drawThemedWidgetButton(
+        GuiGraphics g,
+        Font font,
+        int x,
+        int y,
+        int w,
+        int h,
+        net.minecraft.network.chat.Component message,
+        boolean active,
+        boolean hovered
+    ) {
+        int bgTop = active ? InventoryThemeConfig.buttonTop(false, hovered) : 0xFF17181E;
+        int bgBottom = active ? InventoryThemeConfig.buttonBottom(false, hovered) : 0xFF111216;
+        int border = !active ? 0xFF33353E : (hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.border());
+
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x55000000);
+        g.fillGradient(x, y, x + w, y + h, bgTop, bgBottom);
+
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, active ? InventoryThemeConfig.accentSoft(0x2E) : 0x16FFFFFF);
+        g.fill(x + 1, y + 1, x + 2, y + h - 1, active ? InventoryThemeConfig.accentSoft(0x1E) : 0x10FFFFFF);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x88000000);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, 0x88000000);
+
+        g.fill(x, y, x + w, y + 1, border);
+        g.fill(x, y + h - 1, x + w, y + h, border);
+        g.fill(x, y, x + 1, y + h, border);
+        g.fill(x + w - 1, y, x + w, y + h, border);
+
+        if (active) {
+            g.fill(x + 2, y + 2, x + w - 2, y + 3, hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.accentSoft(0x66));
+        }
+
+        int textColor = !active ? 0xFF6B6F7B : (hovered ? InventoryThemeConfig.text() : InventoryThemeConfig.textDim());
+        g.drawCenteredString(font, message, x + w / 2, y + (h - 8) / 2 + 1, textColor);
     }
 
     public static boolean contains(int x, int y, int w, int h, double px, double py) {

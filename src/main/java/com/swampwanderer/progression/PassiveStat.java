@@ -52,6 +52,26 @@ public enum PassiveStat {
         2.0,
         10,
         0xFFB07CE8
+    ),
+    CRIT_CHANCE(
+        "crit_chance",
+        null,
+        1.0,
+        0.5,
+        0.5,
+        5.0,
+        10,
+        0xFFFFB347
+    ),
+    CARRY_CAPACITY(
+        "carry_capacity",
+        null,
+        3.0,
+        1.0,
+        1.0,
+        9.0,
+        9,
+        0xFFD4A754
     );
 
     /**
@@ -198,7 +218,7 @@ public enum PassiveStat {
     }
 
     public boolean isLinear() {
-        return this == SPELL_SLOTS;
+        return this == SPELL_SLOTS || this == CRIT_CHANCE || this == CARRY_CAPACITY;
     }
 
     public static double stepMultiplier(PassiveStat stat, int stepRank, int maxLevel) {

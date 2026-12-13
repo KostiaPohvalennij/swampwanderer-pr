@@ -28,6 +28,11 @@ public final class SwampWandererClientEvents {
         event.registerEntityRenderer((EntityType) SwampWandererMod.ROOT_LASH.get(), ctx -> new SimpleProjectileRenderer(ctx, 2373148, 0.4f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.SINKING_MIRE_ZONE.get(), ctx -> new SimpleProjectileRenderer(ctx, 2366226, 0.1f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.EXPLOSIVE_BUD.get(), ExplosiveBudRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.VINE_FANG.get(), VineFangProjectileRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.TEST_DUMMY_1000.get(), TestDummyRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.TEST_DUMMY_2000.get(), TestDummyRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.TEST_DUMMY_3000.get(), TestDummyRenderer::new);
+        event.registerBlockEntityRenderer(SwampWandererMod.LOCATION_BARRIER_BE.get(), LocationBarrierRenderer::new);
     }
 
     @SubscribeEvent

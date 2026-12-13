@@ -3,6 +3,7 @@ package com.swampwanderer.client;
 import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.PlayerProgressionData;
 import com.swampwanderer.progression.ProgressionConfig;
+import com.swampwanderer.progression.SpecializationType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -31,16 +32,32 @@ public final class ProgressionClientState {
         return CONFIG;
     }
 
+    public static int getSkillPoints() {
+        return DATA.getSkillPoints();
+    }
+
+    public static int getRpgLevel() {
+        return DATA.getRpgLevel();
+    }
+
+    public static int getRpgXp() {
+        return DATA.getRpgXp();
+    }
+
+    public static int getRpgXpNext() {
+        return PlayerProgressionData.xpForNextLevel(DATA.getRpgLevel());
+    }
+
     public static int getPassivePoints() {
-        return DATA.getPassivePoints();
+        return DATA.getSkillPoints();
     }
 
     public static int getActivePoints() {
-        return DATA.getActivePoints();
+        return DATA.getSkillPoints();
     }
 
     public static int getMagicPoints() {
-        return DATA.getMagicPoints();
+        return DATA.getSkillPoints();
     }
 
     public static int getPassiveRank(PassiveStat stat) {
@@ -107,6 +124,66 @@ public final class ProgressionClientState {
         if (max > 0) {
             DATA.setSelectedSpellSlot(Math.floorMod(slot, max));
         }
+    }
+
+    public static SpecializationType.BaseClass getBaseClass() {
+        return DATA.getBaseClass();
+    }
+
+    public static boolean isMulticlassEnderstep() {
+        return DATA.isMulticlassEnderstep();
+    }
+
+    public static boolean shouldUseEnderstepDodge() {
+        return DATA.shouldUseEnderstepDodge();
+    }
+
+    public static PlayerProgressionData getData() {
+        return DATA;
+    }
+
+    public static SpecializationType.Subclass getSubclass() {
+        return DATA.getSubclass();
+    }
+
+    public static SpecializationType.Subclass getActiveMageSubclass() {
+        return DATA.getActiveMageSubclass();
+    }
+
+    public static SpecializationType.Subclass getActiveWarriorSubclass() {
+        return DATA.getActiveWarriorSubclass();
+    }
+
+    public static boolean isSubclassActive(SpecializationType.Subclass sub) {
+        return DATA.isSubclassActive(sub);
+    }
+
+    public static int getBaseClassRank() {
+        return DATA.getBaseClassRank();
+    }
+
+    public static int getBaseClassRank(SpecializationType.BaseClass base) {
+        return DATA.getBaseClassRank(base);
+    }
+
+    public static int getSubclassRank() {
+        return DATA.getSubclassRank();
+    }
+
+    public static int getSubclassRank(SpecializationType.Subclass sub) {
+        return DATA.getSubclassRank(sub);
+    }
+
+    public static SpecializationType.Subclass getBridgeSubclass() {
+        return DATA.getBridgeSubclass();
+    }
+
+    public static int getBridgeRank() {
+        return DATA.getBridgeRank();
+    }
+
+    public static int getUnlockedExtraBagSlots() {
+        return DATA.getUnlockedExtraBagSlots(CONFIG);
     }
 
     public static ItemStack getExtraBagStack(int index) {
