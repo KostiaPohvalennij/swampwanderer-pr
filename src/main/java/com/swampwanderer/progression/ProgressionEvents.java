@@ -3,6 +3,9 @@ package com.swampwanderer.progression;
 import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.compat.IronsSpellbooksCompat;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -21,6 +24,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -30,6 +34,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID)
 public final class ProgressionEvents {
+    private static final Map<UUID, Integer> CRIT_EVENT_TICK = new HashMap<>();
+
     private ProgressionEvents() {}
 
     @SubscribeEvent
@@ -79,7 +85,49 @@ public final class ProgressionEvents {
     }
 
     @SubscribeEvent
+    public static void onCriticalHit(CriticalHitEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        CRIT_EVENT_TICK.put(player.getUUID(), player.tickCount);
+        ProgressionConfig config = ProgressionConfigManager.get();
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        ProgressionConfig.PassiveRule ccRule = config.getPassiveRule(PassiveStat.CRIT_CHANCE);
+        double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), data.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel());
+        if (!event.isCriticalHit() && critChance > 0.0 && player.getRandom().nextDouble() * 100.0 < critChance) {
+            event.setCriticalHit(true);
+        }
+        if (event.isCriticalHit()) {
+            event.setDamageMultiplier(2.0f);
+        }
+    }
+
+    @SubscribeEvent
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        // Apply passive Crit Chance / Crit Damage for direct hits that bypassed Vanilla CriticalHitEvent (e.g. Epic Fight)
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker
+            && attacker != event.getEntity()
+            && event.getSource().getDirectEntity() == attacker) {
+            Integer lastCritTick = CRIT_EVENT_TICK.get(attacker.getUUID());
+            if (lastCritTick == null || lastCritTick != attacker.tickCount) {
+                ProgressionConfig config = ProgressionConfigManager.get();
+                PlayerProgressionData atkData = attacker.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                ProgressionConfig.PassiveRule ccRule = config.getPassiveRule(PassiveStat.CRIT_CHANCE);
+                double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), atkData.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel());
+                if (critChance > 0.0 && attacker.getRandom().nextDouble() * 100.0 < critChance) {
+                    event.setAmount(event.getAmount() * 2.0f);
+                    if (event.getEntity().level() instanceof ServerLevel srv) {
+                        srv.sendParticles(
+                            ParticleTypes.CRIT,
+                            event.getEntity().getX(),
+                            event.getEntity().getY() + event.getEntity().getBbHeight() * 0.5,
+                            event.getEntity().getZ(),
+                            10, 0.25, 0.25, 0.25, 0.1
+                        );
+                    }
+                }
+            }
+        }
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
             return;
         }

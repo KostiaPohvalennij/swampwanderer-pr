@@ -41,7 +41,7 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private static final String TAG_QUEN_COOLDOWN_TICKS = "QuenCooldownTicks";
     public static final int BASE_SPELL_SLOTS = 2;
     public static final int MAX_SPELL_SLOTS_CAP = 12;
-    public static final int EXTRA_BAG_SIZE = 27;
+    public static final int EXTRA_BAG_SIZE = 54;
 
     private int passivePoints = 0;
     private int activePoints = 0;
@@ -262,6 +262,17 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
 
     public void setQuenCooldownTicks(int ticks) {
         this.quenCooldownTicks = Math.max(0, ticks);
+    }
+
+    public int getUnlockedExtraBagSlots(ProgressionConfig config) {
+        if (config == null) {
+            return 0;
+        }
+        ProgressionConfig.PassiveRule rule = config.getPassiveRule(PassiveStat.CARRY_CAPACITY);
+        int bonus = (int) Math.round(PassiveStat.cumulativeBonus(
+            PassiveStat.CARRY_CAPACITY, rule.perLevel(), getPassiveRank(PassiveStat.CARRY_CAPACITY), rule.maxLevel()
+        ));
+        return Math.max(0, Math.min(EXTRA_BAG_SIZE, bonus));
     }
 
     public ItemStack getExtraBagStack(int index) {

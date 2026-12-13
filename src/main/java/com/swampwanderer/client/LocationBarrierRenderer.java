@@ -1,5 +1,6 @@
 package com.swampwanderer.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.swampwanderer.SwampWandererMod;
@@ -25,6 +26,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 
 /**
  * Queues visible Location Barrier blocks during BlockEntity pass and renders them in
@@ -102,20 +104,29 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
         RenderType renderType = RenderType.entityTranslucentEmissive(WHITE_TEX);
-        VertexConsumer vc = bufferSource.getBuffer(renderType);
 
-        for (LocationBarrierBlockEntity be : PENDING) {
-            if (be.isRemoved() || be.getLevel() != level) {
-                continue;
+        Matrix4fStack mvStack = RenderSystem.getModelViewStack();
+        mvStack.pushMatrix();
+        mvStack.set(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        try {
+            VertexConsumer vc = bufferSource.getBuffer(renderType);
+            for (LocationBarrierBlockEntity be : PENDING) {
+                if (be.isRemoved() || be.getLevel() != level) {
+                    continue;
+                }
+                BlockPos pos = be.getBlockPos();
+                poseStack.pushPose();
+                poseStack.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
+                renderBarrier(be, level, pos, time, vc, poseStack.last().pose());
+                poseStack.popPose();
             }
-            BlockPos pos = be.getBlockPos();
-            poseStack.pushPose();
-            poseStack.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
-            renderBarrier(be, level, pos, time, vc, poseStack.last().pose());
-            poseStack.popPose();
+            PENDING.clear();
+            bufferSource.endBatch(renderType);
+        } finally {
+            mvStack.popMatrix();
+            RenderSystem.applyModelViewMatrix();
         }
-        PENDING.clear();
-        bufferSource.endBatch(renderType);
     }
 
     private static void renderBarrier(

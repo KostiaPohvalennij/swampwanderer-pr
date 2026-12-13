@@ -40,6 +40,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -232,6 +234,43 @@ public class LocationBarrierBlock extends BaseEntityBlock {
     public static void onChorusFruitTeleport(EntityTeleportEvent.ChorusFruit event) {
         if (shouldCancelTeleport(event.getEntity(), event.getTargetX(), event.getTargetZ())) {
             event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onAttackEntity(AttackEntityEvent event) {
+        Player player = event.getEntity();
+        Entity target = event.getTarget();
+        if (player == null || target == null || player == target || player.isSpectator()) {
+            return;
+        }
+        Level level = player.level();
+        if (target.level() == level
+            && segmentCrossesBarrier(level, player.getX(), player.getZ(), target.getX(), target.getZ(), 0.2)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        Entity target = event.getEntity();
+        if (target == null) {
+            return;
+        }
+        Level level = target.level();
+        Entity attacker = event.getSource().getEntity();
+        Entity direct = event.getSource().getDirectEntity();
+        if (attacker != null && attacker != target && attacker.level() == level) {
+            if (!(attacker instanceof Player p && p.isSpectator())
+                && segmentCrossesBarrier(level, attacker.getX(), attacker.getZ(), target.getX(), target.getZ(), 0.2)) {
+                event.setCanceled(true);
+                return;
+            }
+        }
+        if (direct != null && direct != target && direct != attacker && direct.level() == level) {
+            if (segmentCrossesBarrier(level, direct.getX(), direct.getZ(), target.getX(), target.getZ(), 0.2)) {
+                event.setCanceled(true);
+            }
         }
     }
 

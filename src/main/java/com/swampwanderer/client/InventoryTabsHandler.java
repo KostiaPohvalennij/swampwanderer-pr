@@ -311,8 +311,12 @@ public final class InventoryTabsHandler {
         return Math.max(24, Math.min(30, (rw - 28) / cols));
     }
 
+    private static int unlockedBagSlots() {
+        return 27 + ProgressionClientState.getUnlockedExtraBagSlots();
+    }
+
     private static int bagTotalRows(int cols) {
-        return (TOTAL_BAG_SLOTS + cols - 1) / cols;
+        return (unlockedBagSlots() + cols - 1) / cols;
     }
 
     private static int bagVisibleRows(int bagH, int pitch) {
@@ -499,6 +503,11 @@ public final class InventoryTabsHandler {
                 ProgressionLocalization.tr("tab.swampwanderer.progression_short"), false, 0xFFD4AF37,
                 () -> mc.setScreen(new ProgressionScreen(Tab.PASSIVE))
             ));
+            event.addListener(new InventoryTabWidget(
+                () -> 0, () -> 0, 212, 2, 48, 20,
+                ProgressionLocalization.tr("tab.swampwanderer.theme"), false, InventoryThemeConfig.accent(),
+                () -> mc.setScreen(new InventoryThemeScreen(screen))
+            ));
         } else if (screen instanceof CreativeModeInventoryScreen creative) {
             Minecraft mc = Minecraft.getInstance();
             event.addListener(new InventoryTabWidget(
@@ -546,17 +555,17 @@ public final class InventoryTabsHandler {
             if (!craftingMode) {
                 // Frame 1 (Left): Armor + Player + Curios + Player Stats
                 ProgressionUi.drawPanelFrame(g, left, top, LEFT_FRAME_W, h);
-                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.inventory"), left + 8, top + 7, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.inventory"), left + 8, top + 7, InventoryThemeConfig.text());
 
                 int px = left + 29;
                 int py = top + 29;
                 int pw = 64;
                 int ph = Math.max(92, h - 109);
                 g.fill(px, py, px + pw, py + ph, 0xFF08080C);
-                g.fill(px, py, px + pw, py + 1, 0xFF7D6129);
-                g.fill(px, py + ph - 1, px + pw, py + ph, 0xFF7D6129);
-                g.fill(px, py, px + 1, py + ph, 0xFF7D6129);
-                g.fill(px + pw - 1, py, px + pw, py + ph, 0xFF7D6129);
+                g.fill(px, py, px + pw, py + 1, InventoryThemeConfig.border());
+                g.fill(px, py + ph - 1, px + pw, py + ph, InventoryThemeConfig.border());
+                g.fill(px, py, px + 1, py + ph, InventoryThemeConfig.border());
+                g.fill(px + pw - 1, py, px + pw, py + ph, InventoryThemeConfig.border());
                 if (mc.player != null) {
                     int entityScale = Math.max(32, Math.min(48, ph / 3));
                     InventoryScreen.renderEntityInInventoryFollowsMouse(
@@ -580,7 +589,7 @@ public final class InventoryTabsHandler {
 
                 // Stats below player model
                 int statDivY = top + 29 + ph + 6;
-                g.fill(left + 6, statDivY, left + LEFT_FRAME_W - 6, statDivY + 1, 0xFF5A451E);
+                g.fill(left + 6, statDivY, left + LEFT_FRAME_W - 6, statDivY + 1, InventoryThemeConfig.border());
                 if (mc.player != null) {
                     int hp = Math.round(mc.player.getHealth());
                     int maxHp = Math.round(mc.player.getMaxHealth());
@@ -596,7 +605,7 @@ public final class InventoryTabsHandler {
                     g.drawString(mc.font, "HP: " + hp + "/" + maxHp, left + 8, sy, 0xFFE06C6C);
                     g.drawString(mc.font, "Витрив.: " + stamina, left + 8, sy + 13, 0xFF7BE08A);
                     g.drawString(mc.font, "Мана: " + mana, left + 8, sy + 26, 0xFF74C0FC);
-                    g.drawString(mc.font, "Броня: " + armor, left + 8, sy + 39, 0xFFD4AF37);
+                    g.drawString(mc.font, "Броня: " + armor, left + 8, sy + 39, InventoryThemeConfig.text());
                 }
 
                 // Frame 2 (Top-Right): 54-slot Stretched Scrollable Bag
@@ -604,7 +613,7 @@ public final class InventoryTabsHandler {
                 int rw = w - rightFrameX();
                 int bagH = h - 80;
                 ProgressionUi.drawPanelFrame(g, rx, top, rw, bagH);
-                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.bag_header"), rx + 8, top + 7, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.bag_header"), rx + 8, top + 7, InventoryThemeConfig.text());
 
                 int cols = bagCols(rw);
                 int pitch = bagPitch(rw, cols);
@@ -620,7 +629,7 @@ public final class InventoryTabsHandler {
                     }
                     for (int c = 0; c < cols; c++) {
                         int bagIdx = actualRow * cols + c;
-                        if (bagIdx >= 27 && bagIdx < TOTAL_BAG_SLOTS) {
+                        if (bagIdx >= 27 && bagIdx < unlockedBagSlots()) {
                             drawSlotBox(g, bagX + c * pitch - LARGE_SLOT_PAD, bagY + r * pitch - LARGE_SLOT_PAD, LARGE_SLOT_SIZE);
                         }
                     }
@@ -634,22 +643,22 @@ public final class InventoryTabsHandler {
                     g.fill(sbX, sbY, sbX + 4, sbY + sbH, 0xFF07070A);
                     int thumbH = Math.max(16, sbH * visRows / totalRows);
                     int thumbY = sbY + (sbH - thumbH) * bagScrollRow / maxScroll;
-                    g.fill(sbX, thumbY, sbX + 4, thumbY + thumbH, 0xFFD4AF37);
+                    g.fill(sbX, thumbY, sbX + 4, thumbY + thumbH, InventoryThemeConfig.accent());
                 }
 
                 // Frame 3 (Bottom-Center/Right): Magic Slots (single horizontal line) + Hotbar
                 int botY = top + h - 74;
                 int botH = 74;
                 ProgressionUi.drawBoxFrame(g, rx, botY, rw, botH);
-                g.fill(rx + 6, top + h - 37, rx + rw - 6, top + h - 36, 0xFF5A451E);
+                g.fill(rx + 6, top + h - 37, rx + rw - 6, top + h - 36, InventoryThemeConfig.border());
                 g.fill(rx + 6, top + h - 36, rx + rw - 6, top + h - 35, 0x66000000);
             } else {
                 ProgressionUi.drawPanelFrame(g, left, top, w, h);
-                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.crafting"), left + 12, top + 8, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("tab.swampwanderer.crafting"), left + 12, top + 8, InventoryThemeConfig.text());
                 int cp = craftPitch(w, h);
                 int cx0 = craftStartX(w, cp);
                 int gridX = cx0 + cp * 2;
-                g.drawString(mc.font, "→", left + gridX + cp + (cp + 24) / 2, top + 36 + cp / 2, 0xFFD4AF37);
+                g.drawString(mc.font, "→", left + gridX + cp + (cp + 24) / 2, top + 36 + cp / 2, InventoryThemeConfig.text());
             }
         } else {
             // CraftingScreen or CuriosScreen frame
@@ -678,7 +687,7 @@ public final class InventoryTabsHandler {
     }
 
     private static void drawSlotBox(GuiGraphics g, int sx, int sy, int size) {
-        ProgressionUi.drawRecessedSlot(g, sx, sy, size, 0xFF5A451E);
+        ProgressionUi.drawRecessedSlot(g, sx, sy, size, InventoryThemeConfig.slotBorder());
     }
 
     @SubscribeEvent
@@ -766,7 +775,7 @@ public final class InventoryTabsHandler {
                 }
                 for (int c = 0; c < cols; c++) {
                     int bagIdx = actualRow * cols + c;
-                    if (bagIdx < 27 || bagIdx >= TOTAL_BAG_SLOTS) {
+                    if (bagIdx < 27 || bagIdx >= unlockedBagSlots()) {
                         continue;
                     }
                     int extraIdx = bagIdx - 27;
@@ -806,7 +815,7 @@ public final class InventoryTabsHandler {
                     ResourceLocation spellId = ProgressionClientState.getEquippedSpellInSlot(i);
                     MagicSpellView view = spellId != null ? spells.get(spellId) : null;
 
-                    int border = isSel ? 0xFFFFD875 : (hovered ? 0xFFD4AF37 : 0xFF5A451E);
+                    int border = isSel ? InventoryThemeConfig.accent() : (hovered ? InventoryThemeConfig.accentSoft(0xCC) : InventoryThemeConfig.border());
                     ProgressionUi.drawRecessedSlot(g, sx, sy, LARGE_SLOT_SIZE, border);
                     if (hovered) {
                         g.fill(sx + 1, sy + 1, sx + LARGE_SLOT_SIZE - 1, sy + LARGE_SLOT_SIZE - 1, 0x22FFD875);
@@ -838,7 +847,7 @@ public final class InventoryTabsHandler {
             int ay = inv.getGuiTop() + 48 + cp * 5 + 26;
             int availH = inv.getGuiTop() + inv.getYSize() - ay - 6;
             if (availH >= 24) {
-                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.available_crafts"), ax, ay, 0xFFD4AF37);
+                g.drawString(mc.font, ProgressionLocalization.tr("screen.swampwanderer.available_crafts"), ax, ay, InventoryThemeConfig.text());
                 List<ItemStack> craftables = findAvailable2x2Crafts(mc.player);
                 int iconSize = 18;
                 int cols = Math.max(1, (inv.getXSize() - 24) / (iconSize + 2));
@@ -982,7 +991,7 @@ public final class InventoryTabsHandler {
             }
             for (int c = 0; c < cols; c++) {
                 int bagIdx = actualRow * cols + c;
-                if (bagIdx < 27 || bagIdx >= TOTAL_BAG_SLOTS) {
+                if (bagIdx < 27 || bagIdx >= unlockedBagSlots()) {
                     continue;
                 }
                 int extraIdx = bagIdx - 27;
@@ -1095,7 +1104,7 @@ public final class InventoryTabsHandler {
         int boxSize = 36;
         int sx = 10;
         int sy = screenH - boxSize - 10;
-        int border = 0xFFD4AF37;
+        int border = InventoryThemeConfig.accent();
         ProgressionUi.drawRecessedSlot(g, sx, sy, boxSize, border);
 
         if (view != null && view.texture() != null) {

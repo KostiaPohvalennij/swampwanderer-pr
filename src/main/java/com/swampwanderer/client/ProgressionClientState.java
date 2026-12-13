@@ -109,6 +109,10 @@ public final class ProgressionClientState {
         }
     }
 
+    public static int getUnlockedExtraBagSlots() {
+        return DATA.getUnlockedExtraBagSlots(CONFIG);
+    }
+
     public static ItemStack getExtraBagStack(int index) {
         return DATA.getExtraBagStack(index);
     }

@@ -487,8 +487,15 @@ public final class ProgressionNetwork {
             return;
         }
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int unlocked = data.getUnlockedExtraBagSlots(ProgressionConfigManager.get());
         ItemStack carried = player.containerMenu.getCarried();
         ItemStack slotStack = data.getExtraBagStack(extraSlot).copy();
+        if (extraSlot >= unlocked && carried.isEmpty() && slotStack.isEmpty()) {
+            return;
+        }
+        if (extraSlot >= unlocked && !carried.isEmpty()) {
+            return;
+        }
 
         if (shiftDown) {
             if (!slotStack.isEmpty()) {

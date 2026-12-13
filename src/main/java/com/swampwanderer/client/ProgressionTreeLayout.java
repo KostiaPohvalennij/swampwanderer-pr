@@ -92,7 +92,7 @@ public final class ProgressionTreeLayout {
             PassiveStat.SPELL_SLOTS, new ItemStack(Items.ENCHANTED_BOOK)
         );
 
-        float colSpacing = 88.0f;
+        float colSpacing = 104.0f;
         float startX = -(enabledStats.size() - 1) * 0.5f * colSpacing;
         float headerY = -72.0f;
         float firstStepY = -24.0f;
@@ -102,6 +102,7 @@ public final class ProgressionTreeLayout {
             PassiveStat stat = enabledStats.get(col);
             float colX = startX + col * colSpacing;
             ItemStack icon = icons.getOrDefault(stat, new ItemStack(Items.BOOK));
+            ResourceLocation statTex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/passive_" + stat.id() + ".png");
             Component statTitle = ProgressionLocalization.tr(stat.titleKey());
 
             String hubId = "passive:hub:" + stat.id();
@@ -117,7 +118,7 @@ public final class ProgressionTreeLayout {
                 0,
                 null,
                 null,
-                null,
+                statTex,
                 icon.copy(),
                 List.of()
             );
@@ -141,7 +142,7 @@ public final class ProgressionTreeLayout {
                     r,
                     null,
                     null,
-                    null,
+                    statTex,
                     icon.copy(),
                     List.of(parentId)
                 );
