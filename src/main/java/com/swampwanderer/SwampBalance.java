@@ -6,8 +6,8 @@ package com.swampwanderer;
 public final class SwampBalance {
     private SwampBalance() {}
 
-    // Twin Bog-Iron Fangs combo scaling (+15% per hit, max +75% at 5 stacks)
-    public static final float COMBO_BONUS_PER_STACK = 0.15f;
+    // Twin Bog-Iron Fangs combo scaling (+20% per hit, max +100% at 5 stacks)
+    public static final float COMBO_BONUS_PER_STACK = 0.20f;
     public static final int MAX_COMBO_STACKS = 5;
     public static final long COMBO_WINDOW_TICKS = 60L;
 

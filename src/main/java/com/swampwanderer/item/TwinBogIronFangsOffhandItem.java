@@ -29,7 +29,9 @@
 package com.swampwanderer.item;
 
 import com.swampwanderer.item.TwinBogIronFangsItem;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -84,7 +86,9 @@ implements GeoItem {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache((GeoAnimatable)this);
 
     public TwinBogIronFangsOffhandItem() {
-        super(BOG_IRON_OFFHAND_TIER, new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).attributes(SwordItem.createAttributes((Tier)BOG_IRON_OFFHAND_TIER, (int)4, (float)-2.0f)));
+        super(BOG_IRON_OFFHAND_TIER, new Item.Properties().rarity(Rarity.EPIC).stacksTo(1)
+            .component(DataComponents.UNBREAKABLE, new Unbreakable(true))
+            .attributes(SwordItem.createAttributes((Tier)BOG_IRON_OFFHAND_TIER, (int)4, (float)-2.0f)));
     }
 
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {

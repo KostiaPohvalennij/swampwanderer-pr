@@ -2,8 +2,13 @@ package com.swampwanderer.compat;
 
 import com.swampwanderer.SwampBalance;
 import java.util.function.Function;
+import com.swampwanderer.item.TwinBogIronFangsItem;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import yesman.epicfight.gameasset.Animations;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import yesman.epicfight.api.animation.AnimationManager;
@@ -46,6 +51,8 @@ public final class EpicFightCompat {
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> TWIN_FANGS_AUTO4;
     public static AnimationManager.AnimationAccessor<DashAttackAnimation> TWIN_FANGS_DASH;
     public static AnimationManager.AnimationAccessor<AirSlashAnimation> TWIN_FANGS_AIRSLASH;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> TWIN_FANGS_THROW_R;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> TWIN_FANGS_THROW_L;
 
     @SuppressWarnings("removal")
     public static final Function<Item, CapabilityItem.Builder<?>> TWIN_FANGS_PRESET = (item) ->
@@ -74,6 +81,34 @@ public final class EpicFightCompat {
             .comboCancel((style) -> false);
 
     private EpicFightCompat() {}
+
+    public static void playFangThrowAnimation(ServerPlayer player, boolean leftHand) {
+        if (player == null) {
+            return;
+        }
+        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+        if (patch != null) {
+            AnimationManager.AnimationAccessor<? extends StaticAnimation> anim = leftHand ? TWIN_FANGS_THROW_L : TWIN_FANGS_THROW_R;
+            if (anim != null) {
+                patch.playAnimationSynchronized(anim, 0.0f);
+            }
+        }
+    }
+
+    public static void stopFangThrowAnimation(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+        if (patch != null) {
+            boolean holdingFangs = player.getMainHandItem().getItem() instanceof TwinBogIronFangsItem;
+            AnimationManager.AnimationAccessor<? extends StaticAnimation> idle =
+                holdingFangs && TWIN_FANGS_IDLE != null ? TWIN_FANGS_IDLE : Animations.BIPED_IDLE;
+            if (idle != null) {
+                patch.playAnimationSynchronized(idle, 0.10f);
+            }
+        }
+    }
 
     public static void register(IEventBus modBus) {
         modBus.addListener(EpicFightCompat::registerAnimations);
@@ -169,6 +204,14 @@ public final class EpicFightCompat {
                 accessor,
                 Armatures.BIPED
             ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, SwampBalance.AIRSLASH_BASIS_SPEED)
+        );
+        TWIN_FANGS_THROW_R = builder.nextAccessor(
+            "biped/combat/twin_fangs_throw_r",
+            (accessor) -> new StaticAnimation(0.08f, true, accessor, Armatures.BIPED)
+        );
+        TWIN_FANGS_THROW_L = builder.nextAccessor(
+            "biped/combat/twin_fangs_throw_l",
+            (accessor) -> new StaticAnimation(0.08f, true, accessor, Armatures.BIPED)
         );
     }
 

@@ -179,6 +179,42 @@ public final class ProgressionUi {
         g.drawCenteredString(font, text, x + w / 2, y + (h - 8) / 2, active ? 0xFFF2F4F8 : 0xFF707480);
     }
 
+    public static void drawThemedWidgetButton(
+        GuiGraphics g,
+        Font font,
+        int x,
+        int y,
+        int w,
+        int h,
+        net.minecraft.network.chat.Component message,
+        boolean active,
+        boolean hovered
+    ) {
+        int bgTop = active ? InventoryThemeConfig.buttonTop(false, hovered) : 0xFF17181E;
+        int bgBottom = active ? InventoryThemeConfig.buttonBottom(false, hovered) : 0xFF111216;
+        int border = !active ? 0xFF33353E : (hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.border());
+
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x55000000);
+        g.fillGradient(x, y, x + w, y + h, bgTop, bgBottom);
+
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, active ? InventoryThemeConfig.accentSoft(0x2E) : 0x16FFFFFF);
+        g.fill(x + 1, y + 1, x + 2, y + h - 1, active ? InventoryThemeConfig.accentSoft(0x1E) : 0x10FFFFFF);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x88000000);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, 0x88000000);
+
+        g.fill(x, y, x + w, y + 1, border);
+        g.fill(x, y + h - 1, x + w, y + h, border);
+        g.fill(x, y, x + 1, y + h, border);
+        g.fill(x + w - 1, y, x + w, y + h, border);
+
+        if (active) {
+            g.fill(x + 2, y + 2, x + w - 2, y + 3, hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.accentSoft(0x66));
+        }
+
+        int textColor = !active ? 0xFF6B6F7B : (hovered ? InventoryThemeConfig.text() : InventoryThemeConfig.textDim());
+        g.drawCenteredString(font, message, x + w / 2, y + (h - 8) / 2 + 1, textColor);
+    }
+
     public static boolean contains(int x, int y, int w, int h, double px, double py) {
         return px >= x && px <= x + w && py >= y && py <= y + h;
     }

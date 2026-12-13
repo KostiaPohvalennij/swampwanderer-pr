@@ -3,28 +3,51 @@ package com.swampwanderer.progression;
 import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.compat.IronsSpellbooksCompat;
+import com.swampwanderer.entity.ForgottenSwampWandererEntity;
+import com.swampwanderer.item.SoulXpShardItem;
+import com.swampwanderer.item.TwinBogIronFangsItem;
+import com.swampwanderer.item.TwinBogIronFangsOffhandItem;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
+import net.neoforged.neoforge.event.VanillaGameEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -35,6 +58,10 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @EventBusSubscriber(modid = SwampWandererMod.MODID)
 public final class ProgressionEvents {
     private static final Map<UUID, Integer> CRIT_EVENT_TICK = new HashMap<>();
+    private static final Map<UUID, int[]> BLOODLUST_STATE = new HashMap<>();
+    private static final Map<UUID, Integer> DUELIST_HIT_COUNT = new HashMap<>();
+    private static final ResourceLocation BLOODLUST_DMG_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "spec_bloodlust_dmg");
+    private static final ResourceLocation BLOODLUST_SPD_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "spec_bloodlust_spd");
 
     private ProgressionEvents() {}
 
@@ -56,6 +83,8 @@ public final class ProgressionEvents {
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             ProgressionConfigManager.applyToPlayer(player);
+            player.setHealth(player.getMaxHealth());
+            IronsSpellbooksCompat.restoreFullMana(player);
             IronsSpellbooksCompat.unlockEldritchSpells(player);
             ProgressionNetwork.syncTo(player);
         }
@@ -81,11 +110,21 @@ public final class ProgressionEvents {
             if (data.getQuenShieldHp() > 0.0f && !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
                 data.setQuenShieldHp(0.0f);
             }
-            if (player.tickCount % 80 == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
-                float regen = SpecializationType.getHealerRegenAmount(data.getBaseClass(), data.getSubclass());
-                if (regen > 0.0f) {
-                    player.heal(regen);
-                }
+            int[] bl = BLOODLUST_STATE.get(player.getUUID());
+            if (bl != null && bl[0] > 0 && player.tickCount > bl[1]) {
+                BLOODLUST_STATE.remove(player.getUUID());
+                clearBloodlustModifiers(player);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingHeal(LivingHealEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            SpecializationType.StatProfile prof = SpecializationType.computeCombinedProfile(data);
+            if (Math.abs(prof.incomingHealDelta()) > 0.001) {
+                event.setAmount(Math.max(0.0f, event.getAmount() * (float) (1.0 + prof.incomingHealDelta())));
             }
         }
     }
@@ -99,41 +138,225 @@ public final class ProgressionEvents {
         ProgressionConfig config = ProgressionConfigManager.get();
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
         ProgressionConfig.PassiveRule ccRule = config.getPassiveRule(PassiveStat.CRIT_CHANCE);
-        double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), data.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel())
-            + SpecializationType.getExtraCritChance(data.getBaseClass(), data.getSubclass());
+        WeaponMastery.MasteryResult mastery = WeaponMastery.evaluate(
+            data, player.getMainHandItem(), player.getOffhandItem()
+        );
+        SpecializationType.StatProfile atkProf = SpecializationType.computeCombinedProfile(data);
+        double backstab = (event.getTarget() instanceof LivingEntity target && isBehindTarget(player, target))
+            ? atkProf.backstabCritChance()
+            : 0.0;
+        double weaponCrit = (player.getMainHandItem().getItem() instanceof TwinBogIronFangsItem
+            || player.getOffhandItem().getItem() instanceof TwinBogIronFangsOffhandItem) ? 5.0 : 0.0;
+        double critChance = ccRule.cumulativeBonus(PassiveStat.CRIT_CHANCE, data.getPassiveRank(PassiveStat.CRIT_CHANCE))
+            + atkProf.extraCritChance()
+            + backstab
+            + mastery.bonusCritChance()
+            + weaponCrit;
         if (!event.isCriticalHit() && critChance > 0.0 && player.getRandom().nextDouble() * 100.0 < critChance) {
             event.setCriticalHit(true);
         }
         if (event.isCriticalHit()) {
-            event.setDamageMultiplier(2.0f);
+            float mult = SpecializationType.FIXED_CRIT_MULTIPLIER;
+            if (backstab > 0.0 && event.getTarget() instanceof LivingEntity target) {
+                mult *= 1.35f;
+                applyBackstabStun(target);
+                if (target instanceof net.minecraft.world.entity.Mob hitMob) {
+                    hitMob.getPersistentData().putLong("swampwanderer_backstab_until", hitMob.level().getGameTime() + 55L);
+                }
+            }
+            event.setDamageMultiplier(mult);
         }
     }
 
     @SubscribeEvent
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
-        // Apply passive Crit Chance / Crit Damage for direct hits that bypassed Vanilla CriticalHitEvent (e.g. Epic Fight)
+        if (event.getSource().getEntity() instanceof net.minecraft.world.entity.Mob mobAttacker
+            && (IronsSpellbooksCompat.isRooted(mobAttacker) || mobAttacker.hasEffect(SwampWandererMod.ROOT_STUN))) {
+            event.setCanceled(true);
+            return;
+        }
+        if (event.getSource().is(DamageTypes.SONIC_BOOM) && event.getEntity() instanceof ServerPlayer targetPlayer) {
+            long lastDodge = targetPlayer.getPersistentData().getLong("swampwanderer_last_dodge_tick");
+            if (targetPlayer.level().getGameTime() - lastDodge <= 16L) {
+                event.setCanceled(true);
+                return;
+            }
+            if (event.getSource().getEntity() instanceof net.minecraft.world.entity.monster.warden.Warden w
+                && w.getTarget() != targetPlayer) {
+                event.setCanceled(true);
+                return;
+            }
+        }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker
-            && attacker != event.getEntity()
-            && event.getSource().getDirectEntity() == attacker) {
-            Integer lastCritTick = CRIT_EVENT_TICK.get(attacker.getUUID());
-            if (lastCritTick == null || lastCritTick != attacker.tickCount) {
-                ProgressionConfig config = ProgressionConfigManager.get();
-                PlayerProgressionData atkData = attacker.getData(ProgressionAttachments.PLAYER_PROGRESSION);
-                ProgressionConfig.PassiveRule ccRule = config.getPassiveRule(PassiveStat.CRIT_CHANCE);
-                double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), atkData.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel())
-                    + SpecializationType.getExtraCritChance(atkData.getBaseClass(), atkData.getSubclass());
-                if (critChance > 0.0 && attacker.getRandom().nextDouble() * 100.0 < critChance) {
-                    event.setAmount(event.getAmount() * 2.0f);
+            && attacker != event.getEntity()) {
+            ProgressionConfig config = ProgressionConfigManager.get();
+            PlayerProgressionData atkData = attacker.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            SpecializationType.StatProfile atkProf = SpecializationType.computeCombinedProfile(atkData);
+            WeaponMastery.MasteryResult mastery = WeaponMastery.evaluate(
+                atkData, attacker.getMainHandItem(), attacker.getOffhandItem()
+            );
+            float dmgMult = mastery.damageMultiplier();
+
+            if (atkProf.toxicBladeBonus() > 0.0 && (event.getEntity().hasEffect(MobEffects.POISON)
+                || event.getEntity().hasEffect(MobEffects.MOVEMENT_SLOWDOWN)
+                || event.getEntity().hasEffect(MobEffects.WEAKNESS)
+                || IronsSpellbooksCompat.isRooted(event.getEntity()))) {
+                dmgMult *= (float) (1.0 + atkProf.toxicBladeBonus());
+            }
+            if (attacker.hasEffect(MobEffects.INVISIBILITY)
+                && SpecializationType.hasFullInvisibilityUnlocked(atkData)) {
+                dmgMult *= 1.25f;
+            }
+            if (atkProf.catalyst()) {
+                long debuffs = event.getEntity().getActiveEffects().stream()
+                    .filter(eff -> eff.getEffect().value().getCategory() == MobEffectCategory.HARMFUL)
+                    .count();
+                if (debuffs >= 2) {
+                    dmgMult *= 1.10f;
+                }
+            }
+            if (dmgMult != 1.0f) {
+                event.setAmount(event.getAmount() * dmgMult);
+            }
+
+            if (atkProf.bloodlustMaxStacks() > 0 && event.getSource().getDirectEntity() == attacker) {
+                int[] bl = BLOODLUST_STATE.computeIfAbsent(attacker.getUUID(), id -> new int[2]);
+                bl[0] = Math.min(atkProf.bloodlustMaxStacks(), bl[0] + 1);
+                bl[1] = attacker.tickCount + 80;
+                applyBloodlustModifiers(attacker, bl[0]);
+            }
+            if (atkProf.duelistTempo() && mastery.status() == WeaponMastery.MasteryStatus.MATCH) {
+                int hits = DUELIST_HIT_COUNT.getOrDefault(attacker.getUUID(), 0) + 1;
+                if (hits >= 3) {
+                    hits = 0;
+                }
+                DUELIST_HIT_COUNT.put(attacker.getUUID(), hits);
+            }
+
+            boolean hitFromBehind = isBehindTarget(attacker, event.getEntity());
+            // Apply fixed 200% Crit for direct hits that bypassed Vanilla CriticalHitEvent (e.g. Epic Fight)
+            boolean didBackstabCrit = false;
+            if (event.getSource().getDirectEntity() == attacker) {
+                Integer lastCritTick = CRIT_EVENT_TICK.get(attacker.getUUID());
+                if (lastCritTick == null || lastCritTick != attacker.tickCount) {
+                    ProgressionConfig.PassiveRule ccRule = config.getPassiveRule(PassiveStat.CRIT_CHANCE);
+                    double backstab = hitFromBehind ? atkProf.backstabCritChance() : 0.0;
+                    double weaponCrit = (attacker.getMainHandItem().getItem() instanceof TwinBogIronFangsItem
+                        || attacker.getOffhandItem().getItem() instanceof TwinBogIronFangsOffhandItem) ? 5.0 : 0.0;
+                    double critChance = ccRule.cumulativeBonus(PassiveStat.CRIT_CHANCE, atkData.getPassiveRank(PassiveStat.CRIT_CHANCE))
+                        + atkProf.extraCritChance()
+                        + backstab
+                        + mastery.bonusCritChance()
+                        + weaponCrit;
+                    if (critChance > 0.0 && attacker.getRandom().nextDouble() * 100.0 < critChance) {
+                        float mult = SpecializationType.FIXED_CRIT_MULTIPLIER;
+                        if (backstab > 0.0) {
+                            mult *= 1.35f;
+                            applyBackstabStun(event.getEntity());
+                            didBackstabCrit = true;
+                        }
+                        event.setAmount(event.getAmount() * mult);
+                        if (event.getEntity().level() instanceof ServerLevel srv) {
+                            srv.sendParticles(
+                                ParticleTypes.CRIT,
+                                event.getEntity().getX(),
+                                event.getEntity().getY() + event.getEntity().getBbHeight() * 0.5,
+                                event.getEntity().getZ(),
+                                10, 0.25, 0.25, 0.25, 0.1
+                            );
+                        }
+                    }
+                }
+                if (atkProf.instantKillChance() > 0.0 && !isBossEntity(event.getEntity())
+                    && attacker.getRandom().nextDouble() < atkProf.instantKillChance()) {
+                    event.setAmount(event.getEntity().getMaxHealth() * 10.0f + 1000.0f);
                     if (event.getEntity().level() instanceof ServerLevel srv) {
                         srv.sendParticles(
-                            ParticleTypes.CRIT,
+                            ParticleTypes.SOUL_FIRE_FLAME,
                             event.getEntity().getX(),
                             event.getEntity().getY() + event.getEntity().getBbHeight() * 0.5,
                             event.getEntity().getZ(),
-                            10, 0.25, 0.25, 0.25, 0.1
+                            18, 0.35, 0.45, 0.35, 0.05
+                        );
+                        srv.playSound(
+                            null,
+                            event.getEntity().getX(),
+                            event.getEntity().getY(),
+                            event.getEntity().getZ(),
+                            SoundEvents.WITHER_HURT,
+                            SoundSource.PLAYERS,
+                            0.9f,
+                            1.35f
                         );
                     }
+                    attacker.displayClientMessage(
+                        Component.literal("☠ Миттєве вбивство!").withStyle(ChatFormatting.DARK_RED),
+                        true
+                    );
                 }
+            }
+            boolean phantomStealthApplied = false;
+            if (atkProf.phantomStrikes() && event.getEntity() instanceof net.minecraft.world.entity.Mob hitMob) {
+                long gameTime = hitMob.level().getGameTime();
+                var pd = hitMob.getPersistentData();
+                int hits = pd.getLong("swampwanderer_phantom_expiry") < gameTime ? 0 : pd.getInt("swampwanderer_phantom_hits");
+                if (hitMob.getTarget() != attacker && hits < 3) {
+                    pd.putInt("swampwanderer_phantom_hits", hits + 1);
+                    pd.putLong("swampwanderer_phantom_expiry", gameTime + 200L);
+                    pd.putLong("swampwanderer_backstab_until", gameTime + 60L);
+                    hitMob.setTarget(null);
+                    hitMob.setLastHurtByMob(null);
+                    if (hitMob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+                        clearWardenMemory(warden, attacker);
+                    }
+                    phantomStealthApplied = true;
+                }
+            }
+            if (!phantomStealthApplied && hitFromBehind && (atkProf.backstabCritChance() > 0.0 || atkProf.stepSoundReduction() > 0.001)
+                && event.getEntity() instanceof net.minecraft.world.entity.Mob hitMob) {
+                long delay = didBackstabCrit ? 55L : 25L;
+                hitMob.getPersistentData().putLong("swampwanderer_backstab_until", hitMob.level().getGameTime() + delay);
+                hitMob.setTarget(null);
+                hitMob.setLastHurtByMob(null);
+                if (hitMob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+                    clearWardenMemory(warden, attacker);
+                    if (!didBackstabCrit) {
+                        double rx = warden.getX() + (warden.getRandom().nextDouble() - 0.5) * 8.0;
+                        double rz = warden.getZ() + (warden.getRandom().nextDouble() - 0.5) * 8.0;
+                        warden.getNavigation().moveTo(rx, warden.getY(), rz, 0.75);
+                    }
+                }
+            }
+        }
+        if (event.getEntity() instanceof ServerPlayer defender) {
+            PlayerProgressionData defData = defender.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            SpecializationType.StatProfile defProf = SpecializationType.computeCombinedProfile(defData);
+            float inMult = 1.0f;
+            if (defProf.aoeIncomingDamageMult() > 0.0 && event.getSource().is(DamageTypeTags.IS_EXPLOSION)) {
+                inMult *= (float) (1.0 + defProf.aoeIncomingDamageMult());
+            }
+            if (defProf.incomingPhysicalDamageMult() > 0.0 && !event.getSource().is(DamageTypeTags.BYPASSES_ARMOR)
+                && event.getSource().getDirectEntity() != null) {
+                inMult *= (float) (1.0 + defProf.incomingPhysicalDamageMult());
+            }
+            if (defProf.lowHpIncomingDamageMult() > 0.0 && defender.getHealth() / Math.max(1.0f, defender.getMaxHealth()) < 0.40f) {
+                inMult *= (float) (1.0 + defProf.lowHpIncomingDamageMult());
+            }
+            if (defProf.crowdVulnerability() > 0.0) {
+                int nearby = defender.level().getEntitiesOfClass(
+                    LivingEntity.class, defender.getBoundingBox().inflate(4.0),
+                    e -> e != defender && e.isAlive() && e instanceof Enemy
+                ).size();
+                if (nearby >= 3) {
+                    inMult *= (float) (1.0 + defProf.crowdVulnerability());
+                }
+            }
+            if (defProf.parryWeakness() && defender.isBlocking()
+                && event.getSource().getEntity() instanceof LivingEntity atkMob) {
+                atkMob.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
+            }
+            if (inMult != 1.0f) {
+                event.setAmount(event.getAmount() * inMult);
             }
         }
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
@@ -171,6 +394,202 @@ public final class ProgressionEvents {
         }
     }
 
+    @SubscribeEvent
+    public static void onMobEffectAdded(MobEffectEvent.Added event) {
+        if (event.getEntity() instanceof ServerPlayer player
+            && event.getEffectInstance().is(MobEffects.INVISIBILITY)) {
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            if (SpecializationType.hasFullInvisibilityUnlocked(data)
+                && !player.getPersistentData().getBoolean("swampwanderer_invis_doubled")) {
+                player.getPersistentData().putBoolean("swampwanderer_invis_doubled", true);
+                MobEffectInstance cur = event.getEffectInstance();
+                player.addEffect(new MobEffectInstance(
+                    cur.getEffect(),
+                    cur.getDuration() * 2,
+                    cur.getAmplifier(),
+                    cur.isAmbient(),
+                    cur.isVisible(),
+                    cur.showIcon()
+                ));
+                player.getPersistentData().putBoolean("swampwanderer_invis_doubled", false);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlaySoundAtEntity(PlayLevelSoundEvent.AtEntity event) {
+        if (event.getEntity() instanceof Player player && event.getSound() != null) {
+            String path = event.getSound().value().getLocation().getPath();
+            if (path.contains(".step") || path.endsWith("_step")) {
+                PlayerProgressionData data = player.level().isClientSide()
+                    ? com.swampwanderer.client.ProgressionClientState.getData()
+                    : player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                double red = SpecializationType.computeCombinedProfile(data).stepSoundReduction();
+                if (red >= 0.99) {
+                    event.setCanceled(true);
+                } else if (red > 0.001) {
+                    event.setNewVolume(event.getNewVolume() * (float) Math.max(0.0, 1.0 - red));
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onVanillaGameEvent(VanillaGameEvent event) {
+        if (event.getCause() instanceof Player player) {
+            boolean isMovementVibration = event.getVanillaEvent().is(GameEvent.STEP)
+                || event.getVanillaEvent().is(GameEvent.HIT_GROUND)
+                || event.getVanillaEvent().is(GameEvent.SPLASH)
+                || event.getVanillaEvent().is(GameEvent.SWIM);
+            if (!isMovementVibration) {
+                return;
+            }
+            PlayerProgressionData data = player.level().isClientSide()
+                ? com.swampwanderer.client.ProgressionClientState.getData()
+                : player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            double red = SpecializationType.computeCombinedProfile(data).stepSoundReduction();
+            if (red >= 0.99 || (red > 0.001 && player.getRandom().nextDouble() < red)) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingVisibility(LivingEvent.LivingVisibilityEvent event) {
+        if (event.getEntity() instanceof Player player && !player.level().isClientSide()) {
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            double red = SpecializationType.computeCombinedProfile(data).stepSoundReduction();
+            if (red > 0.001) {
+                double visMult = Math.max(0.18, 1.0 - red * 0.82);
+                event.modifyVisibility(visMult);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (!(event.getNewAboutToBeSetTarget() instanceof Player player) || player.level().isClientSide()) {
+            return;
+        }
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        double red = SpecializationType.computeCombinedProfile(data).stepSoundReduction();
+        if (red <= 0.001) {
+            return;
+        }
+        LivingEntity mob = event.getEntity();
+        if (mob.getPersistentData().getLong("swampwanderer_backstab_until") > mob.level().getGameTime()) {
+            if (mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+                warden.clearAnger(player);
+            }
+            event.setCanceled(true);
+            return;
+        }
+        if (mob.getLastHurtByMob() == player) {
+            return;
+        }
+        double distSqr = mob.distanceToSqr(player);
+        if (mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+            double maxWardenDist = 24.0 * Math.max(0.0, 1.0 - red);
+            if (red >= 0.99 || distSqr > maxWardenDist * maxWardenDist) {
+                warden.clearAnger(player);
+                event.setCanceled(true);
+                return;
+            }
+        }
+        double closeRange = Math.max(2.5, 6.5 - red * 4.0);
+        if (distSqr > closeRange * closeRange && isBehindTarget(player, mob)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityTick(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.Mob mob) || mob.level().isClientSide()) {
+            return;
+        }
+        long stunUntil = mob.getPersistentData().getLong("swampwanderer_stun_noai_until");
+        if (stunUntil > 0L) {
+            if (mob.level().getGameTime() < stunUntil) {
+                if (!mob.isNoAi()) {
+                    mob.setNoAi(true);
+                }
+                return;
+            } else {
+                mob.setNoAi(false);
+                mob.getPersistentData().remove("swampwanderer_stun_noai_until");
+            }
+        }
+        if (mob.hasEffect(SwampWandererMod.ROOT_STUN)) {
+            mob.getNavigation().stop();
+        }
+        if (mob.getPersistentData().getLong("swampwanderer_backstab_until") > mob.level().getGameTime()) {
+            if (mob.getTarget() instanceof Player p && mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+                warden.clearAnger(p);
+            }
+            mob.setTarget(null);
+            mob.setLastHurtByMob(null);
+            return;
+        }
+        if (mob.getTarget() instanceof Player player) {
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            double red = SpecializationType.computeCombinedProfile(data).stepSoundReduction();
+            if (red > 0.001) {
+                if (mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+                    int ticks = warden.getPersistentData().getInt("swampwanderer_unseen_ticks") + 1;
+                    warden.getPersistentData().putInt("swampwanderer_unseen_ticks", ticks);
+                    int forgetTicks = (int) Math.round(25.0 + Math.max(0.0, 1.0 - red) * 75.0);
+                    double maxWardenDist = 24.0 * Math.max(0.0, 1.0 - red);
+                    boolean outOfEarshot = warden.distanceToSqr(player) > maxWardenDist * maxWardenDist;
+                    if ((ticks >= forgetTicks || outOfEarshot) && warden.getLastHurtByMob() != player) {
+                        warden.clearAnger(player);
+                        warden.setTarget(null);
+                        warden.getPersistentData().putInt("swampwanderer_unseen_ticks", 0);
+                    }
+                } else if (!mob.hasLineOfSight(player)) {
+                    int ticks = mob.getPersistentData().getInt("swampwanderer_unseen_ticks") + 1;
+                    mob.getPersistentData().putInt("swampwanderer_unseen_ticks", ticks);
+                    if (ticks >= 80) {
+                        mob.setTarget(null);
+                        mob.setLastHurtByMob(null);
+                        mob.getPersistentData().putInt("swampwanderer_unseen_ticks", 0);
+                    }
+                } else {
+                    mob.getPersistentData().putInt("swampwanderer_unseen_ticks", 0);
+                }
+            }
+        } else if (mob.getPersistentData().contains("swampwanderer_unseen_ticks")) {
+            mob.getPersistentData().remove("swampwanderer_unseen_ticks");
+        }
+    }
+
+    private static void applyBackstabStun(LivingEntity target) {
+        target.addEffect(new MobEffectInstance(SwampWandererMod.ROOT_STUN, 35, 0, false, true, true));
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 35, 4, false, false, false));
+        if (target instanceof net.minecraft.world.entity.Mob mob) {
+            mob.getPersistentData().putLong("swampwanderer_stun_noai_until", mob.level().getGameTime() + 35L);
+            mob.setNoAi(true);
+            mob.setTarget(null);
+            mob.setLastHurtByMob(null);
+            mob.getNavigation().stop();
+            if (mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+                clearWardenMemory(warden, null);
+            }
+        }
+    }
+
+    private static void clearWardenMemory(net.minecraft.world.entity.monster.warden.Warden warden, LivingEntity attacker) {
+        if (attacker != null) {
+            warden.clearAnger(attacker);
+        }
+        warden.setTarget(null);
+        warden.setLastHurtByMob(null);
+        var brain = warden.getBrain();
+        brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);
+        brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ROAR_TARGET);
+        brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.LOOK_TARGET);
+        brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.NEAREST_ATTACKABLE);
+    }
+
     public static void activateQuen(ServerPlayer player) {
         if (player == null) {
             return;
@@ -199,32 +618,114 @@ public final class ProgressionEvents {
 
     @SubscribeEvent
     public static void onPlayerDrops(LivingDropsEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
-            return;
-        }
-        if (player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
-            return;
-        }
-        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
-        for (int i = 0; i < PlayerProgressionData.EXTRA_BAG_SIZE; i++) {
-            ItemStack stack = data.getExtraBagStack(i);
-            if (!stack.isEmpty()) {
-                ItemEntity drop = new ItemEntity(
-                    player.level(),
-                    player.getX(),
-                    player.getY() + 0.5,
-                    player.getZ(),
-                    stack.copy()
-                );
-                drop.setPickUpDelay(40);
-                event.getDrops().add(drop);
-                data.setExtraBagStack(i, ItemStack.EMPTY);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            if (player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+                return;
             }
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            for (int i = 0; i < PlayerProgressionData.EXTRA_BAG_SIZE; i++) {
+                ItemStack stack = data.getExtraBagStack(i);
+                if (!stack.isEmpty()) {
+                    ItemEntity drop = new ItemEntity(
+                        player.level(),
+                        player.getX(),
+                        player.getY() + 0.5,
+                        player.getZ(),
+                        stack.copy()
+                    );
+                    drop.setPickUpDelay(40);
+                    event.getDrops().add(drop);
+                    data.setExtraBagStack(i, ItemStack.EMPTY);
+                }
+            }
+            return;
+        }
+
+        if (event.getEntity() instanceof LivingEntity victim
+            && event.getSource().getEntity() instanceof ServerPlayer) {
+            int xp = Math.max(5, (int) Math.round(victim.getMaxHealth() * (victim.getMaxHealth() >= 100.0f ? 1.5 : 0.8)));
+            ItemStack shard = new ItemStack(SwampWandererMod.SOUL_XP_SHARD.get(), 1);
+            SoulXpShardItem.setXpAmount(shard, xp);
+            ItemEntity orb = new ItemEntity(
+                victim.level(),
+                victim.getX(),
+                victim.getY() + 0.4,
+                victim.getZ(),
+                shard
+            );
+            orb.setPickUpDelay(6);
+            event.getDrops().add(orb);
         }
     }
 
     @SubscribeEvent
+    public static void onItemPickupPre(ItemEntityPickupEvent.Pre event) {
+        if (!(event.getPlayer() instanceof ServerPlayer player)) {
+            return;
+        }
+        ItemEntity itemEntity = event.getItemEntity();
+        ItemStack stack = itemEntity.getItem();
+        if (!stack.is(SwampWandererMod.SOUL_XP_SHARD.get())) {
+            return;
+        }
+        int totalXp = SoulXpShardItem.getXpAmount(stack) * Math.max(1, stack.getCount());
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int gained = data.addRpgXp(totalXp);
+        itemEntity.discard();
+        event.setCanPickup(TriState.FALSE);
+
+        ServerLevel level = player.serverLevel();
+        level.playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7f, 1.35f);
+        if (gained > 0) {
+            level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.15f);
+            player.displayClientMessage(
+                Component.translatable("message.swampwanderer.rpg_level_up", data.getRpgLevel(), gained)
+                    .withStyle(ChatFormatting.GOLD),
+                true
+            );
+        }
+        ProgressionNetwork.syncTo(player);
+    }
+
+    @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        BLOODLUST_STATE.remove(event.getEntity().getUUID());
+        DUELIST_HIT_COUNT.remove(event.getEntity().getUUID());
         EpicFightSkillBridge.clearPlayerAuxContainers(event.getEntity().getUUID());
+    }
+
+    public static boolean isBossEntity(LivingEntity target) {
+        return target instanceof ForgottenSwampWandererEntity
+            || target instanceof net.minecraft.world.entity.boss.wither.WitherBoss
+            || target instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon
+            || target instanceof net.minecraft.world.entity.monster.ElderGuardian
+            || target instanceof net.minecraft.world.entity.monster.warden.Warden
+            || target.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES);
+    }
+
+    public static boolean isBehindTarget(LivingEntity attacker, LivingEntity target) {
+        Vec3 toTarget = new Vec3(target.getX() - attacker.getX(), 0.0, target.getZ() - attacker.getZ());
+        Vec3 targetLook = Vec3.directionFromRotation(0.0f, target.getYRot());
+        if (toTarget.lengthSqr() < 1.0E-5) return false;
+        return toTarget.normalize().dot(targetLook.normalize()) > 0.5;
+    }
+
+    private static void applyBloodlustModifiers(ServerPlayer player, int stacks) {
+        clearBloodlustModifiers(player);
+        AttributeInstance dmg = player.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (dmg != null) {
+            dmg.addTransientModifier(new AttributeModifier(BLOODLUST_DMG_ID, 0.015 * stacks, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        }
+        AttributeInstance spd = player.getAttribute(Attributes.ATTACK_SPEED);
+        if (spd != null) {
+            spd.addTransientModifier(new AttributeModifier(BLOODLUST_SPD_ID, 0.01 * stacks, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        }
+    }
+
+    private static void clearBloodlustModifiers(ServerPlayer player) {
+        AttributeInstance dmg = player.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (dmg != null) dmg.removeModifier(BLOODLUST_DMG_ID);
+        AttributeInstance spd = player.getAttribute(Attributes.ATTACK_SPEED);
+        if (spd != null) spd.removeModifier(BLOODLUST_SPD_ID);
     }
 }

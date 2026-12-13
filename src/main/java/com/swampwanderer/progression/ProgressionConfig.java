@@ -58,13 +58,54 @@ public final class ProgressionConfig {
         }
     }
 
-    public record PassiveRule(boolean enabled, double perLevel, int maxLevel, int pointCost) {
+    public record PassiveRule(boolean enabled, double perLevel, int maxLevel, int pointCost, List<Double> levelValues) {
+        public PassiveRule(boolean enabled, double perLevel, int maxLevel, int pointCost) {
+            this(enabled, perLevel, maxLevel, pointCost, List.of());
+        }
+
+        public PassiveRule {
+            levelValues = levelValues == null ? List.of() : List.copyOf(levelValues);
+        }
+
         public PassiveRule clamped(PassiveStat stat) {
             double clampedPer = Math.max(stat.minPerLevel(), Math.min(stat.maxPerLevel(), perLevel));
             clampedPer = Math.round(clampedPer * 10.0) / 10.0;
             int clampedMax = Math.max(1, Math.min(100, maxLevel));
             int clampedCost = Math.max(1, Math.min(20, pointCost));
-            return new PassiveRule(enabled, clampedPer, clampedMax, clampedCost);
+            List<Double> cleanVals = levelValues;
+            if (!levelValues.isEmpty()) {
+                List<Double> list = new ArrayList<>(Math.min(clampedMax, levelValues.size()));
+                for (int i = 0; i < Math.min(clampedMax, levelValues.size()); i++) {
+                    double v = Math.max(0.0, Math.min(stat.maxPerLevel() * 10.0, levelValues.get(i)));
+                    list.add(Math.round(v * 1000.0) / 1000.0);
+                }
+                cleanVals = List.copyOf(list);
+            }
+            return new PassiveRule(enabled, clampedPer, clampedMax, clampedCost, cleanVals);
+        }
+
+        public double stepBonus(PassiveStat stat, int stepRank) {
+            if (stepRank <= 0 || maxLevel <= 0) {
+                return 0.0;
+            }
+            int idx = stepRank - 1;
+            if (idx < levelValues.size()) {
+                return levelValues.get(idx);
+            }
+            return PassiveStat.stepBonus(stat, perLevel, stepRank, maxLevel);
+        }
+
+        public double cumulativeBonus(PassiveStat stat, int rank) {
+            int clamped = Math.max(0, Math.min(rank, maxLevel));
+            double total = 0.0;
+            for (int r = 1; r <= clamped; r++) {
+                total += stepBonus(stat, r);
+            }
+            return Math.round(total * 10000.0) / 10000.0;
+        }
+
+        public PassiveRule withLevelValues(List<Double> newValues) {
+            return new PassiveRule(enabled, perLevel, maxLevel, pointCost, newValues);
         }
     }
 
@@ -141,7 +182,7 @@ public final class ProgressionConfig {
         activeRules.put(ResourceLocation.fromNamespaceAndPath("epicfight", "step"), baseActive);
         activeRules.put(ResourceLocation.fromNamespaceAndPath("epicfight", "roll"), baseActive);
         activeRules.put(
-            ResourceLocation.fromNamespaceAndPath("wom", "enderstep"),
+            ResourceLocation.fromNamespaceAndPath("wom", "ender_step"),
             new ActiveRule(SkillAvailability.DISABLED, 5, 6, 1, false, List.of())
         );
         magicRules.clear();
@@ -342,7 +383,7 @@ public final class ProgressionConfig {
             ActiveRule cur = getActiveRule(id);
             setActiveRule(id, cur.withValues(SkillAvailability.ALWAYS_ACTIVE, cur.maxLevel(), cur.reductionPerLevelPercent(), cur.pointCost()));
         }
-        ResourceLocation enderstepId = ResourceLocation.fromNamespaceAndPath("wom", "enderstep");
+        ResourceLocation enderstepId = ResourceLocation.fromNamespaceAndPath("wom", "ender_step");
         ActiveRule enderCur = getActiveRule(enderstepId);
         setActiveRule(enderstepId, enderCur.withValues(SkillAvailability.DISABLED, enderCur.maxLevel(), enderCur.reductionPerLevelPercent(), enderCur.pointCost()));
     }
@@ -357,6 +398,13 @@ public final class ProgressionConfig {
             r.putDouble("perLevel", rule.perLevel());
             r.putInt("maxLevel", rule.maxLevel());
             r.putInt("pointCost", rule.pointCost());
+            if (!rule.levelValues().isEmpty()) {
+                ListTag vals = new ListTag();
+                for (Double d : rule.levelValues()) {
+                    vals.add(net.minecraft.nbt.DoubleTag.valueOf(d));
+                }
+                r.put("levelValues", vals);
+            }
             passivesTag.put(stat.id(), r);
         }
         root.put("passives", passivesTag);
@@ -421,7 +469,16 @@ public final class ProgressionConfig {
                     double per = r.contains("perLevel") ? r.getDouble("perLevel") : stat.defaultPerLevel();
                     int max = r.contains("maxLevel") ? r.getInt("maxLevel") : stat.defaultMaxLevel();
                     int cost = r.contains("pointCost") ? r.getInt("pointCost") : 1;
-                    setPassiveRule(stat, new PassiveRule(enabled, per, max, cost));
+                    List<Double> vals = List.of();
+                    if (r.contains("levelValues", Tag.TAG_LIST)) {
+                        ListTag list = r.getList("levelValues", Tag.TAG_DOUBLE);
+                        List<Double> tmp = new ArrayList<>(list.size());
+                        for (int idx = 0; idx < list.size(); idx++) {
+                            tmp.add(list.getDouble(idx));
+                        }
+                        vals = tmp;
+                    }
+                    setPassiveRule(stat, new PassiveRule(enabled, per, max, cost, vals));
                 }
             }
         }
@@ -499,6 +556,13 @@ public final class ProgressionConfig {
             obj.addProperty("perLevel", rule.perLevel());
             obj.addProperty("maxLevel", rule.maxLevel());
             obj.addProperty("pointCost", rule.pointCost());
+            if (!rule.levelValues().isEmpty()) {
+                JsonArray arr = new JsonArray();
+                for (Double d : rule.levelValues()) {
+                    arr.add(d);
+                }
+                obj.add("levelValues", arr);
+            }
             passivesJson.add(stat.id(), obj);
         }
         root.add("passives", passivesJson);
@@ -568,7 +632,16 @@ public final class ProgressionConfig {
                         max = stat.defaultMaxLevel();
                     }
                     int cost = obj.has("pointCost") ? obj.get("pointCost").getAsInt() : 1;
-                    setPassiveRule(stat, new PassiveRule(enabled, per, max, cost));
+                    List<Double> vals = List.of();
+                    if (obj.has("levelValues") && obj.get("levelValues").isJsonArray()) {
+                        JsonArray arr = obj.getAsJsonArray("levelValues");
+                        List<Double> tmp = new ArrayList<>(arr.size());
+                        for (int idx = 0; idx < arr.size(); idx++) {
+                            tmp.add(arr.get(idx).getAsDouble());
+                        }
+                        vals = tmp;
+                    }
+                    setPassiveRule(stat, new PassiveRule(enabled, per, max, cost, vals));
                 }
             }
         }

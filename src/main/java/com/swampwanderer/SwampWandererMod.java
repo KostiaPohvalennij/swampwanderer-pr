@@ -47,9 +47,12 @@ import com.swampwanderer.entity.ForgottenSwampWandererEntity;
 import com.swampwanderer.entity.PetalProjectileEntity;
 import com.swampwanderer.entity.RootLashProjectileEntity;
 import com.swampwanderer.entity.SinkingMireZoneEntity;
+import com.swampwanderer.entity.TestDummyEntity;
 import com.swampwanderer.entity.ToxicGlobEntity;
+import com.swampwanderer.entity.VineFangProjectileEntity;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
 import com.swampwanderer.item.LocationBarrierWandItem;
+import com.swampwanderer.item.SoulXpShardItem;
 import com.swampwanderer.item.TwinBogIronFangsItem;
 import com.swampwanderer.item.TwinBogIronFangsOffhandItem;
 import net.minecraft.core.Registry;
@@ -91,18 +94,29 @@ public class SwampWandererMod {
     public static final DeferredHolder<EntityType<?>, EntityType<RootLashProjectileEntity>> ROOT_LASH = ENTITIES.register("root_lash", () -> EntityType.Builder.<RootLashProjectileEntity>of(RootLashProjectileEntity::new, MobCategory.MISC).sized(0.55f, 0.55f).clientTrackingRange(8).updateInterval(2).build("root_lash"));
     public static final DeferredHolder<EntityType<?>, EntityType<SinkingMireZoneEntity>> SINKING_MIRE_ZONE = ENTITIES.register("sinking_mire_zone", () -> EntityType.Builder.<SinkingMireZoneEntity>of(SinkingMireZoneEntity::new, MobCategory.MISC).sized(1.0f, 0.2f).clientTrackingRange(8).build("sinking_mire_zone"));
     public static final DeferredHolder<EntityType<?>, EntityType<ExplosiveBudEntity>> EXPLOSIVE_BUD = ENTITIES.register("explosive_bud", () -> EntityType.Builder.<ExplosiveBudEntity>of(ExplosiveBudEntity::new, MobCategory.MISC).sized(1.0f, 1.4f).clientTrackingRange(10).build("explosive_bud"));
+    public static final DeferredHolder<EntityType<?>, EntityType<VineFangProjectileEntity>> VINE_FANG = ENTITIES.register("vine_fang", () -> EntityType.Builder.<VineFangProjectileEntity>of(VineFangProjectileEntity::new, MobCategory.MISC).sized(0.45f, 0.45f).clientTrackingRange(16).updateInterval(1).build("vine_fang"));
+    public static final DeferredHolder<EntityType<?>, EntityType<TestDummyEntity>> TEST_DUMMY_1000 = ENTITIES.register("test_dummy_1000", () -> EntityType.Builder.<TestDummyEntity>of(TestDummyEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).clientTrackingRange(10).build("test_dummy_1000"));
+    public static final DeferredHolder<EntityType<?>, EntityType<TestDummyEntity>> TEST_DUMMY_2000 = ENTITIES.register("test_dummy_2000", () -> EntityType.Builder.<TestDummyEntity>of(TestDummyEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).clientTrackingRange(10).build("test_dummy_2000"));
+    public static final DeferredHolder<EntityType<?>, EntityType<TestDummyEntity>> TEST_DUMMY_3000 = ENTITIES.register("test_dummy_3000", () -> EntityType.Builder.<TestDummyEntity>of(TestDummyEntity::new, MobCategory.MISC).sized(0.6f, 1.8f).clientTrackingRange(10).build("test_dummy_3000"));
     public static final DeferredHolder<net.minecraft.world.level.block.Block, LocationBarrierBlock> LOCATION_BARRIER = BLOCKS.register("location_barrier", () -> new LocationBarrierBlock());
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LocationBarrierBlockEntity>> LOCATION_BARRIER_BE = BLOCK_ENTITIES.register("location_barrier", () -> BlockEntityType.Builder.of(LocationBarrierBlockEntity::new, LOCATION_BARRIER.get()).build(null));
     public static final DeferredItem<BlockItem> LOCATION_BARRIER_ITEM = ITEMS.registerSimpleBlockItem("location_barrier", LOCATION_BARRIER);
     public static final DeferredItem<LocationBarrierWandItem> LOCATION_BARRIER_WAND = ITEMS.register("location_barrier_wand", LocationBarrierWandItem::new);
+    public static final DeferredItem<SoulXpShardItem> SOUL_XP_SHARD = ITEMS.register("soul_xp_shard", SoulXpShardItem::new);
     public static final DeferredItem<TwinBogIronFangsItem> TWIN_BOG_IRON_FANGS = ITEMS.register("twin_bog_iron_fangs", TwinBogIronFangsItem::new);
     public static final DeferredItem<TwinBogIronFangsOffhandItem> TWIN_BOG_IRON_FANGS_OFFHAND = ITEMS.register("twin_bog_iron_fangs_offhand", TwinBogIronFangsOffhandItem::new);
     public static final DeferredItem<ForgottenCrownMaskItem> FORGOTTEN_CROWN_MASK = ITEMS.register("forgotten_crown_mask", ForgottenCrownMaskItem::new);
     public static final DeferredItem<DeferredSpawnEggItem> FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG = ITEMS.register("forgotten_swamp_wanderer_spawn_egg", () -> new DeferredSpawnEggItem(FORGOTTEN_SWAMP_WANDERER, 1774608, 7220801, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_1000_SPAWN_EGG = ITEMS.register("test_dummy_1000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_1000, 0x4A7C59, 0xD4AF37, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_2000_SPAWN_EGG = ITEMS.register("test_dummy_2000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_2000, 0x4A6B9E, 0xD4AF37, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_3000_SPAWN_EGG = ITEMS.register("test_dummy_3000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_3000, 0x8E3B46, 0xD4AF37, new Item.Properties()));
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> SWAMP_TAB = TABS.register("swampwanderer_tab", () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0).title((Component)Component.translatable((String)"itemGroup.swampwanderer")).icon(() -> new ItemStack((ItemLike)TWIN_BOG_IRON_FANGS.get())).displayItems((params, output) -> {
         output.accept((ItemLike)TWIN_BOG_IRON_FANGS.get());
         output.accept((ItemLike)FORGOTTEN_CROWN_MASK.get());
         output.accept((ItemLike)FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get());
+        output.accept((ItemLike)TEST_DUMMY_1000_SPAWN_EGG.get());
+        output.accept((ItemLike)TEST_DUMMY_2000_SPAWN_EGG.get());
+        output.accept((ItemLike)TEST_DUMMY_3000_SPAWN_EGG.get());
         output.accept((ItemLike)LOCATION_BARRIER_ITEM.get());
         output.accept((ItemLike)LOCATION_BARRIER_WAND.get());
     }).build());
@@ -129,6 +143,9 @@ public class SwampWandererMod {
     private void registerAttributes(EntityAttributeCreationEvent event) {
         event.put((EntityType)FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererEntity.createAttributes().build());
         event.put((EntityType)EXPLOSIVE_BUD.get(), ExplosiveBudEntity.createAttributes().build());
+        event.put((EntityType)TEST_DUMMY_1000.get(), TestDummyEntity.createAttributes(1000.0).build());
+        event.put((EntityType)TEST_DUMMY_2000.get(), TestDummyEntity.createAttributes(1000.0).build());
+        event.put((EntityType)TEST_DUMMY_3000.get(), TestDummyEntity.createAttributes(1000.0).build());
     }
 }
 

@@ -6,6 +6,9 @@ import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.ProgressionConfig;
 import com.swampwanderer.progression.ProgressionConfig.ActiveNodeLayout;
 import com.swampwanderer.progression.ProgressionConfig.SkillAvailability;
+import com.swampwanderer.progression.SpecializationType;
+import com.swampwanderer.progression.SpecializationType.BaseClass;
+import com.swampwanderer.progression.SpecializationType.Subclass;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -27,7 +30,10 @@ public final class ProgressionTreeLayout {
         CATEGORY_HUB,
         PASSIVE_STAT,
         ACTIVE_SKILL,
-        MAGIC_SPELL
+        MAGIC_SPELL,
+        SPEC_BASE,
+        SPEC_SUB,
+        SPEC_PERK
     }
 
     public record TreeNode(
@@ -47,7 +53,12 @@ public final class ProgressionTreeLayout {
         List<String> parentNodeIds
     ) {
         public boolean selectable() {
-            return kind == NodeKind.PASSIVE_STAT || kind == NodeKind.ACTIVE_SKILL || kind == NodeKind.MAGIC_SPELL;
+            return kind == NodeKind.PASSIVE_STAT
+                || kind == NodeKind.ACTIVE_SKILL
+                || kind == NodeKind.MAGIC_SPELL
+                || kind == NodeKind.SPEC_BASE
+                || kind == NodeKind.SPEC_SUB
+                || kind == NodeKind.SPEC_PERK;
         }
     }
 
@@ -69,6 +80,259 @@ public final class ProgressionTreeLayout {
 
     public static String magicSpellNodeId(ResourceLocation spellId) {
         return "magic:" + spellId;
+    }
+
+    public static BaseClass specBase(TreeNode node) {
+        if (node == null || node.kind() != NodeKind.SPEC_BASE || !node.nodeId().startsWith("spec:base:")) {
+            return null;
+        }
+        return BaseClass.byId(node.nodeId().substring("spec:base:".length()));
+    }
+
+    public static Subclass specSubclass(TreeNode node) {
+        if (node == null || node.kind() != NodeKind.SPEC_SUB || !node.nodeId().startsWith("spec:sub:")) {
+            return null;
+        }
+        return Subclass.byId(node.nodeId().substring("spec:sub:".length()));
+    }
+
+    public static BaseClass specPerkBase(TreeNode node) {
+        if (node == null || node.kind() != NodeKind.SPEC_PERK || !node.nodeId().startsWith("spec:perk:base:")) {
+            return null;
+        }
+        String rest = node.nodeId().substring("spec:perk:base:".length());
+        int idx = rest.lastIndexOf(':');
+        return idx > 0 ? BaseClass.byId(rest.substring(0, idx)) : null;
+    }
+
+    public static Subclass specPerkSub(TreeNode node) {
+        if (node == null || node.kind() != NodeKind.SPEC_PERK || !node.nodeId().startsWith("spec:perk:sub:")) {
+            return null;
+        }
+        String rest = node.nodeId().substring("spec:perk:sub:".length());
+        int idx = rest.lastIndexOf(':');
+        return idx > 0 ? Subclass.byId(rest.substring(0, idx)) : null;
+    }
+
+    public static int specPerkRank(TreeNode node) {
+        if (node == null || node.kind() != NodeKind.SPEC_PERK) {
+            return 0;
+        }
+        int idx = node.nodeId().lastIndexOf(':');
+        if (idx < 0) return 0;
+        try {
+            return Integer.parseInt(node.nodeId().substring(idx + 1));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    private static ItemStack specPerkIcon(String id, int rank) {
+        return switch (id) {
+            case "warrior" -> switch (rank) {
+                case 1 -> new ItemStack(Items.IRON_SWORD);
+                case 2 -> new ItemStack(Items.FEATHER);
+                case 3 -> new ItemStack(Items.DIAMOND_SWORD);
+                case 4 -> new ItemStack(Items.SHIELD);
+                default -> new ItemStack(Items.IRON_CHESTPLATE);
+            };
+            case "mage" -> switch (rank) {
+                case 1 -> new ItemStack(Items.LAPIS_LAZULI);
+                case 2 -> new ItemStack(Items.AMETHYST_SHARD);
+                case 3 -> new ItemStack(Items.BLAZE_POWDER);
+                case 4 -> new ItemStack(Items.CLOCK);
+                default -> new ItemStack(Items.ENCHANTED_BOOK);
+            };
+            case "duelist" -> switch (rank) {
+                case 1 -> new ItemStack(Items.IRON_SWORD);
+                case 2 -> new ItemStack(Items.FEATHER);
+                case 3 -> new ItemStack(Items.COMPASS);
+                case 4 -> new ItemStack(Items.DIAMOND_SWORD);
+                case 5 -> new ItemStack(Items.LEATHER_BOOTS);
+                default -> new ItemStack(Items.NETHER_STAR);
+            };
+            case "battle_mage" -> switch (rank) {
+                case 1 -> new ItemStack(Items.GOLDEN_SWORD);
+                case 2 -> new ItemStack(Items.LAPIS_LAZULI);
+                case 3 -> new ItemStack(Items.COMPASS);
+                case 4 -> new ItemStack(Items.BLAZE_ROD);
+                case 5 -> new ItemStack(Items.AMETHYST_CLUSTER);
+                default -> new ItemStack(Items.NETHERITE_SWORD);
+            };
+            case "assassin" -> switch (rank) {
+                case 1 -> new ItemStack(Items.FLINT);
+                case 2 -> new ItemStack(Items.SPYGLASS);
+                case 3 -> new ItemStack(Items.LEATHER_BOOTS);
+                case 4 -> new ItemStack(Items.SPIDER_EYE);
+                case 5 -> new ItemStack(Items.ENDER_PEARL);
+                default -> new ItemStack(Items.NETHERITE_SWORD);
+            };
+            case "berserk" -> switch (rank) {
+                case 1 -> new ItemStack(Items.IRON_AXE);
+                case 2 -> new ItemStack(Items.BEEF);
+                case 3 -> new ItemStack(Items.ANVIL);
+                case 4 -> new ItemStack(Items.GOLDEN_APPLE);
+                case 5 -> new ItemStack(Items.DIAMOND_AXE);
+                default -> new ItemStack(Items.NETHERITE_AXE);
+            };
+            case "tank" -> switch (rank) {
+                case 1 -> new ItemStack(Items.SHIELD);
+                case 2 -> new ItemStack(Items.IRON_CHESTPLATE);
+                case 3 -> new ItemStack(Items.OBSIDIAN);
+                case 4 -> new ItemStack(Items.DIAMOND_CHESTPLATE);
+                case 5 -> new ItemStack(Items.TOTEM_OF_UNDYING);
+                default -> new ItemStack(Items.NETHERITE_CHESTPLATE);
+            };
+            case "elemental_mage" -> switch (rank) {
+                case 1 -> new ItemStack(Items.BLAZE_POWDER);
+                case 2 -> new ItemStack(Items.FIRE_CHARGE);
+                case 3 -> new ItemStack(Items.PRISMARINE_SHARD);
+                case 4 -> new ItemStack(Items.MAGMA_CREAM);
+                case 5 -> new ItemStack(Items.AMETHYST_SHARD);
+                default -> new ItemStack(Items.NETHER_STAR);
+            };
+            case "healer" -> switch (rank) {
+                case 1 -> new ItemStack(Items.GLISTERING_MELON_SLICE);
+                case 2 -> new ItemStack(Items.MILK_BUCKET);
+                case 3 -> new ItemStack(Items.GOLDEN_APPLE);
+                case 4 -> new ItemStack(Items.ENCHANTED_GOLDEN_APPLE);
+                case 5 -> new ItemStack(Items.GHAST_TEAR);
+                default -> new ItemStack(Items.BEACON);
+            };
+            default -> switch (rank) { // alchemist
+                case 1 -> new ItemStack(Items.GLASS_BOTTLE);
+                case 2 -> new ItemStack(Items.FERMENTED_SPIDER_EYE);
+                case 3 -> new ItemStack(Items.BREWING_STAND);
+                case 4 -> new ItemStack(Items.DRAGON_BREATH);
+                case 5 -> new ItemStack(Items.HONEY_BOTTLE);
+                default -> new ItemStack(Items.CAULDRON);
+            };
+        };
+    }
+
+    public static TreeGraph buildSpecializationTree() {
+        List<TreeNode> nodes = new ArrayList<>();
+        Map<String, TreeNode> byId = new LinkedHashMap<>();
+        float scale = 1.45f;
+
+        for (BaseClass base : BaseClass.values()) {
+            String id = "spec:base:" + base.id();
+            ResourceLocation tex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_base_" + base.id() + ".png");
+            TreeNode node = new TreeNode(
+                id,
+                NodeKind.SPEC_BASE,
+                base.layoutX() * scale,
+                base.layoutY() * scale,
+                28,
+                base.ringColor(),
+                ProgressionLocalization.tr(base.titleKey()),
+                null,
+                0,
+                null,
+                null,
+                tex,
+                ItemStack.EMPTY,
+                List.of()
+            );
+            nodes.add(node);
+            byId.put(id, node);
+
+            int maxRk = base.maxRank();
+            for (int r = 1; r <= maxRk; r++) {
+                String pId = "spec:perk:base:" + base.id() + ":" + r;
+                String parentId = (r == 1) ? id : ("spec:perk:base:" + base.id() + ":" + (r - 1));
+                float px;
+                float py;
+                if (base == BaseClass.MAGE) {
+                    px = -118.0f - (r - 1) * 30.0f;
+                    py = -58.0f;
+                } else if (base == BaseClass.WARRIOR) {
+                    px = 118.0f + (r - 1) * 30.0f;
+                    py = -58.0f;
+                } else if (base == BaseClass.DUELIST) {
+                    px = base.layoutX() * scale;
+                    py = base.layoutY() * scale - 38.0f * r;
+                } else { // BATTLE_MAGE
+                    px = base.layoutX() * scale;
+                    py = base.layoutY() * scale + 38.0f * r;
+                }
+                TreeNode perkNode = new TreeNode(
+                    pId,
+                    NodeKind.SPEC_PERK,
+                    px,
+                    py,
+                    20,
+                    base.ringColor(),
+                    Component.literal(SpecializationType.getNodeTitle(base, r)),
+                    null,
+                    r,
+                    null,
+                    null,
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_perk_" + base.id() + "_" + r + ".png"),
+                    ItemStack.EMPTY,
+                    List.of(parentId)
+                );
+                nodes.add(perkNode);
+                byId.put(pId, perkNode);
+            }
+        }
+
+        for (Subclass sub : Subclass.values()) {
+            String id = "spec:sub:" + sub.id();
+            ResourceLocation tex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + sub.id() + ".png");
+            List<String> parents = new ArrayList<>(3);
+            for (BaseClass base : BaseClass.values()) {
+                if (SpecializationType.isCompatible(base, sub)) {
+                    parents.add("spec:base:" + base.id());
+                }
+            }
+            TreeNode node = new TreeNode(
+                id,
+                NodeKind.SPEC_SUB,
+                sub.layoutX() * scale,
+                sub.layoutY() * scale,
+                30,
+                sub.fillColor(),
+                ProgressionLocalization.tr(sub.titleKey()),
+                null,
+                0,
+                null,
+                null,
+                tex,
+                ItemStack.EMPTY,
+                parents
+            );
+            nodes.add(node);
+            byId.put(id, node);
+
+            for (int r = 1; r <= sub.maxRank(); r++) {
+                String pId = "spec:perk:sub:" + sub.id() + ":" + r;
+                String parentId = (r == 1) ? id : ("spec:perk:sub:" + sub.id() + ":" + (r - 1));
+                float dir = sub.isMageGroup() ? -1.0f : 1.0f;
+                float px = sub.layoutX() * scale + dir * (40.0f + (r - 1) * 32.0f);
+                float py = sub.layoutY() * scale;
+                TreeNode perkNode = new TreeNode(
+                    pId,
+                    NodeKind.SPEC_PERK,
+                    px,
+                    py,
+                    20,
+                    sub.fillColor(),
+                    Component.literal(SpecializationType.getNodeTitle(sub, r)),
+                    null,
+                    r,
+                    null,
+                    null,
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_perk_" + sub.id() + "_" + r + ".png"),
+                    ItemStack.EMPTY,
+                    List.of(parentId)
+                );
+                nodes.add(perkNode);
+                byId.put(pId, perkNode);
+            }
+        }
+
+        return new TreeGraph(nodes, byId);
     }
 
     public static TreeGraph buildPassiveTree(ProgressionConfig config) {

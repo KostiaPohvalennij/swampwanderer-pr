@@ -38,6 +38,7 @@ public class ProgressionDevScreen extends Screen {
     private ProgressionConfig draft;
     private String activeFilter = "all";
     private int scrollOffset = 0;
+    private PassiveStat expandedLevelsStat = null;
 
     private int left;
     private int top;
@@ -127,23 +128,23 @@ public class ProgressionDevScreen extends Screen {
             }
         }
 
-        // Bottom toolbar: point grant/reset helpers + Save button
+        // Bottom toolbar: unified point / XP grant + Reset + Save buttons
         int by = this.top + this.panelH - 26;
-        addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_passive"), btn ->
+        addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_point_1"), btn ->
+            PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_PASSIVE_POINTS, 1))
+        ).bounds(this.left + 10, by, 62, 18).build());
+
+        addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_point_5"), btn ->
             PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_PASSIVE_POINTS, 5))
-        ).bounds(this.left + 10, by, 64, 18).build());
+        ).bounds(this.left + 76, by, 64, 18).build());
 
-        addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_active"), btn ->
-            PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_ACTIVE_POINTS, 5))
-        ).bounds(this.left + 78, by, 64, 18).build());
-
-        addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_magic"), btn ->
-            PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_MAGIC_POINTS, 5))
-        ).bounds(this.left + 146, by, 64, 18).build());
+        addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_add_xp"), btn ->
+            PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.GRANT_RPG_XP, 50))
+        ).bounds(this.left + 144, by, 72, 18).build());
 
         addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_reset"), btn ->
             PacketDistributor.sendToServer(new DevActionPayload(DevActionPayload.RESET_OWN_RANKS, 0))
-        ).bounds(this.left + 214, by, 64, 18).build());
+        ).bounds(this.left + 220, by, 64, 18).build());
 
         addRenderableWidget(Button.builder(ProgressionLocalization.tr("button.swampwanderer.dev_save"), btn ->
             PacketDistributor.sendToServer(new SaveDevConfigPayload(this.draft.toTag()))
@@ -176,9 +177,10 @@ public class ProgressionDevScreen extends Screen {
 
         String ptsSummary = ProgressionLocalization.tr(
             "screen.swampwanderer.dev.points_summary",
-            ProgressionClientState.getPassivePoints(),
-            ProgressionClientState.getActivePoints(),
-            ProgressionClientState.getMagicPoints()
+            ProgressionClientState.getRpgLevel(),
+            ProgressionClientState.getRpgXp(),
+            ProgressionClientState.getRpgXpNext(),
+            ProgressionClientState.getSkillPoints()
         ).getString();
         g.drawString(this.font, ptsSummary, this.left + 138, this.top + 9, 0xFF9DF09F);
 
@@ -205,28 +207,45 @@ public class ProgressionDevScreen extends Screen {
         int gap = 4;
 
         PassiveStat[] stats = PassiveStat.values();
-        int totalH = stats.length * (rowH + gap) - gap;
+        int totalH = 0;
+        for (int i = 0; i < stats.length; i++) {
+            totalH += rowH + extraLevelsHeight(stats[i]) + gap;
+        }
+        totalH = Math.max(0, totalH - gap);
         int maxScroll = Math.max(0, totalH - listH);
         this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset));
 
         g.enableScissor(listX, listY, listX + listW, listY + listH);
+        int curY = listY - this.scrollOffset;
         for (int i = 0; i < stats.length; i++) {
             PassiveStat stat = stats[i];
-            int ry = listY + i * (rowH + gap) - this.scrollOffset;
-            if (ry + rowH < listY || ry > listY + listH) {
+            int extraH = extraLevelsHeight(stat);
+            int curRowH = rowH + extraH;
+            int ry = curY;
+            curY += curRowH + gap;
+            if (ry + curRowH < listY || ry > listY + listH) {
                 continue;
             }
             PassiveRule rule = this.draft.getPassiveRule(stat);
-            g.fill(listX, ry, listX + listW, ry + rowH, 0xFF1A171E);
-            g.fill(listX, ry, listX + 3, ry + rowH, stat.accentColor());
-            g.fill(listX, ry + rowH - 1, listX + listW, ry + rowH, 0xFF332B24);
+            g.fill(listX, ry, listX + listW, ry + curRowH, 0xFF1A171E);
+            g.fill(listX, ry, listX + 3, ry + curRowH, stat.accentColor());
+            g.fill(listX, ry + curRowH - 1, listX + listW, ry + curRowH, 0xFF332B24);
 
             g.drawString(this.font, ProgressionLocalization.tr(stat.titleKey()), listX + 10, ry + 5, 0xFFF5ECD8);
-            double maxTotal = PassiveStat.cumulativeBonus(stat, rule.perLevel(), rule.maxLevel(), rule.maxLevel());
+            double maxTotal = rule.cumulativeBonus(stat, rule.maxLevel());
             g.drawString(
                 this.font,
                 ProgressionLocalization.tr("dev.swampwanderer.max_total", PassiveStat.formatAmount(maxTotal)),
                 listX + 102, ry + 5, 0xFF7BE3FF
+            );
+
+            boolean isExpanded = this.expandedLevelsStat == stat;
+            addScissoredButton(
+                g, listX, listY, listW, listH,
+                listX + listW - 116, ry + 3, 48, 13, "Рівні",
+                isExpanded ? 0xFF3D3456 : (rule.levelValues().isEmpty() ? 0xFF282430 : 0xFF2D4A3E),
+                mouseX, mouseY,
+                () -> this.expandedLevelsStat = (this.expandedLevelsStat == stat ? null : stat)
             );
 
             String toggleTxt = ProgressionLocalization.tr(
@@ -236,7 +255,7 @@ public class ProgressionDevScreen extends Screen {
                 g, listX, listY, listW, listH,
                 listX + listW - 64, ry + 3, 56, 13, toggleTxt,
                 rule.enabled() ? 0xFF2F5E3F : 0xFF633232, mouseX, mouseY,
-                () -> this.draft.setPassiveRule(stat, new PassiveRule(!rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost()))
+                () -> this.draft.setPassiveRule(stat, new PassiveRule(!rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost(), rule.levelValues()))
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + listW - 64, ry + 3, 56, 13, ProgressionLocalization.tr("tip.swampwanderer.enabled"));
 
@@ -248,8 +267,8 @@ public class ProgressionDevScreen extends Screen {
                 ProgressionLocalization.tr("dev.swampwanderer.per_level").getString(),
                 PassiveStat.formatAmount(rule.perLevel()),
                 mouseX, mouseY,
-                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel() - stepPer, rule.maxLevel(), rule.pointCost())),
-                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel() + stepPer, rule.maxLevel(), rule.pointCost()))
+                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel() - stepPer, rule.maxLevel(), rule.pointCost(), rule.levelValues())),
+                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel() + stepPer, rule.maxLevel(), rule.pointCost(), rule.levelValues()))
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + 8, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.per_level"));
 
@@ -260,8 +279,8 @@ public class ProgressionDevScreen extends Screen {
                 ProgressionLocalization.tr("dev.swampwanderer.max_level").getString(),
                 String.valueOf(rule.maxLevel()),
                 mouseX, mouseY,
-                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel() - stepMax, rule.pointCost())),
-                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel() + stepMax, rule.pointCost()))
+                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel() - stepMax, rule.pointCost(), rule.levelValues())),
+                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel() + stepMax, rule.pointCost(), rule.levelValues()))
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + 108, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.max_level"));
 
@@ -271,10 +290,43 @@ public class ProgressionDevScreen extends Screen {
                 ProgressionLocalization.tr("dev.swampwanderer.cost").getString(),
                 String.valueOf(rule.pointCost()),
                 mouseX, mouseY,
-                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost() - 1)),
-                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost() + 1))
+                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost() - 1, rule.levelValues())),
+                () -> this.draft.setPassiveRule(stat, new PassiveRule(rule.enabled(), rule.perLevel(), rule.maxLevel(), rule.pointCost() + 1, rule.levelValues()))
             );
             addScissoredHoverTip(listX, listY, listW, listH, listX + 206, sy, 92, 13, ProgressionLocalization.tr("tip.swampwanderer.cost"));
+
+            if (isExpanded) {
+                int ey = ry + rowH + 2;
+                g.fill(listX + 6, ey - 2, listX + listW - 6, ey - 1, 0xFF3A3244);
+                g.drawString(this.font, "Значення по рівнях:", listX + 10, ey + 2, 0xFFD4AF37);
+                addScissoredButton(
+                    g, listX, listY, listW, listH,
+                    listX + listW - 72, ey, 64, 12, "Скинути",
+                    0xFF473136, mouseX, mouseY,
+                    () -> this.draft.setPassiveRule(stat, rule.withLevelValues(List.of()))
+                );
+                int cols = 3;
+                int colW = Math.max(88, (listW - 20) / cols);
+                for (int r = 1; r <= rule.maxLevel(); r++) {
+                    int idx = r - 1;
+                    int gx = listX + 8 + (idx % cols) * colW;
+                    int gy = ey + 16 + (idx / cols) * 16;
+                    if (gy + 14 < listY || gy > listY + listH) {
+                        continue;
+                    }
+                    final int targetRank = r;
+                    double val = rule.stepBonus(stat, r);
+                    drawScissoredStepper(
+                        g, listX, listY, listW, listH,
+                        gx, gy,
+                        "Р" + r + ":",
+                        PassiveStat.formatAmount(val),
+                        mouseX, mouseY,
+                        () -> adjustPassiveLevelValue(stat, rule, targetRank, -stepPer),
+                        () -> adjustPassiveLevelValue(stat, rule, targetRank, stepPer)
+                    );
+                }
+            }
         }
         g.disableScissor();
 
@@ -293,6 +345,29 @@ public class ProgressionDevScreen extends Screen {
             this.top + this.panelH - 40,
             0xFF9A9080
         );
+    }
+
+    private int extraLevelsHeight(PassiveStat stat) {
+        if (this.expandedLevelsStat != stat) {
+            return 0;
+        }
+        int maxLvl = Math.max(1, this.draft.getPassiveRule(stat).maxLevel());
+        int rows = (maxLvl + 2) / 3;
+        return 20 + rows * 16;
+    }
+
+    private void adjustPassiveLevelValue(PassiveStat stat, PassiveRule rule, int targetRank, double delta) {
+        int maxLvl = Math.max(1, rule.maxLevel());
+        List<Double> vals = new ArrayList<>(maxLvl);
+        for (int r = 1; r <= maxLvl; r++) {
+            vals.add(rule.stepBonus(stat, r));
+        }
+        int idx = targetRank - 1;
+        if (idx >= 0 && idx < vals.size()) {
+            double updated = Math.max(0.0, Math.round((vals.get(idx) + delta) * 1000.0) / 1000.0);
+            vals.set(idx, updated);
+            this.draft.setPassiveRule(stat, rule.withLevelValues(vals));
+        }
     }
 
     private List<ActiveSkillView> getFilteredSkills() {

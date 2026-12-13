@@ -1,5 +1,7 @@
 package com.swampwanderer.compat;
 
+import com.swampwanderer.item.TwinBogIronFangsItem;
+import com.swampwanderer.item.TwinBogIronFangsOffhandItem;
 import com.swampwanderer.progression.PlayerProgressionData;
 import com.swampwanderer.progression.ProgressionAttachments;
 import com.swampwanderer.progression.ProgressionConfig;
@@ -7,6 +9,7 @@ import com.swampwanderer.progression.ProgressionConfig.ActiveRule;
 import com.swampwanderer.progression.ProgressionConfig.SkillAvailability;
 import com.swampwanderer.progression.ProgressionConfigManager;
 import com.swampwanderer.progression.ProgressionNetwork;
+import com.swampwanderer.progression.SpecializationType;
 import io.redspace.ironsspellbooks.api.events.SpellCooldownAddedEvent;
 import io.redspace.ironsspellbooks.api.events.SpellDamageEvent;
 import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
@@ -21,27 +24,36 @@ import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.capabilities.magic.SyncedSpellData;
 import io.redspace.ironsspellbooks.item.Scroll;
 import io.redspace.ironsspellbooks.item.SpellBook;
+import io.redspace.ironsspellbooks.network.SyncManaPacket;
+import io.redspace.ironsspellbooks.network.casting.UpdateCastingStatePacket;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotResult;
 
@@ -96,6 +108,49 @@ public final class IronsSpellbooksCompat {
         Internal.unlockEldritchSpells(player);
     }
 
+    public static void restoreFullMana(ServerPlayer player) {
+        if (player == null || !isLoaded()) {
+            return;
+        }
+        Internal.restoreFullMana(player);
+    }
+
+    public static void syncMana(ServerPlayer player) {
+        if (player == null || !isLoaded()) {
+            return;
+        }
+        Internal.syncMana(player);
+    }
+
+    public static boolean hasMana(ServerPlayer player, float amount) {
+        if (player == null || !isLoaded()) {
+            return false;
+        }
+        return Internal.hasMana(player, amount);
+    }
+
+    public static boolean consumeMana(ServerPlayer player, float amount) {
+        if (player == null || !isLoaded()) {
+            return false;
+        }
+        return Internal.consumeMana(player, amount);
+    }
+
+    public static int getClientMana() {
+        if (!isLoaded() || !FMLEnvironment.dist.isClient()) {
+            return 0;
+        }
+        return ClientOnly.getClientMana();
+    }
+
+    public static ResourceLocation getSpellIcon(ResourceLocation spellId) {
+        if (!isLoaded() || spellId == null) {
+            return null;
+        }
+        AbstractSpell spell = SpellRegistry.getSpell(spellId);
+        return spell != null ? spell.getSpellIconResource() : null;
+    }
+
     public static List<MagicSpellView> listMagicSpells() {
         if (!isLoaded()) {
             return List.of();
@@ -141,6 +196,27 @@ public final class IronsSpellbooksCompat {
         Internal.castBuiltInSlot(player, slot);
     }
 
+    public static boolean isRooted(LivingEntity entity) {
+        if (entity == null || !isLoaded()) {
+            return false;
+        }
+        return Internal.isRooted(entity);
+    }
+
+    public static void breakRoots(LivingEntity entity) {
+        if (entity == null || !isLoaded()) {
+            return;
+        }
+        Internal.breakRoots(entity);
+    }
+
+    public static void castWeaponRootSpell(ServerPlayer player) {
+        if (player == null || !isLoaded()) {
+            return;
+        }
+        Internal.castWeaponRootSpell(player);
+    }
+
     public static int getDefaultMaxLevel(ResourceLocation spellId) {
         if (spellId == null || !isLoaded()) {
             return 5;
@@ -163,9 +239,15 @@ public final class IronsSpellbooksCompat {
             }
             return io.redspace.ironsspellbooks.player.ClientMagicData.getCooldownPercent(spell);
         }
+
+        private static int getClientMana() {
+            return io.redspace.ironsspellbooks.player.ClientMagicData.getPlayerMana();
+        }
     }
 
     private static final class Internal {
+        private static final ResourceLocation ROOT_SPELL_ID = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "root");
+        private static final Set<UUID> ACTIVE_WEAPON_ROOT_CASTERS = ConcurrentHashMap.newKeySet();
         private static final Set<String> SUMMON_SPELLS = Set.of(
             "raise_dead", "summon_vex", "summon_horse", "summon_polar_bear",
             "summon_swords", "scapegoat", "sacrifice"
@@ -249,6 +331,22 @@ public final class IronsSpellbooksCompat {
         }
 
         private static void registerHooks() {
+            NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
+                if (event.getLevel().isClientSide()
+                    || !(event.getEntity() instanceof io.redspace.ironsspellbooks.entity.spells.root.RootEntity root)) {
+                    return;
+                }
+                if (!root.getPersistentData().getBoolean("swampwanderer_dur_scaled")) {
+                    CompoundTag nbt = new CompoundTag();
+                    root.addAdditionalSaveData(nbt);
+                    int dur = nbt.getInt("Duration");
+                    if (dur > 0) {
+                        root.setDuration(Math.max(10, Math.round(dur / 3.0f)));
+                    }
+                    root.getPersistentData().putBoolean("swampwanderer_dur_scaled", true);
+                }
+            });
+
             NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickItem event) -> {
                 if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ServerPlayer player)) {
                     return;
@@ -266,6 +364,9 @@ public final class IronsSpellbooksCompat {
                     return;
                 }
                 ResourceLocation spellId = spellData.getSpell().getSpellResource();
+                if (ROOT_SPELL_ID.equals(spellId)) {
+                    return;
+                }
                 ProgressionConfig config = ProgressionConfigManager.get();
                 if (config.getMagicRule(spellId).mode() != SkillAvailability.LEARNABLE) {
                     return;
@@ -301,6 +402,16 @@ public final class IronsSpellbooksCompat {
                 }
                 ResourceLocation spellId = ResourceLocation.tryParse(event.getSpellId());
                 if (spellId == null) {
+                    return;
+                }
+                if (ROOT_SPELL_ID.equals(spellId)) {
+                    if (!ACTIVE_WEAPON_ROOT_CASTERS.contains(player.getUUID())) {
+                        event.setCanceled(true);
+                        player.displayClientMessage(
+                            Component.literal("Заклинання коренів доступне лише через Парні Іржаві Болотні Ікла.").withStyle(ChatFormatting.DARK_GREEN),
+                            true
+                        );
+                    }
                     return;
                 }
                 ProgressionConfig config = ProgressionConfigManager.get();
@@ -339,11 +450,15 @@ public final class IronsSpellbooksCompat {
                     return;
                 }
                 PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
-                int rank = Math.min(data.getMagicRank(spellId), rule.maxLevel());
+                int rank = Math.min(data.getMagicRank(spellId), SpecializationType.getEffectiveMagicMaxLevel(data, spellId, rule.maxLevel()));
                 if (rank <= 0 && (rule.mode() == SkillAvailability.ALWAYS_ACTIVE || rule.mode() == SkillAvailability.STARTER_LEARNED)) {
                     rank = 1;
                 }
                 int reductionPct = rank > 0 ? rank * rule.reductionPerLevelPercent() : 0;
+                if (SpecializationType.INVISIBILITY_SPELL_ID.equals(spellId)
+                    && SpecializationType.hasFullInvisibilityUnlocked(data)) {
+                    reductionPct += 50;
+                }
 
                 AbstractSpell spell = SpellRegistry.getSpell(spellId);
                 GrimoireBuff buff = getActiveGrimoireBuff(player);
@@ -362,6 +477,17 @@ public final class IronsSpellbooksCompat {
             NeoForge.EVENT_BUS.addListener((SpellCooldownAddedEvent.Pre event) -> {
                 if (!(event.getEntity() instanceof ServerPlayer player)) {
                     return;
+                }
+                if (event.getSpell() != null && ROOT_SPELL_ID.equals(event.getSpell().getSpellResource())) {
+                    event.setEffectiveCooldown(Math.max(1, Math.round(event.getEffectiveCooldown() / 3.0f)));
+                    return;
+                }
+                if (event.getSpell() != null && SpecializationType.INVISIBILITY_SPELL_ID.equals(event.getSpell().getSpellResource())) {
+                    PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (SpecializationType.hasFullInvisibilityUnlocked(data)) {
+                        event.setEffectiveCooldown(Math.max(1, Math.round(event.getEffectiveCooldown() * 0.65f)));
+                        return;
+                    }
                 }
                 GrimoireBuff buff = getActiveGrimoireBuff(player);
                 if (buff != null && buff.cooldownPct() > 0 && matchesBuff(buff, event.getSpell())) {
@@ -416,6 +542,43 @@ public final class IronsSpellbooksCompat {
             });
         }
 
+        private static void restoreFullMana(ServerPlayer player) {
+            float maxMana = BuiltInRegistries.ATTRIBUTE
+                .getHolder(ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"))
+                .map(attr -> (float) player.getAttributeValue(attr))
+                .orElse(100.0f);
+            MagicData magic = MagicData.getPlayerMagicData(player);
+            magic.setMana(Math.max(0.0f, maxMana));
+            magic.getSyncedData().doSync();
+            PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
+        }
+
+        private static void syncMana(ServerPlayer player) {
+            float maxMana = BuiltInRegistries.ATTRIBUTE
+                .getHolder(ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"))
+                .map(attr -> (float) player.getAttributeValue(attr))
+                .orElse(100.0f);
+            MagicData magic = MagicData.getPlayerMagicData(player);
+            if (magic.getMana() > maxMana) {
+                magic.setMana(Math.max(0.0f, maxMana));
+            }
+            PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
+        }
+
+        private static boolean hasMana(ServerPlayer player, float amount) {
+            return MagicData.getPlayerMagicData(player).getMana() >= amount;
+        }
+
+        private static boolean consumeMana(ServerPlayer player, float amount) {
+            MagicData magic = MagicData.getPlayerMagicData(player);
+            if (magic.getMana() < amount) {
+                return false;
+            }
+            magic.setMana(Math.max(0.0f, magic.getMana() - amount));
+            PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
+            return true;
+        }
+
         private static void unlockEldritchSpells(ServerPlayer player) {
             SyncedSpellData synced = MagicData.getPlayerMagicData(player).getSyncedData();
             boolean changed = false;
@@ -442,7 +605,7 @@ public final class IronsSpellbooksCompat {
                     continue;
                 }
                 ResourceLocation id = spell.getSpellResource();
-                if (id == null || "none".equals(id.getPath()) || "creeper_revenge".equals(id.getPath())) {
+                if (id == null || "none".equals(id.getPath()) || "creeper_revenge".equals(id.getPath()) || "root".equals(id.getPath())) {
                     continue;
                 }
                 String path = id.getPath();
@@ -522,7 +685,8 @@ public final class IronsSpellbooksCompat {
             if (spell == null) {
                 return;
             }
-            int rank = Math.max(1, Math.min(data.getMagicRank(spellId), spell.getMaxLevel()));
+            int allowedMax = SpecializationType.getEffectiveMagicMaxLevel(data, spellId, spell.getMaxLevel());
+            int rank = Math.max(1, Math.min(data.getMagicRank(spellId), allowedMax));
             spell.attemptInitiateCast(
                 ItemStack.EMPTY,
                 rank,
@@ -532,6 +696,56 @@ public final class IronsSpellbooksCompat {
                 true,
                 "swampwanderer_slot_" + slot
             );
+        }
+
+        private static boolean isRooted(LivingEntity entity) {
+            Entity vehicle = entity.getVehicle();
+            return vehicle instanceof io.redspace.ironsspellbooks.entity.spells.root.RootEntity;
+        }
+
+        private static void breakRoots(LivingEntity entity) {
+            Entity vehicle = entity.getVehicle();
+            if (vehicle instanceof io.redspace.ironsspellbooks.entity.spells.root.RootEntity root) {
+                entity.stopRiding();
+                root.discard();
+            }
+        }
+
+        private static void castWeaponRootSpell(ServerPlayer player) {
+            boolean holdingFangs = player.getMainHandItem().getItem() instanceof TwinBogIronFangsItem
+                || player.getOffhandItem().getItem() instanceof TwinBogIronFangsOffhandItem;
+            if (!holdingFangs) {
+                return;
+            }
+            AbstractSpell rootSpell = SpellRegistry.getSpell(ROOT_SPELL_ID);
+            if (rootSpell == null || !rootSpell.isEnabled()) {
+                return;
+            }
+            int maxLvl = Math.max(1, rootSpell.getMaxLevel());
+            ACTIVE_WEAPON_ROOT_CASTERS.add(player.getUUID());
+            try {
+                boolean initiated = rootSpell.attemptInitiateCast(
+                    player.getMainHandItem(),
+                    maxLvl,
+                    player.level(),
+                    player,
+                    CastSource.SPELLBOOK,
+                    true,
+                    "swampwanderer_weapon_root"
+                );
+                if (initiated) {
+                    MagicData magic = MagicData.getPlayerMagicData(player);
+                    if (magic.isCasting()) {
+                        magic.initiateCast(rootSpell, maxLvl, 5, CastSource.SPELLBOOK, "swampwanderer_weapon_root");
+                        PacketDistributor.sendToPlayer(
+                            player,
+                            new UpdateCastingStatePacket(rootSpell.getSpellId(), maxLvl, 5, CastSource.SPELLBOOK, "swampwanderer_weapon_root")
+                        );
+                    }
+                }
+            } finally {
+                ACTIVE_WEAPON_ROOT_CASTERS.remove(player.getUUID());
+            }
         }
 
         private static boolean handleAction(
@@ -552,11 +766,12 @@ public final class IronsSpellbooksCompat {
             if (rule.mode() == SkillAvailability.DISABLED) {
                 return false;
             }
-            int currentRank = Math.min(data.getMagicRank(spellId), rule.maxLevel());
+            int allowedMax = SpecializationType.getEffectiveMagicMaxLevel(data, spellId, rule.maxLevel());
+            int currentRank = Math.min(data.getMagicRank(spellId), allowedMax);
             if (currentRank <= 0 && (rule.mode() == SkillAvailability.ALWAYS_ACTIVE || rule.mode() == SkillAvailability.STARTER_LEARNED)) {
                 currentRank = 1;
             }
-            if (currentRank >= rule.maxLevel()) {
+            if (currentRank >= allowedMax) {
                 return false;
             }
             if (currentRank == 0) {
