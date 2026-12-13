@@ -7,23 +7,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- **Custom Progression & Stats System (`com.swampwanderer.progression`, `com.swampwanderer.client`, `EpicFightSkillBridge`)**:
-  - Full-screen FTB Quests-inspired progression UI integrated into the player inventory tabs (`Інвентар` / `Пасивні` / `Активні`) and keybind (`key.swampwanderer.progression`).
-  - **Passive Stats** (`HEALTH`, `STAMINA`, `MANA`) in 3 vertical columns with progressive late-level scaling (`ProgressionConfig`, `PassiveStat`), separate passive/active point pools, and Iron's Spellbooks / Epic Fight attribute support.
-  - **Active Combat Skills** (`EpicFightSkillBridge`) covering **Epic Fight** and **Weapons of Miracles** across `Dodge`, `Guard`, `Mover`, and `Identity` (`34` skills total).
-  - **Interactive Tree Editor** (`✎`) for drag-and-drop node positioning, parent linking, right-click context menu, per-skill availability modes (`LEARNABLE`, `STARTER_LEARNED`, `ALWAYS_ACTIVE`, `DISABLED`), `coexist` toggle, and custom incompatibility pairs.
-  - **Dev Configuration Screen** (`ProgressionDevScreen`) and `/swampprogression` command (`ProgressionCommand`) persisted to `config/swampwanderer-progression.json`.
-  - Bundled Ukrainian localization (`uk_ua.json`) for SwampWanderer UI/tooltips, Epic Fight, and Weapons of Miracles skills, plus `en_us.json` parity.
-  - Documented modpack dependency changes in `docs/MODPACK_MODS.md` (`WeaponsOfMiracles-2.0.178`, `Controlling-19.0.7`, `Searchables-1.0.2`, removal of `epicfight-skilltree`).
+- **Queen Bee Boss Model (`queen_bee.geo.json`, `queen_bee.png`, `queen_bee.animation.json`, `scripts/build_queen_bee_model.py`)**:
+  - `128×128` Forest Dryad / Queen Bee boss rig (`26` bones, `70` cubes) with squarer `12×11` concept-matched face, tree-branch horns with glowing sparks and hanging honeycomb lanterns, fire-singed right wing pair (zero floating pixels), jaw-length bob haircut, seamless neck joint, harmonized woodland-emerald `128×128` textures, and non-clipping 3-layer A-line skirt animations.
+- **RPG Specializations, Magic, Quen, Dodge & Location Barrier (PR #3–#5 by `@KostiaPohvalennij`)**:
+  - **Black-Gold Inventory & Theme System** (`InventoryTabsHandler`, `InventoryThemeConfig`, `InventoryThemeScreen`, `InventoryScreenMixin`, `SwampJeiPlugin`).
+  - **Specialization Constellation** (`SpecializationType`, `WeaponMastery`): `4` base classes (*Warrior*, *Duelist*, *Mage*, *Battle Mage*) and `6` subclasses (*Berserk*, *Tank*, *Assassin* 10-perk stealth rework, *Alchemist*, *Elemental Mage*, *Healer*) with synergy multipliers and `64×64` vector icons.
+  - **Scroll-Unlocked Magic & Radial Menu** (`IronsSpellbooksCompat`, `SpellRadialScreen`) + **Quen Shield** (`QuenShieldEffect`, `QuenRenderer`, NBT persistence) + class-based **GoW / Ender Step Dodge**.
+  - **Twin Fangs Vine Grapple & Test Dummies** (`VineFangProjectileEntity`, `TestDummyEntity`, `SoulXpShardItem`).
+  - **Location Barrier System** (`LocationBarrierBlock`, `LocationBarrierWandItem`, `LocationBarrierCollisionMixin` full-Y column collision, `LocationBarrierColorScreen`).
+- **Google Antigravity Harness, Skills, Hooks & Logging Compliance**:
+  - Added shared logging and deterministic exit-code module (`scripts/log_utils.py` → `build/logs/hooks.jsonl`, `build/logs/build.log`, exit codes `0/1/2/3`).
+  - Expanded `.agents/hooks.json` and `scripts/validate_json_hook.py` across `PreToolUse` (JSON/BOM/manifest schema/`[0,128]` UV validation + PowerShell `-Encoding UTF8` BOM blocker + animation overwrite guard), `PostToolUse` (tool failure telemetry), and a `<0.2s` `Stop` integrity gate with `continuationActive` loop protection.
+  - Added focused `.agents/skills/geckolib-blockbench-pipeline/` skill and upgraded `.agents/skills/build-and-deploy/` with `--help` black-box CLIs, mutual negative triggers, compile-time AccessTransformer support (`build/at_classes`), and dynamic verification of all 6 `128×128` GeckoLib geometries in `verify_128_jar.py`.
+- **Custom Progression & Stats System (`com.swampwanderer.progression`, `com.swampwanderer.client`, `EpicFightSkillBridge`, PR #2)**:
+  - Full-screen FTB Quests-inspired progression UI, passive stats, active Epic Fight & Weapons of Miracles skill tree (`34` skills), interactive tree editor (`✎`), `/swampprogression` dev config, and Ukrainian/English localizations.
 
 ### Fixed
-- Guarded `EpicFightClientCompat` against null joint poses and singular `OpenMatrix4f` matrices to prevent client render crashes.
+- Guarded `EpicFightClientCompat` against null joint poses and singular `OpenMatrix4f` matrices, and isolated client-only boss/UI handlers (`ClientBossEvents`, `SwampWandererClientEvents`) for dedicated-server safety (PR #2, PR #4).
+- Upgraded `Lotus Explosive Bud` (`explosive_bud`) to `128×128` larger silhouette and refined `Forgotten Swamp Wanderer` weeping-blood bark mask gradient and extended skill telegraph timings.
 
 ### Changed
-- Rebalanced **Forgotten Swamp Wanderer** skill cooldowns, post-Phase-2 transition window (`20 → 60` ticks), `SAKURA_BLOOM` restriction to Phase 2, and cooldown-aware `triggerRangedPunish` / `triggerComboBreaker` (PR #1 by `@KostiaPohvalennij`).
-- Rebalanced **Explosive Lotus Bud** (`ExplosiveBudEntity`): reduced detonation magic damage (`35 → 25`) and fuse duration (`120 → 100` ticks) (PR #1).
-- Ported boss dual-blade animations (`idle_phase2`, `walk_phase1`, `run_phase2`, `twin_combo_1..4`) onto the Epic Fight player biped rig, added extended `MultiOBBCollider`, `OFF_HAND` `auto2`, dual-hand `auto3` phase, and updated weapon grip transforms and trail bounds (PR #1).
-- Protected ported Epic Fight animations in `scripts/generate_twin_fangs_anims.py` against accidental overwrite without `--force`.
+- Rebalanced **Forgotten Swamp Wanderer** skill cooldowns, Phase-2 transition window (`20 → 60` ticks), `SAKURA_BLOOM` Phase-2 restriction, and **Explosive Lotus Bud** damage (`35 → 25`) / fuse (`120 → 100` ticks) (PR #1).
+- Ported boss dual-blade animations onto the Epic Fight player biped rig (`twin_fangs_*`) and guarded `scripts/generate_twin_fangs_anims.py` behind `--force` (PR #1).
 
 ## [1.0.0] - 2026-12-07
 

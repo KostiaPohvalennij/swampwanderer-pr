@@ -1,5 +1,6 @@
 {
-  "json-asset-validator": {
+  "json-and-config-guard": {
+    "enabled": true,
     "PreToolUse": [
       {
         "matcher": "write_file|edit_file",
@@ -10,6 +11,46 @@
             "timeout": 5
           }
         ]
+      }
+    ]
+  },
+  "powershell-bom-and-anim-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ../scripts/validate_json_hook.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "tool-error-observer": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ../scripts/validate_json_hook.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "fast-asset-stop-gate": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python ../scripts/validate_json_hook.py",
+        "timeout": 5
       }
     ]
   }

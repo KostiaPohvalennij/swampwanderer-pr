@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import shutil
@@ -6,9 +7,13 @@ import subprocess
 import sys
 import zipfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS_DIR = os.path.join(ROOT, "scripts")
-CFG = json.load(open(os.path.join(SCRIPTS_DIR, "project_config.json"), encoding="utf-8"))
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from log_utils import EXIT_COMPILE_ERROR, ROOT, BuildLogger
+
+log = BuildLogger("build_refactor")
 
 
 def _patch_class_field_flags(data: bytes, target_fields: dict) -> bytes:
@@ -71,7 +76,6 @@ def prepare_compile_at_dir(at_dir: str, neoforge_client_jar: str) -> None:
         shutil.rmtree(at_dir)
     os.makedirs(at_dir, exist_ok=True)
 
-    # 1. Compile-time-only @Nullable stub if org.jetbrains:annotations is not in Prism libraries
     stub_src = os.path.join(at_dir, "org", "jetbrains", "annotations", "Nullable.java")
     os.makedirs(os.path.dirname(stub_src), exist_ok=True)
     with open(stub_src, "w", encoding="utf-8") as f:
@@ -80,15 +84,16 @@ def prepare_compile_at_dir(at_dir: str, neoforge_client_jar: str) -> None:
             "import java.lang.annotation.*;\n"
             "@Retention(RetentionPolicy.CLASS)\n"
             "@Target({ElementType.METHOD, ElementType.FIELD, ElementType.PARAMETER, ElementType.LOCAL_VARIABLE, ElementType.TYPE_USE})\n"
-            "public @interface Nullable { String value() default \"\"; }\n"
+            'public @interface Nullable { String value() default ""; }\n'
         )
-    subprocess.run(["javac", "-d", at_dir, stub_src], check=True)
+    res = subprocess.run(["javac", "-d", at_dir, stub_src], capture_output=True, text=True)
+    if res.returncode != 0:
+        log.fail(f"Failed to compile @Nullable stub:\n{res.stderr}", EXIT_COMPILE_ERROR)
     os.remove(stub_src)
 
-    # 2. Apply META-INF/accesstransformer.cfg field flags to Slot & AbstractContainerScreen
     patches = {
         "net/minecraft/world/inventory/Slot.class": {
-            "x": (0x0016, 0x0001),  # clear protected/private/final, set public
+            "x": (0x0016, 0x0001),
             "y": (0x0016, 0x0001),
         },
         "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.class": {
@@ -107,65 +112,92 @@ def prepare_compile_at_dir(at_dir: str, neoforge_client_jar: str) -> None:
                 out_f.write(patched)
 
 
-src_root = os.path.join(ROOT, "src", "main", "java")
-out_dir = os.path.join(ROOT, "build", "classes")
-if os.path.exists(out_dir):
-    shutil.rmtree(out_dir)
-os.makedirs(out_dir, exist_ok=True)
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Compile SwampWanderer Java 21 sources against NeoForge 21.1.268 + compile-time AccessTransformers."
+    )
+    parser.parse_args()
 
-at_dir = os.path.join(ROOT, "build", "at_classes")
-prepare_compile_at_dir(at_dir, CFG["neoforge_client_jar"])
+    cfg_path = os.path.join(SCRIPT_DIR, "project_config.json")
+    try:
+        with open(cfg_path, encoding="utf-8") as cf:
+            cfg = json.load(cf)
+    except Exception as ex:
+        log.fail(f"Failed to load {cfg_path}: {ex}", EXIT_COMPILE_ERROR)
 
-cp_file = os.path.join(SCRIPTS_DIR, "javac_classpath.txt")
-cp_entries = [
-    at_dir.replace("\\", "/"),
-    CFG["neoforge_client_jar"],
-    CFG["neoforge_universal_jar"],
-]
-with open(cp_file, encoding="utf-8") as f:
-    for line in f:
-        p = line.strip()
-        if p and p not in cp_entries:
-            cp_entries.append(p)
+    src_root = os.path.join(ROOT, "src", "main", "java")
+    out_dir = os.path.join(ROOT, "build", "classes")
+    if os.path.exists(out_dir):
+        shutil.rmtree(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
 
-missing_cp = [p for p in cp_entries if not os.path.exists(p)]
-if missing_cp:
-    print("ERROR: Missing classpath JARs:", file=sys.stderr)
-    for m in missing_cp:
-        print(f"  - {m}", file=sys.stderr)
-    sys.exit(1)
+    if not os.path.isfile(cfg["neoforge_client_jar"]):
+        log.fail(f"Missing neoforge_client_jar: {cfg['neoforge_client_jar']}", EXIT_COMPILE_ERROR)
 
-sources = []
-for r, _, fs in os.walk(src_root):
-    for fn in sorted(fs):
-        if fn.endswith(".java"):
-            sources.append(os.path.join(r, fn).replace("\\", "/"))
-sources.sort()
+    at_dir = os.path.join(ROOT, "build", "at_classes")
+    try:
+        prepare_compile_at_dir(at_dir, cfg["neoforge_client_jar"])
+    except Exception as ex:
+        log.fail(f"AccessTransformer compile preparation failed: {ex}", EXIT_COMPILE_ERROR)
 
-args_path = os.path.join(ROOT, "build", "javac_args.txt")
-args = [
-    "-proc:none",
-    "-encoding", "UTF-8",
-    "-cp", f'"{";".join(cp_entries)}"',
-    "-d", f'"{out_dir.replace(os.sep, "/")}"',
-] + [f'"{s}"' for s in sources]
+    cp_file = os.path.join(SCRIPT_DIR, "javac_classpath.txt")
+    cp_entries = [
+        at_dir.replace("\\", "/"),
+        cfg["neoforge_client_jar"],
+        cfg["neoforge_universal_jar"],
+    ]
+    try:
+        with open(cp_file, encoding="utf-8") as f:
+            for line in f:
+                p = line.strip()
+                if p and p not in cp_entries:
+                    cp_entries.append(p)
+    except Exception as ex:
+        log.fail(f"Failed to read {cp_file}: {ex}", EXIT_COMPILE_ERROR)
 
-with open(args_path, "w", encoding="utf-8") as f:
-    f.write("\n".join(args) + "\n")
+    missing_cp = [p for p in cp_entries if not os.path.exists(p)]
+    if missing_cp:
+        details = "\n".join(f"  - {m}" for m in missing_cp)
+        log.fail(f"Missing classpath entries in javac_classpath.txt / project_config.json:\n{details}", EXIT_COMPILE_ERROR)
 
-res = subprocess.run(["javac", f"@{args_path}"], capture_output=True, text=True)
-print("JAVAC_EXIT:", res.returncode)
-if res.stdout:
-    print("STDOUT:\n", res.stdout)
-if res.stderr:
-    print("STDERR:\n", res.stderr)
+    sources = []
+    for r, _, fs in os.walk(src_root):
+        for fn in sorted(fs):
+            if fn.endswith(".java"):
+                sources.append(os.path.join(r, fn).replace("\\", "/"))
+    sources.sort()
 
-if res.returncode != 0:
-    sys.exit(res.returncode)
+    args_path = os.path.join(ROOT, "build", "javac_args.txt")
+    args = [
+        "-proc:none",
+        "-encoding", "UTF-8",
+        "-cp", f'"{";".join(cp_entries)}"',
+        "-d", f'"{out_dir.replace(os.sep, "/")}"',
+    ] + [f'"{s}"' for s in sources]
 
-classes = []
-for r, _, fs in os.walk(out_dir):
-    for fn in fs:
-        if fn.endswith(".class"):
-            classes.append(os.path.relpath(os.path.join(r, fn), out_dir))
-print(f"Compiled {len(classes)} class files from {len(sources)} Java sources.")
+    with open(args_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(args) + "\n")
+
+    res = subprocess.run(["javac", f"@{args_path}"], capture_output=True, text=True)
+    log.info(f"JAVAC_EXIT: {res.returncode}")
+    if res.stdout.strip():
+        log.info(res.stdout.strip())
+    if res.stderr.strip():
+        if res.returncode != 0:
+            log.error(f"javac compilation failed:\n{res.stderr.strip()}")
+        else:
+            log.warn(f"javac compiler warnings:\n{res.stderr.strip()}")
+
+    if res.returncode != 0:
+        sys.exit(EXIT_COMPILE_ERROR)
+
+    classes = []
+    for r, _, fs in os.walk(out_dir):
+        for fn in fs:
+            if fn.endswith(".class"):
+                classes.append(os.path.relpath(os.path.join(r, fn), out_dir))
+    log.info(f"Compiled {len(classes)} class files from {len(sources)} Java sources.")
+
+
+if __name__ == "__main__":
+    main()

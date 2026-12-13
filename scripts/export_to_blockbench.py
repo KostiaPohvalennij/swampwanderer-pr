@@ -1,10 +1,18 @@
+import argparse
 import base64
 import json
 import os
 import struct
+import sys
 import uuid
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from log_utils import EXIT_VERIFY_ERROR, ROOT, BuildLogger
+
+log = BuildLogger("export_to_blockbench")
 
 
 def det_uuid(seed: str) -> str:
@@ -241,37 +249,62 @@ def build_bbmodel(name: str, geo_path: str, tex_path: str, anim_path: str, out_p
         "animations": bb_animations,
     }
 
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(bbmodel, f, separators=(",", ":"))
-    print(f"Exported {out_path}: {len(groups)} bones, {len(elements)} cubes, {len(bb_animations)} animations ({tw}x{th})")
+    log.info(f"Exported {out_path}: {len(groups)} bones, {len(elements)} cubes, {len(bb_animations)} animations ({tw}x{th})")
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Convert GeckoLib 128x128 .geo.json + .png + .animation.json assets into Blockbench 5.0 .bbmodel files."
+    )
+    parser.add_argument(
+        "--model",
+        choices=("all", "forgotten_swamp_wanderer", "explosive_bud", "queen_bee"),
+        default="all",
+        help="Export a single entity model or all entity models (default: all)",
+    )
+    args = parser.parse_args()
+
     res = os.path.join(ROOT, "src", "main", "resources", "assets", "swampwanderer")
     bb_dir = os.path.join(ROOT, "bbmodels")
-    build_bbmodel(
-        name="forgotten_swamp_wanderer",
-        geo_path=os.path.join(res, "geo", "entity", "forgotten_swamp_wanderer.geo.json"),
-        tex_path=os.path.join(res, "textures", "entity", "forgotten_swamp_wanderer.png"),
-        anim_path=os.path.join(res, "animations", "entity", "forgotten_swamp_wanderer.animation.json"),
-        out_path=os.path.join(bb_dir, "forgotten_swamp_wanderer_all_anims.bbmodel"),
-    )
-    build_bbmodel(
-        name="explosive_bud",
-        geo_path=os.path.join(res, "geo", "entity", "explosive_bud.geo.json"),
-        tex_path=os.path.join(res, "textures", "entity", "explosive_bud.png"),
-        anim_path=os.path.join(res, "animations", "entity", "explosive_bud.animation.json"),
-        out_path=os.path.join(bb_dir, "explosive_bud_all_anims.bbmodel"),
-    )
-    queen_geo = os.path.join(res, "geo", "entity", "queen_bee.geo.json")
-    if os.path.exists(queen_geo):
-        build_bbmodel(
-            name="queen_bee",
-            geo_path=queen_geo,
-            tex_path=os.path.join(res, "textures", "entity", "queen_bee.png"),
-            anim_path=os.path.join(res, "animations", "entity", "queen_bee.animation.json"),
-            out_path=os.path.join(bb_dir, "queen_bee_all_anims.bbmodel"),
-        )
+    specs = [
+        (
+            "forgotten_swamp_wanderer",
+            os.path.join(res, "geo", "entity", "forgotten_swamp_wanderer.geo.json"),
+            os.path.join(res, "textures", "entity", "forgotten_swamp_wanderer.png"),
+            os.path.join(res, "animations", "entity", "forgotten_swamp_wanderer.animation.json"),
+            os.path.join(bb_dir, "forgotten_swamp_wanderer_all_anims.bbmodel"),
+        ),
+        (
+            "explosive_bud",
+            os.path.join(res, "geo", "entity", "explosive_bud.geo.json"),
+            os.path.join(res, "textures", "entity", "explosive_bud.png"),
+            os.path.join(res, "animations", "entity", "explosive_bud.animation.json"),
+            os.path.join(bb_dir, "explosive_bud_all_anims.bbmodel"),
+        ),
+        (
+            "queen_bee",
+            os.path.join(res, "geo", "entity", "queen_bee.geo.json"),
+            os.path.join(res, "textures", "entity", "queen_bee.png"),
+            os.path.join(res, "animations", "entity", "queen_bee.animation.json"),
+            os.path.join(bb_dir, "queen_bee_all_anims.bbmodel"),
+        ),
+    ]
+    try:
+        for mname, geo_p, tex_p, anim_p, out_p in specs:
+            if args.model not in ("all", mname):
+                continue
+            if not os.path.exists(geo_p):
+                if args.model == mname:
+                    log.fail(f"Missing geometry file: {geo_p}", EXIT_VERIFY_ERROR)
+                continue
+            build_bbmodel(name=mname, geo_path=geo_p, tex_path=tex_p, anim_path=anim_p, out_path=out_p)
+    except SystemExit:
+        raise
+    except Exception as ex:
+        log.fail(f"Blockbench .bbmodel export failed: {ex}", EXIT_VERIFY_ERROR)
 
 
 if __name__ == "__main__":

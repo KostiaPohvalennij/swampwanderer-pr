@@ -1,35 +1,60 @@
 ---
 name: build-and-deploy
-description: Compiles Swamp Wanderer Java sources, optionally regenerates 128x128 textures or Epic Fight animations, packages the NeoForge 1.21.1 JAR, verifies it before deployment, deploys to PrismLauncher and vst_modpack (3).zip, and verifies synced targets. Do NOT use for general Minecraft gameplay questions or editing external mods like Weapons of Miracles.
+description: >-
+  Compiles SwampWanderer Java 21 sources with compile-time AccessTransformers, packages the NeoForge 1.21.1 JAR,
+  verifies all 128x128 GeckoLib textures/UVs/JSONs before deployment, deploys to PrismLauncher and vst_modpack (3).zip,
+  and verifies SHA-256 parity. Use when compiling Java code, validating the packaged JAR, or deploying to the modpack.
+  Don't use for 3D modeling, UV texture painting, or .bbmodel export without building the JAR (use the
+  geckolib-blockbench-pipeline skill instead), and don't use for general Minecraft gameplay questions or editing
+  third-party mod JARs.
 ---
 
 # Build & Deploy Workflow (`swampwanderer`)
 
-Use this skill when modifying `src/main/java/`, `src/main/resources/`, or `scripts/` inside `swampwanderer`.
+Use this skill whenever compiling `src/main/java/`, validating `src/main/resources/`, or deploying the packaged NeoForge `1.21.1` mod JAR.
 
-## Prerequisites
-- **Java 21 JDK** (`javac` available in `PATH`).
-- **Python 3.10+** available as `python`.
-- **Local libraries & targets** configured in [project_config.json](./../../../scripts/project_config.json) and [javac_classpath.txt](./../../../scripts/javac_classpath.txt) (PrismLauncher NeoForge `21.1.268` + GeckoLib + Curios + Epic Fight JARs).
+## Black-Box CLI Execution
 
-## Quick Runbook
-1. **Standard full build, pre-deploy verification, deploy, and post-deploy check:**
+Treat the pipeline scripts in `scripts/` as black-box tools — run `--help` first rather than reading their full Python source into context:
+
+```powershell
+python scripts/build_all.py --help
+```
+
+### Common Commands (Windows PowerShell 5.1 — separate commands with `;`, never `&&`)
+
+1. **Fast local build, pre-deploy check, and PrismLauncher deploy (skipping large ZIP rewrite):**
+   ```powershell
+   python scripts/build_all.py --skip-zip
+   ```
+2. **Full release build, pre-deploy check, PrismLauncher + distribution ZIP deploy, and SHA-256 parity check:**
    ```powershell
    python scripts/build_all.py
    ```
-   Optional flags:
-   - `--regen-textures` — regenerate `128×128` textures via [upgrade_textures_128.py](./../../../scripts/upgrade_textures_128.py)
-   - `--skip-zip` — skip rewriting `vst_modpack (3).zip` during rapid local testing in PrismLauncher
-   - *(Note: Epic Fight dual-blade animations are ported from the boss rig; legacy `--regen-anims` is guarded and requires `--force` directly on `generate_twin_fangs_anims.py`.)*
-2. **Verify `JAVAC_EXIT: 0`**, pre-deploy `verify_128_jar.py --jar-only` pass, identical SHA-256 across all deployment targets, and final `verify_128_jar.py` pass.
+3. **Verify existing JAR and synced targets without recompiling:**
+   ```powershell
+   python scripts/build_all.py --verify-only
+   ```
 
-## Decision Tree / Troubleshooting
-- **`javac` fails (`JAVAC_EXIT != 0`)**: fix compilation error in `src/main/java/` or check missing dependency in `scripts/javac_classpath.txt`. Deployment does not run.
-- **`verify_128_jar.py --jar-only` fails**: fix UV bounds `[0, 128]`, PNG dimensions, or invalid JSON in `src/main/resources/`. Deployment is blocked automatically.
-- **Deploy target directory missing**: `package_refactor.py --deploy-only` logs a warning for missing directories and raises `RuntimeError` if any copied target fails SHA-256 verification.
+*(Note: Epic Fight dual-blade animations are ported from the boss rig; `generate_twin_fangs_anims.py` is blocked both in CLI and via `PreToolUse` hook unless `--force` is explicitly passed after user confirmation.)*
 
-## Rollback
-- Before modifying `vst_modpack (3).zip`, `package_refactor.py` automatically creates `<modpack_zip>.bak`. To roll back the distribution archive, replace `vst_modpack (3).zip` with `vst_modpack (3).zip.bak`.
+## Success Criteria
 
-## Reference
-- Deployment paths, modpack targets, and asset layout: [deploy-targets.md](./references/deploy-targets.md)
+Verify all four checkpoints in command output (and `build/logs/build.log` if diagnosing):
+1. `JAVAC_EXIT: 0` (`build_refactor.py` applies `META-INF/accesstransformer.cfg` into `build/at_classes` for compile-time visibility).
+2. Pre-deploy `OK JAR ... -> sha256=..., geos=6` (`verify_128_jar.py --jar-only` passes before any target is touched).
+3. `Synced -> ...` across configured PrismLauncher targets (and `.bak` + `Synced ZIP -> ...` when `--skip-zip` is omitted).
+4. Post-deploy `OK JAR` with identical SHA-256 hash across root JAR, PrismLauncher, and ZIP entry.
+
+## Decision Tree & Error Recovery
+
+| Exit Code | Failure Stage | Action |
+| :--- | :--- | :--- |
+| **`1`** (`EXIT_COMPILE_ERROR`) | `javac` or classpath / AT setup | Inspect `stderr` or `build/logs/build.log`. Fix Java syntax/type error in `src/main/java/` or missing JAR path in `scripts/javac_classpath.txt`. Deployment was not started. |
+| **`2`** (`EXIT_VERIFY_ERROR`) | `verify_128_jar.py` or `hooks.json` schema | Inspect `stderr`: fix UV out of `[0, 128]`, non-`128×128` PNG, UTF-8 BOM (`EF BB BF`), invalid JSON, or missing required class. Deployment was blocked before touching PrismLauncher. |
+| **`3`** (`EXIT_DEPLOY_ERROR`) | Packaging or target copy / ZIP sync | Close running Minecraft/PrismLauncher file locks and retry, or restore `vst_modpack (3).zip` from `vst_modpack (3).zip.bak`. |
+
+## References (Read on Demand)
+
+- Deployment paths, PrismLauncher modpack dependencies, and compile-time AT layout: [deploy-targets.md](./references/deploy-targets.md)
+- Detailed exit codes, log file locations (`build/logs/`), and recovery runbook: [error-codes.md](./references/error-codes.md)

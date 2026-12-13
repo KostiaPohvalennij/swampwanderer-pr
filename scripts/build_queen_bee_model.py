@@ -1741,9 +1741,11 @@ def scale_geo_uvs_2x(bones):
         for c in b.get("cubes", []):
             uv = c.get("uv")
             if isinstance(uv, dict):
-                for fd in uv.values():
-                    fd["uv"] = [fd["uv"][0] * 2, fd["uv"][1] * 2]
-                    fd["uv_size"] = [fd["uv_size"][0] * 2, fd["uv_size"][1] * 2]
+                for k, fd in list(uv.items()):
+                    uv[k] = {
+                        "uv": [fd["uv"][0] * 2, fd["uv"][1] * 2],
+                        "uv_size": [fd["uv_size"][0] * 2, fd["uv_size"][1] * 2],
+                    }
 
 
 def save_geo(bones):

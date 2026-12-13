@@ -1,0 +1,16 @@
+{
+  "name": "ponytail",
+  "displayName": "Ponytail",
+  "description": "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.",
+  "author": {
+    "name": "Dietrich Gebert",
+    "url": "https://github.com/DietrichGebert"
+  },
+  "repository": "https://github.com/DietrichGebert/ponytail",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Run /ponytail-review on my current changes",
+    "Run /ponytail-audit on this repository",
+    "Run /ponytail-debt to list deferred shortcuts"
+  ]
+}
