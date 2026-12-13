@@ -81,6 +81,12 @@ public final class ProgressionEvents {
             if (data.getQuenShieldHp() > 0.0f && !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
                 data.setQuenShieldHp(0.0f);
             }
+            if (player.tickCount % 80 == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
+                float regen = SpecializationType.getHealerRegenAmount(data.getBaseClass(), data.getSubclass());
+                if (regen > 0.0f) {
+                    player.heal(regen);
+                }
+            }
         }
     }
 
@@ -93,7 +99,8 @@ public final class ProgressionEvents {
         ProgressionConfig config = ProgressionConfigManager.get();
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
         ProgressionConfig.PassiveRule ccRule = config.getPassiveRule(PassiveStat.CRIT_CHANCE);
-        double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), data.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel());
+        double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), data.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel())
+            + SpecializationType.getExtraCritChance(data.getBaseClass(), data.getSubclass());
         if (!event.isCriticalHit() && critChance > 0.0 && player.getRandom().nextDouble() * 100.0 < critChance) {
             event.setCriticalHit(true);
         }
@@ -113,7 +120,8 @@ public final class ProgressionEvents {
                 ProgressionConfig config = ProgressionConfigManager.get();
                 PlayerProgressionData atkData = attacker.getData(ProgressionAttachments.PLAYER_PROGRESSION);
                 ProgressionConfig.PassiveRule ccRule = config.getPassiveRule(PassiveStat.CRIT_CHANCE);
-                double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), atkData.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel());
+                double critChance = PassiveStat.cumulativeBonus(PassiveStat.CRIT_CHANCE, ccRule.perLevel(), atkData.getPassiveRank(PassiveStat.CRIT_CHANCE), ccRule.maxLevel())
+                    + SpecializationType.getExtraCritChance(atkData.getBaseClass(), atkData.getSubclass());
                 if (critChance > 0.0 && attacker.getRandom().nextDouble() * 100.0 < critChance) {
                     event.setAmount(event.getAmount() * 2.0f);
                     if (event.getEntity().level() instanceof ServerLevel srv) {

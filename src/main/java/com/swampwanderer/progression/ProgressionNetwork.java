@@ -351,6 +351,42 @@ public final class ProgressionNetwork {
                 }
             })
         );
+        registrar.playToServer(
+            SelectSpecializationPayload.TYPE,
+            SelectSpecializationPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    SpecializationType.BaseClass base = SpecializationType.BaseClass.byId(payload.baseId());
+                    SpecializationType.Subclass sub = SpecializationType.Subclass.byId(payload.subclassId());
+                    if (base != null && sub != null && !SpecializationType.isCompatible(base, sub)) {
+                        return;
+                    }
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    data.setBaseClass(base);
+                    data.setSubclass(sub);
+                    ProgressionConfigManager.applyToPlayer(serverPlayer);
+                    syncTo(serverPlayer);
+                }
+            })
+        );
+    }
+
+    public record SelectSpecializationPayload(String baseId, String subclassId) implements CustomPacketPayload {
+        public static final Type<SelectSpecializationPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "select_specialization"));
+
+        public static final StreamCodec<ByteBuf, SelectSpecializationPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8,
+            SelectSpecializationPayload::baseId,
+            ByteBufCodecs.STRING_UTF8,
+            SelectSpecializationPayload::subclassId,
+            SelectSpecializationPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     public record SetLocationBarrierColorPayload(BlockPos pos, int rgb, boolean connected) implements CustomPacketPayload {

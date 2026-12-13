@@ -3,6 +3,7 @@ package com.swampwanderer.client;
 import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.PlayerProgressionData;
 import com.swampwanderer.progression.ProgressionConfig;
+import com.swampwanderer.progression.SpecializationType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -107,6 +108,14 @@ public final class ProgressionClientState {
         if (max > 0) {
             DATA.setSelectedSpellSlot(Math.floorMod(slot, max));
         }
+    }
+
+    public static SpecializationType.BaseClass getBaseClass() {
+        return DATA.getBaseClass();
+    }
+
+    public static SpecializationType.Subclass getSubclass() {
+        return DATA.getSubclass();
     }
 
     public static int getUnlockedExtraBagSlots() {

@@ -18,7 +18,11 @@ import com.swampwanderer.progression.ProgressionNetwork;
 import com.swampwanderer.progression.ProgressionNetwork.ActiveSkillActionPayload;
 import com.swampwanderer.progression.ProgressionNetwork.EquipBuiltInSpellPayload;
 import com.swampwanderer.progression.ProgressionNetwork.SaveDevConfigPayload;
+import com.swampwanderer.progression.ProgressionNetwork.SelectSpecializationPayload;
 import com.swampwanderer.progression.ProgressionNetwork.UpgradePassivePayload;
+import com.swampwanderer.progression.SpecializationType;
+import com.swampwanderer.progression.SpecializationType.BaseClass;
+import com.swampwanderer.progression.SpecializationType.Subclass;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -975,21 +979,306 @@ public class ProgressionScreen extends Screen {
         int y1 = this.canvasY;
         int w = this.canvasW;
         int h = this.canvasH;
-        ProgressionUi.drawPanelFrame(g, x1, y1, w, h);
-        g.drawCenteredString(
-            this.font,
-            ProgressionLocalization.tr("tab.swampwanderer.specialization"),
-            x1 + w / 2,
-            y1 + 10,
-            0xFFD4AF37
+        int infoW = Math.min(182, Math.max(146, w / 3));
+        int graphW = w - infoW - 6;
+
+        ProgressionUi.drawPanelFrame(g, x1, y1, graphW, h);
+        ProgressionUi.drawPanelFrame(g, x1 + graphW + 6, y1, infoW, h);
+
+        BaseClass curBase = ProgressionClientState.getBaseClass();
+        Subclass curSub = ProgressionClientState.getSubclass();
+
+        int cx = x1 + graphW / 2;
+        int cy = y1 + h / 2 + 4;
+        float scale = Math.min(1.0f, Math.min((graphW - 60) / 310.0f, (h - 48) / 210.0f));
+
+        // 1) Draw valid 3-of-4 connections between Base Classes and Subclasses
+        for (BaseClass base : BaseClass.values()) {
+            int bx = cx + Math.round(base.layoutX() * scale);
+            int by = cy + Math.round(base.layoutY() * scale);
+            for (Subclass sub : Subclass.values()) {
+                if (!SpecializationType.isCompatible(base, sub)) {
+                    continue;
+                }
+                int sx = cx + Math.round(sub.layoutX() * scale);
+                int sy = cy + Math.round(sub.layoutY() * scale);
+                boolean activePair = curBase == base && curSub == sub;
+                boolean related = (curBase == base && curSub == null) || (curSub == sub && curBase == null) || curBase == base || curSub == sub;
+                int lineCol = activePair
+                    ? InventoryThemeConfig.accent()
+                    : (related ? 0x66C8CEDE : 0x26586070);
+                drawSpecLine(g, bx, by, sx, sy, lineCol, activePair ? 2 : 1);
+            }
+        }
+
+        // 2) Draw 4 Base Class hollow rings in the center
+        int baseRadius = Math.max(11, Math.round(14 * scale));
+        for (BaseClass base : BaseClass.values()) {
+            int bx = cx + Math.round(base.layoutX() * scale);
+            int by = cy + Math.round(base.layoutY() * scale);
+            boolean selected = curBase == base;
+            boolean compatible = curSub == null || SpecializationType.isCompatible(base, curSub);
+            boolean hov = !this.pickerOpen && !this.chaptersOpen
+                && ((mouseX - bx) * (mouseX - bx) + (mouseY - by) * (mouseY - by)) <= (baseRadius + 3) * (baseRadius + 3);
+
+            if (selected) {
+                drawFilledCircle(g, bx, by, baseRadius + 4, InventoryThemeConfig.accentSoft(0x55));
+            } else if (hov) {
+                drawFilledCircle(g, bx, by, baseRadius + 3, 0x38FFFFFF);
+            }
+            drawFilledCircle(g, bx, by, baseRadius - 2, selected ? 0xFF1A1B24 : 0xFF0A0A0F);
+            int ringCol = compatible ? base.ringColor() : dimArgb(base.ringColor(), 0.40f);
+            drawCircleRing(g, bx, by, baseRadius, 3, selected ? InventoryThemeConfig.accent() : ringCol);
+            if (selected) {
+                drawCircleRing(g, bx, by, baseRadius - 2, 1, base.ringColor());
+            }
+
+            ResourceLocation baseTex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_base_" + base.id() + ".png");
+            int bIcon = Math.max(12, Math.round(baseRadius * 1.25f));
+            if (!compatible) {
+                g.setColor(0.45f, 0.45f, 0.50f, 1.0f);
+            }
+            g.blit(baseTex, bx - bIcon / 2, by - bIcon / 2, bIcon, bIcon, 0.0f, 0.0f, 64, 64, 64, 64);
+            g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+            Component lbl = ProgressionLocalization.tr(base.titleKey());
+            g.drawCenteredString(this.font, lbl, bx, by + baseRadius + 3, selected ? InventoryThemeConfig.text() : 0xFFB8BCC8);
+
+            if (hov) {
+                this.hoverHints.add(new HoverHint(
+                    bx - baseRadius, by - baseRadius, baseRadius * 2, baseRadius * 2,
+                    ProgressionLocalization.tr(base.descKey())
+                ));
+            }
+            this.customClicks.add(new UiClick(bx - baseRadius - 2, by - baseRadius - 2, baseRadius * 2 + 4, baseRadius * 2 + 4, () -> {
+                if (this.chaptersOpen) return;
+                BaseClass nextBase = (curBase == base) ? null : base;
+                Subclass nextSub = (nextBase != null && curSub != null && !SpecializationType.isCompatible(nextBase, curSub))
+                    ? null
+                    : curSub;
+                PacketDistributor.sendToServer(new SelectSpecializationPayload(
+                    nextBase == null ? "" : nextBase.id(),
+                    nextSub == null ? "" : nextSub.id()
+                ));
+            }));
+        }
+
+        // 3) Draw 6 Subclass filled circles (3 Mage left, 3 Warrior right)
+        int subRadius = Math.max(12, Math.round(16 * scale));
+        for (Subclass sub : Subclass.values()) {
+            int sx = cx + Math.round(sub.layoutX() * scale);
+            int sy = cy + Math.round(sub.layoutY() * scale);
+            boolean selected = curSub == sub;
+            boolean compatible = curBase == null || SpecializationType.isCompatible(curBase, sub);
+            boolean hov = !this.pickerOpen && !this.chaptersOpen
+                && ((mouseX - sx) * (mouseX - sx) + (mouseY - sy) * (mouseY - sy)) <= (subRadius + 3) * (subRadius + 3);
+
+            if (selected) {
+                drawFilledCircle(g, sx, sy, subRadius + 4, InventoryThemeConfig.accentSoft(0x66));
+            } else if (hov) {
+                drawFilledCircle(g, sx, sy, subRadius + 3, 0x38FFFFFF);
+            }
+            int fillCol = compatible ? sub.fillColor() : dimArgb(sub.fillColor(), 0.35f);
+            int borderCol = selected ? InventoryThemeConfig.accent() : (compatible ? sub.borderColor() : dimArgb(sub.borderColor(), 0.38f));
+            drawFilledCircle(g, sx, sy, subRadius - 2, fillCol);
+            drawCircleRing(g, sx, sy, subRadius, 2, borderCol);
+
+            ResourceLocation subTex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + sub.id() + ".png");
+            int sIcon = Math.max(12, Math.round(subRadius * 1.25f));
+            if (!compatible) {
+                g.setColor(0.45f, 0.45f, 0.50f, 1.0f);
+            }
+            g.blit(subTex, sx - sIcon / 2, sy - sIcon / 2, sIcon, sIcon, 0.0f, 0.0f, 64, 64, 64, 64);
+            g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+            Component lbl = ProgressionLocalization.tr(sub.titleKey());
+            g.drawCenteredString(this.font, lbl, sx, sy + subRadius + 3, selected ? InventoryThemeConfig.text() : (compatible ? 0xFFD0D4E0 : 0xFF6B6E7A));
+
+            if (hov) {
+                this.hoverHints.add(new HoverHint(
+                    sx - subRadius, sy - subRadius, subRadius * 2, subRadius * 2,
+                    ProgressionLocalization.tr(sub.descKey())
+                ));
+            }
+            this.customClicks.add(new UiClick(sx - subRadius - 2, sy - subRadius - 2, subRadius * 2 + 4, subRadius * 2 + 4, () -> {
+                if (this.chaptersOpen) return;
+                Subclass nextSub = (curSub == sub) ? null : sub;
+                BaseClass nextBase = (curBase != null && nextSub != null && !SpecializationType.isCompatible(curBase, nextSub))
+                    ? null
+                    : curBase;
+                PacketDistributor.sendToServer(new SelectSpecializationPayload(
+                    nextBase == null ? "" : nextBase.id(),
+                    nextSub == null ? "" : nextSub.id()
+                ));
+            }));
+        }
+
+        // 4) Right-side Synergy & Buff Info Panel
+        int ix = x1 + graphW + 14;
+        int iy = y1 + 10;
+        int iw = infoW - 16;
+        g.drawString(this.font, ProgressionLocalization.tr("tab.swampwanderer.specialization"), ix, iy, InventoryThemeConfig.text());
+        iy += 18;
+
+        String baseName = curBase != null ? ProgressionLocalization.tr(curBase.titleKey()).getString() : "—";
+        String subName = curSub != null ? ProgressionLocalization.tr(curSub.titleKey()).getString() : "—";
+        if (curBase != null) {
+            ResourceLocation bt = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_base_" + curBase.id() + ".png");
+            g.blit(bt, ix, iy - 1, 10, 10, 0.0f, 0.0f, 64, 64, 64, 64);
+            g.drawString(this.font, "Базовий: " + baseName, ix + 13, iy, curBase.ringColor());
+        } else {
+            g.drawString(this.font, "Базовий: " + baseName, ix, iy, 0xFF8C909C);
+        }
+        iy += 13;
+        if (curSub != null) {
+            ResourceLocation st = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + curSub.id() + ".png");
+            g.blit(st, ix, iy - 1, 10, 10, 0.0f, 0.0f, 64, 64, 64, 64);
+            g.drawString(this.font, "Підклас: " + subName, ix + 13, iy, curSub.fillColor());
+        } else {
+            g.drawString(this.font, "Підклас: " + subName, ix, iy, 0xFF8C909C);
+        }
+        iy += 14;
+
+        if (curBase != null && curSub != null && SpecializationType.isCompatible(curBase, curSub)) {
+            double mult = SpecializationType.synergyMultiplier(curBase, curSub);
+            g.drawString(
+                this.font,
+                String.format(Locale.ROOT, "Синергія: x%.2f", mult),
+                ix, iy,
+                InventoryThemeConfig.accent()
+            );
+            iy += 14;
+        }
+
+        g.fill(ix, iy, ix + iw, iy + 1, InventoryThemeConfig.border());
+        iy += 6;
+
+        List<String> buffs = SpecializationType.buildBuffSummaryLines(curBase, curSub);
+        if (buffs.isEmpty()) {
+            List<FormattedCharSequence> hintLines = this.font.split(
+                ProgressionLocalization.tr("screen.swampwanderer.specialization.desc"), iw
+            );
+            for (FormattedCharSequence line : hintLines) {
+                g.drawString(this.font, line, ix, iy, 0xFF9EA4B3);
+                iy += 10;
+            }
+        } else {
+            for (String buff : buffs) {
+                List<FormattedCharSequence> wrapped = this.font.split(Component.literal("• " + buff), iw);
+                for (FormattedCharSequence line : wrapped) {
+                    if (iy + 10 > y1 + h - 28) break;
+                    g.drawString(this.font, line, ix, iy, 0xFFE2E6F0);
+                    iy += 10;
+                }
+                iy += 2;
+            }
+        }
+
+        if (curBase != null || curSub != null) {
+            int btnY = y1 + h - 24;
+            ProgressionUi.drawMiniButton(g, this.font, ix, btnY, iw, 16, "Скинути", true, mouseX, mouseY, 0xFF3E292E);
+            this.customClicks.add(new UiClick(ix, btnY, iw, 16, () ->
+                PacketDistributor.sendToServer(new SelectSpecializationPayload("", ""))
+            ));
+        }
+    }
+
+    private static void drawFilledCircle(GuiGraphics g, int cx, int cy, int r, int color) {
+        if (r <= 0) return;
+        int a = (color >>> 24) & 0xFF;
+        int cr = (color >>> 16) & 0xFF;
+        int cg = (color >>> 8) & 0xFF;
+        int cb = color & 0xFF;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        org.joml.Matrix4f pose = g.pose().last().pose();
+        com.mojang.blaze3d.vertex.Tesselator tess = com.mojang.blaze3d.vertex.Tesselator.getInstance();
+        com.mojang.blaze3d.vertex.BufferBuilder buf = tess.begin(
+            com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLE_FAN,
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR
         );
-        g.drawCenteredString(
-            this.font,
-            ProgressionLocalization.tr("screen.swampwanderer.specialization.desc"),
-            x1 + w / 2,
-            y1 + h / 2 - 4,
-            0xFFB8BCC8
+        buf.addVertex(pose, cx, cy, 0.0f).setColor(cr, cg, cb, a);
+        int steps = 48;
+        for (int i = 0; i <= steps; i++) {
+            double ang = (2.0 * Math.PI * i) / steps;
+            buf.addVertex(pose, cx + (float) Math.cos(ang) * r, cy + (float) Math.sin(ang) * r, 0.0f)
+                .setColor(cr, cg, cb, a);
+        }
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buf.buildOrThrow());
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
+    }
+
+    private static void drawCircleRing(GuiGraphics g, int cx, int cy, int r, int thickness, int color) {
+        if (r <= 0 || thickness <= 0) return;
+        float inner = Math.max(0.0f, r - thickness);
+        float outer = r;
+        int a = (color >>> 24) & 0xFF;
+        int cr = (color >>> 16) & 0xFF;
+        int cg = (color >>> 8) & 0xFF;
+        int cb = color & 0xFF;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        org.joml.Matrix4f pose = g.pose().last().pose();
+        com.mojang.blaze3d.vertex.Tesselator tess = com.mojang.blaze3d.vertex.Tesselator.getInstance();
+        com.mojang.blaze3d.vertex.BufferBuilder buf = tess.begin(
+            com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLE_STRIP,
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR
         );
+        int steps = 48;
+        for (int i = 0; i <= steps; i++) {
+            double ang = (2.0 * Math.PI * i) / steps;
+            float cos = (float) Math.cos(ang);
+            float sin = (float) Math.sin(ang);
+            buf.addVertex(pose, cx + cos * outer, cy + sin * outer, 0.0f).setColor(cr, cg, cb, a);
+            buf.addVertex(pose, cx + cos * inner, cy + sin * inner, 0.0f).setColor(cr, cg, cb, a);
+        }
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buf.buildOrThrow());
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
+    }
+
+    private static void drawSpecLine(GuiGraphics g, int x0, int y0, int x1, int y1, int color, int thickness) {
+        float dx = x1 - x0;
+        float dy = y1 - y0;
+        float len = (float) Math.hypot(dx, dy);
+        if (len < 1.0E-4f) return;
+        float half = thickness * 0.5f;
+        float nx = (-dy / len) * half;
+        float ny = (dx / len) * half;
+        int a = (color >>> 24) & 0xFF;
+        int cr = (color >>> 16) & 0xFF;
+        int cg = (color >>> 8) & 0xFF;
+        int cb = color & 0xFF;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        org.joml.Matrix4f pose = g.pose().last().pose();
+        com.mojang.blaze3d.vertex.Tesselator tess = com.mojang.blaze3d.vertex.Tesselator.getInstance();
+        com.mojang.blaze3d.vertex.BufferBuilder buf = tess.begin(
+            com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR
+        );
+        buf.addVertex(pose, x0 + nx, y0 + ny, 0.0f).setColor(cr, cg, cb, a);
+        buf.addVertex(pose, x0 - nx, y0 - ny, 0.0f).setColor(cr, cg, cb, a);
+        buf.addVertex(pose, x1 - nx, y1 - ny, 0.0f).setColor(cr, cg, cb, a);
+        buf.addVertex(pose, x1 + nx, y1 + ny, 0.0f).setColor(cr, cg, cb, a);
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buf.buildOrThrow());
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
+    }
+
+    private static int dimArgb(int argb, float factor) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = Math.round(((argb >> 16) & 0xFF) * factor);
+        int g = Math.round(((argb >> 8) & 0xFF) * factor);
+        int b = Math.round((argb & 0xFF) * factor);
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private int addDrawerRow(

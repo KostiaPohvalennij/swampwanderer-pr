@@ -39,6 +39,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private static final String TAG_UNLOCKED_MAGIC_SPELLS = "UnlockedMagicSpells";
     private static final String TAG_QUEN_SHIELD_HP = "QuenShieldHp";
     private static final String TAG_QUEN_COOLDOWN_TICKS = "QuenCooldownTicks";
+    private static final String TAG_BASE_CLASS = "BaseClass";
+    private static final String TAG_SUBCLASS = "Subclass";
     public static final int BASE_SPELL_SLOTS = 2;
     public static final int MAX_SPELL_SLOTS_CAP = 12;
     public static final int EXTRA_BAG_SIZE = 54;
@@ -57,6 +59,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private int selectedSpellSlot = 0;
     private float quenShieldHp = 0.0f;
     private int quenCooldownTicks = 0;
+    private String selectedBaseClass = "";
+    private String selectedSubclass = "";
     private final NonNullList<ItemStack> extraBag = NonNullList.withSize(EXTRA_BAG_SIZE, ItemStack.EMPTY);
 
     public PlayerProgressionData() {
@@ -248,6 +252,22 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         this.selectedSpellSlot = Math.max(0, slot);
     }
 
+    public SpecializationType.BaseClass getBaseClass() {
+        return SpecializationType.BaseClass.byId(this.selectedBaseClass);
+    }
+
+    public void setBaseClass(SpecializationType.BaseClass baseClass) {
+        this.selectedBaseClass = baseClass == null ? "" : baseClass.id();
+    }
+
+    public SpecializationType.Subclass getSubclass() {
+        return SpecializationType.Subclass.byId(this.selectedSubclass);
+    }
+
+    public void setSubclass(SpecializationType.Subclass subclass) {
+        this.selectedSubclass = subclass == null ? "" : subclass.id();
+    }
+
     public float getQuenShieldHp() {
         return quenShieldHp;
     }
@@ -367,6 +387,7 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
                 }
             });
         }
+        SpecializationType.applyAttributes(player, getBaseClass(), getSubclass());
         if (player.getHealth() > player.getMaxHealth()) {
             player.setHealth(player.getMaxHealth());
         }
@@ -378,6 +399,12 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         root.putInt(TAG_PASSIVE_POINTS, passivePoints);
         root.putInt(TAG_ACTIVE_POINTS, activePoints);
         root.putInt(TAG_MAGIC_POINTS, magicPoints);
+        if (!selectedBaseClass.isEmpty()) {
+            root.putString(TAG_BASE_CLASS, selectedBaseClass);
+        }
+        if (!selectedSubclass.isEmpty()) {
+            root.putString(TAG_SUBCLASS, selectedSubclass);
+        }
 
         CompoundTag passivesTag = new CompoundTag();
         for (PassiveStat stat : PassiveStat.values()) {
@@ -558,6 +585,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         selectedSpellSlot = Math.max(0, root.getInt(TAG_SELECTED_SPELL_SLOT));
         quenShieldHp = Math.max(0.0f, root.getFloat(TAG_QUEN_SHIELD_HP));
         quenCooldownTicks = Math.max(0, root.getInt(TAG_QUEN_COOLDOWN_TICKS));
+        selectedBaseClass = root.getString(TAG_BASE_CLASS);
+        selectedSubclass = root.getString(TAG_SUBCLASS);
 
         for (int i = 0; i < extraBag.size(); i++) {
             extraBag.set(i, ItemStack.EMPTY);
