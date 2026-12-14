@@ -28,6 +28,11 @@ public final class ProgressionClientState {
         CONFIG.fromTag(configTag);
     }
 
+    public static void reset() {
+        DATA.deserializeNBT(null, new CompoundTag());
+        CONFIG.resetDefaults();
+    }
+
     public static ProgressionConfig getConfig() {
         return CONFIG;
     }
@@ -172,14 +177,6 @@ public final class ProgressionClientState {
 
     public static int getSubclassRank(SpecializationType.Subclass sub) {
         return DATA.getSubclassRank(sub);
-    }
-
-    public static SpecializationType.Subclass getBridgeSubclass() {
-        return DATA.getBridgeSubclass();
-    }
-
-    public static int getBridgeRank() {
-        return DATA.getBridgeRank();
     }
 
     public static int getUnlockedExtraBagSlots() {

@@ -1,7 +1,7 @@
 package com.swampwanderer.progression;
 
+import com.swampwanderer.compat.EpicFightSkillBridge;
 import java.util.Locale;
-import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.AxeItem;
@@ -14,10 +14,6 @@ import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.ThrowablePotionItem;
 import net.minecraft.world.item.TridentItem;
-import yesman.epicfight.world.capabilities.EpicFightCapabilities;
-import yesman.epicfight.world.capabilities.item.CapabilityItem;
-import yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories;
-import yesman.epicfight.world.capabilities.item.WeaponCategory;
 
 /**
  * Global Rule 3: Weapon Mastery.
@@ -93,45 +89,6 @@ public final class WeaponMastery {
         return MasteryResult.NEUTRAL;
     }
 
-    public static MasteryResult evaluate(
-        SpecializationType.BaseClass base,
-        SpecializationType.Subclass sub,
-        ItemStack mainHand,
-        ItemStack offHand
-    ) {
-        Set<WeaponProfile> allowed = Set.of();
-        if (sub != null && (base == null || SpecializationType.isCompatible(base, sub))) {
-            allowed = sub.profileWeapons();
-        } else if (base != null && base.isHybridMulticlass()) {
-            allowed = base.profileWeapons();
-        }
-        if (allowed.isEmpty()) {
-            return MasteryResult.NEUTRAL;
-        }
-
-        WeaponProfile mainProfile = classify(mainHand);
-        WeaponProfile offProfile = classify(offHand);
-
-        // Duelist forbids shields in offhand
-        if (base == SpecializationType.BaseClass.DUELIST && sub == null && offHand != null && offHand.getItem() instanceof ShieldItem) {
-            return new MasteryResult(MasteryStatus.MISMATCH, WeaponProfile.POLEARM_SHIELD, MISMATCH_DAMAGE_MULT, 0.0);
-        }
-
-        if (mainProfile != WeaponProfile.NONE && allowed.contains(mainProfile)) {
-            return new MasteryResult(MasteryStatus.MATCH, mainProfile, MATCH_DAMAGE_MULT, MATCH_CRIT_BONUS);
-        }
-        if (offProfile != WeaponProfile.NONE && allowed.contains(offProfile)) {
-            return new MasteryResult(MasteryStatus.MATCH, offProfile, MATCH_DAMAGE_MULT, MATCH_CRIT_BONUS);
-        }
-        if (mainProfile != WeaponProfile.NONE) {
-            return new MasteryResult(MasteryStatus.MISMATCH, mainProfile, MISMATCH_DAMAGE_MULT, 0.0);
-        }
-        if (offProfile != WeaponProfile.NONE) {
-            return new MasteryResult(MasteryStatus.MISMATCH, offProfile, MISMATCH_DAMAGE_MULT, 0.0);
-        }
-        return MasteryResult.NEUTRAL;
-    }
-
     public static WeaponProfile classify(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return WeaponProfile.NONE;
@@ -155,25 +112,11 @@ public final class WeaponMastery {
             return WeaponProfile.DAGGER;
         }
 
-        try {
-            CapabilityItem cap = EpicFightCapabilities.getItemStackCapability(stack);
-            if (cap != null) {
-                WeaponCategory cat = cap.getWeaponCategory();
-                if (cat == WeaponCategories.DAGGER || cat == WeaponCategories.FIST) {
-                    return WeaponProfile.DAGGER;
-                }
-                if (cat == WeaponCategories.SWORD || cat == WeaponCategories.UCHIGATANA) {
-                    return WeaponProfile.LIGHT_BLADE;
-                }
-                if (cat == WeaponCategories.GREATSWORD || cat == WeaponCategories.AXE
-                    || cat == WeaponCategories.TACHI || cat == WeaponCategories.LONGSWORD) {
-                    return WeaponProfile.HEAVY_WEAPON;
-                }
-                if (cat == WeaponCategories.SPEAR || cat == WeaponCategories.TRIDENT || cat == WeaponCategories.SHIELD) {
-                    return WeaponProfile.POLEARM_SHIELD;
-                }
+        if (EpicFightSkillBridge.isLoaded()) {
+            WeaponProfile efProfile = EpicFightSkillBridge.classifyWeapon(stack);
+            if (efProfile != null) {
+                return efProfile;
             }
-        } catch (Throwable ignored) {
         }
 
         if (path.contains("greatsword") || path.contains("battleaxe") || path.contains("warhammer")

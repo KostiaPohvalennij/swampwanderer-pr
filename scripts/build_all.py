@@ -35,7 +35,6 @@ def main() -> None:
         )
     )
     parser.add_argument("--regen-textures", action="store_true", help="Regenerate 128x128 textures & remap UVs before compiling")
-    parser.add_argument("--regen-anims", action="store_true", help="Run legacy procedural Epic Fight animation script (guarded unless --force)")
     parser.add_argument("--skip-zip", action="store_true", help="Skip rewriting vst_modpack (3).zip during fast PrismLauncher testing")
     parser.add_argument("--verify-only", action="store_true", help="Verify existing root JAR and synced targets without recompiling")
     args = parser.parse_args()
@@ -48,8 +47,6 @@ def main() -> None:
 
     if args.regen_textures:
         run_step("upgrade_textures_128.py")
-    if args.regen_anims:
-        run_step("generate_twin_fangs_anims.py")
 
     run_step("build_refactor.py")
     run_step("package_refactor.py", ["--no-deploy"])

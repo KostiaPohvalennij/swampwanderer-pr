@@ -222,7 +222,8 @@ public class WeaponEvents {
         data.putInt(TAG_COMBO_STACKS, stacks);
         data.putLong(TAG_LAST_HIT, now);
         float multiplier = 1.0f + SwampBalance.COMBO_BONUS_PER_STACK * (float)stacks;
-        event.setNewDamage(event.getOriginalDamage() * multiplier);
+        float armorBypassBonus = Math.max(0.5f, (float)target.getArmorValue() * 0.1f);
+        event.setNewDamage(event.getOriginalDamage() * multiplier + armorBypassBonus);
         Level level = player.level();
         if (level instanceof ServerLevel) {
             ServerLevel serverLevel = (ServerLevel)level;

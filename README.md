@@ -42,7 +42,7 @@ swampwanderer/
 │   ├── build_queen_bee_model.py      # Генератор 128×128 геометрії, текстури й анімацій боса Queen Bee
 │   ├── upgrade_lotus_128.py          # Генератор 128×128 моделі Explosive Lotus Bud
 │   ├── upgrade_textures_128.py       # Ремапер і апскейлер 128×128 текстур
-│   └── generate_twin_fangs_anims.py  # Legacy-скрипт процедурних анімацій EF (заблокований без --force)
+│   └── test_checks.py                # Автотести хуків, збірки/AT та паритету локалізацій
 └── src/main/
     ├── java/com/swampwanderer/       # Код моду (bosses, progression, client UI, mixins, compat, blocks)
     └── resources/                    # META-INF/ (neoforge.mods.toml, accesstransformer.cfg), assets/, data/
@@ -89,6 +89,6 @@ python scripts/build_all.py
 ### Життєві хуки та логування (`build/logs/`)
 Конфігурація [.agents/hooks.json](.agents/hooks.json) та диспетчер [validate_json_hook.py](scripts/validate_json_hook.py) забезпечують детермінований захист за офіційним контрактом [Google Antigravity Hooks](https://antigravity.google/docs/hooks/):
 - **`PreToolUse` (`write_file|edit_file`):** блокує невалідний JSON, UTF-8 BOM (`EF BB BF`), помилки схеми `.agents/hooks.json` / `.agents/*.json` та вихід UV за межі `[0, 128]` у `*.geo.json`.
-- **`PreToolUse` (`run_command`):** блокує PowerShell `-Encoding UTF8` при записі у конфіги/JSON/Markdown та захищає портовані анімації Epic Fight від запуску `generate_twin_fangs_anims.py` без `--force`.
+- **`PreToolUse` (`run_command`):** блокує PowerShell `-Encoding UTF8` при записі у конфіги/JSON/Markdown чи `.agents/`-файли.
 - **`PostToolUse` & `Stop`:** фіксують збої інструментів у `build/logs/hooks.jsonl` і виконують швидку (`<0.2 с`) фінальну перевірку змінених JSON/UV перед завершенням ходу агента (із захистом `continuationActive`).
 - Локальні ротовані логи зберігаються в `build/logs/hooks.jsonl` та `build/logs/build.log` (ігноруються Git).

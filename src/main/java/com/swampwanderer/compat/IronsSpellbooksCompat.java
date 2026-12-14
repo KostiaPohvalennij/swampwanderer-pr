@@ -21,6 +21,7 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
+import io.redspace.ironsspellbooks.capabilities.magic.PlayerCooldowns;
 import io.redspace.ironsspellbooks.capabilities.magic.SyncedSpellData;
 import io.redspace.ironsspellbooks.item.Scroll;
 import io.redspace.ironsspellbooks.item.SpellBook;
@@ -52,6 +53,7 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import top.theillusivec4.curios.api.CuriosApi;
@@ -115,6 +117,27 @@ public final class IronsSpellbooksCompat {
         Internal.restoreFullMana(player);
     }
 
+    public static void restoreManaFraction(ServerPlayer player, float fraction) {
+        if (player == null || fraction <= 0.0f || !isLoaded()) {
+            return;
+        }
+        Internal.restoreManaFraction(player, fraction);
+    }
+
+    public static void reduceActiveCooldowns(ServerPlayer player, int ticks) {
+        if (player == null || ticks <= 0 || !isLoaded()) {
+            return;
+        }
+        Internal.reduceActiveCooldowns(player, ticks);
+    }
+
+    public static void triggerBattleMageResonance(ServerPlayer player) {
+        if (player == null || !isLoaded()) {
+            return;
+        }
+        Internal.triggerBattleMageResonance(player);
+    }
+
     public static void syncMana(ServerPlayer player) {
         if (player == null || !isLoaded()) {
             return;
@@ -147,8 +170,7 @@ public final class IronsSpellbooksCompat {
         if (!isLoaded() || spellId == null) {
             return null;
         }
-        AbstractSpell spell = SpellRegistry.getSpell(spellId);
-        return spell != null ? spell.getSpellIconResource() : null;
+        return Internal.getSpellIcon(spellId);
     }
 
     public static List<MagicSpellView> listMagicSpells() {
@@ -248,6 +270,10 @@ public final class IronsSpellbooksCompat {
     private static final class Internal {
         private static final ResourceLocation ROOT_SPELL_ID = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "root");
         private static final Set<UUID> ACTIVE_WEAPON_ROOT_CASTERS = ConcurrentHashMap.newKeySet();
+        private static final Map<UUID, ResourceLocation> LAST_CAST_SCHOOL = new ConcurrentHashMap<>();
+        private static final Map<UUID, ResourceLocation> ELEMENTAL_RESONANCE_SCHOOL = new ConcurrentHashMap<>();
+        private static final Map<UUID, Long> BATTLE_MAGE_RESONANCE_UNTIL = new ConcurrentHashMap<>();
+        private static final Map<UUID, ResourceLocation> BATTLE_MAGE_RESONANCE_SPELL = new ConcurrentHashMap<>();
         private static final Set<String> SUMMON_SPELLS = Set.of(
             "raise_dead", "summon_vex", "summon_horse", "summon_polar_bear",
             "summon_swords", "scapegoat", "sacrifice"
@@ -472,6 +498,33 @@ public final class IronsSpellbooksCompat {
                     float factor = Math.max(0.20f, 1.0f - (reductionPct / 100.0f));
                     event.setManaCost(Math.max(0, Math.round(event.getManaCost() * factor)));
                 }
+
+                UUID playerId = player.getUUID();
+                ELEMENTAL_RESONANCE_SCHOOL.remove(playerId);
+                BATTLE_MAGE_RESONANCE_SPELL.remove(playerId);
+                SchoolType castSchool = spell != null ? spell.getSchoolType() : event.getSchoolType();
+                ResourceLocation schoolId = castSchool != null ? castSchool.getId() : null;
+                if (schoolId != null) {
+                    ResourceLocation prevSchool = LAST_CAST_SCHOOL.put(playerId, schoolId);
+                    if (prevSchool != null && !prevSchool.equals(schoolId)
+                        && data.isSubclassActive(SpecializationType.Subclass.ELEMENTAL_MAGE)
+                        && data.getSubclassRank(SpecializationType.Subclass.ELEMENTAL_MAGE) >= 3) {
+                        ELEMENTAL_RESONANCE_SCHOOL.put(playerId, schoolId);
+                    }
+                }
+
+                Long bmExpiry = BATTLE_MAGE_RESONANCE_UNTIL.remove(playerId);
+                if (bmExpiry != null && player.level().getGameTime() <= bmExpiry
+                    && data.getBaseClass() == SpecializationType.BaseClass.BATTLE_MAGE
+                    && data.getBaseClassRank(SpecializationType.BaseClass.BATTLE_MAGE) >= 6) {
+                    event.setManaCost(Math.max(0, Math.round(event.getManaCost() * 0.75f)));
+                    BATTLE_MAGE_RESONANCE_SPELL.put(playerId, spellId);
+                }
+
+                if (data.getBaseClass() == SpecializationType.BaseClass.DUELIST
+                    && data.getBaseClassRank(SpecializationType.BaseClass.DUELIST) >= 6) {
+                    EpicFightSkillBridge.restoreStaminaFraction(player, 0.15f);
+                }
             });
 
             NeoForge.EVENT_BUS.addListener((SpellCooldownAddedEvent.Pre event) -> {
@@ -503,10 +556,34 @@ public final class IronsSpellbooksCompat {
                 if (!(event.getSpellDamageSource().getEntity() instanceof ServerPlayer attacker)) {
                     return;
                 }
+                AbstractSpell dmgSpell = event.getSpellDamageSource().spell();
                 GrimoireBuff buff = getActiveGrimoireBuff(attacker);
-                if (buff != null && buff.damagePct() > 0 && matchesBuff(buff, event.getSpellDamageSource().spell())) {
+                if (buff != null && buff.damagePct() > 0 && matchesBuff(buff, dmgSpell)) {
                     event.setAmount(event.getAmount() * (1.0f + buff.damagePct() / 100.0f));
                 }
+                if (dmgSpell != null) {
+                    UUID attackerId = attacker.getUUID();
+                    PlayerProgressionData atkData = attacker.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    ResourceLocation dmgSchoolId = dmgSpell.getSchoolType() != null ? dmgSpell.getSchoolType().getId() : null;
+                    if (dmgSchoolId != null
+                        && dmgSchoolId.equals(ELEMENTAL_RESONANCE_SCHOOL.get(attackerId))
+                        && atkData.isSubclassActive(SpecializationType.Subclass.ELEMENTAL_MAGE)
+                        && atkData.getSubclassRank(SpecializationType.Subclass.ELEMENTAL_MAGE) >= 3) {
+                        event.setAmount(event.getAmount() * 1.15f);
+                    }
+                    ResourceLocation bmSpellId = BATTLE_MAGE_RESONANCE_SPELL.get(attackerId);
+                    if (bmSpellId != null && bmSpellId.equals(dmgSpell.getSpellResource())) {
+                        event.setAmount(event.getAmount() * 1.15f);
+                    }
+                }
+            });
+
+            NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+                UUID id = event.getEntity().getUUID();
+                LAST_CAST_SCHOOL.remove(id);
+                ELEMENTAL_RESONANCE_SCHOOL.remove(id);
+                BATTLE_MAGE_RESONANCE_UNTIL.remove(id);
+                BATTLE_MAGE_RESONANCE_SPELL.remove(id);
             });
 
             NeoForge.EVENT_BUS.addListener((ItemTooltipEvent event) -> {
@@ -542,22 +619,55 @@ public final class IronsSpellbooksCompat {
             });
         }
 
-        private static void restoreFullMana(ServerPlayer player) {
-            float maxMana = BuiltInRegistries.ATTRIBUTE
+        private static float getMaxMana(ServerPlayer player) {
+            return BuiltInRegistries.ATTRIBUTE
                 .getHolder(ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"))
                 .map(attr -> (float) player.getAttributeValue(attr))
                 .orElse(100.0f);
+        }
+
+        private static void restoreFullMana(ServerPlayer player) {
+            float maxMana = getMaxMana(player);
             MagicData magic = MagicData.getPlayerMagicData(player);
             magic.setMana(Math.max(0.0f, maxMana));
             magic.getSyncedData().doSync();
             PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
         }
 
+        private static void restoreManaFraction(ServerPlayer player, float fraction) {
+            float maxMana = Math.max(0.0f, getMaxMana(player));
+            if (maxMana <= 0.0f) {
+                return;
+            }
+            MagicData magic = MagicData.getPlayerMagicData(player);
+            magic.setMana(Math.min(maxMana, magic.getMana() + maxMana * fraction));
+            PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
+        }
+
+        private static void reduceActiveCooldowns(ServerPlayer player, int ticks) {
+            PlayerCooldowns cooldowns = MagicData.getPlayerMagicData(player).getPlayerCooldowns();
+            if (!cooldowns.hasCooldownsActive()) {
+                return;
+            }
+            cooldowns.tick(ticks);
+            cooldowns.syncToPlayer(player);
+        }
+
+        private static void triggerBattleMageResonance(ServerPlayer player) {
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            if (data.getBaseClass() == SpecializationType.BaseClass.BATTLE_MAGE
+                && data.getBaseClassRank(SpecializationType.BaseClass.BATTLE_MAGE) >= 6) {
+                BATTLE_MAGE_RESONANCE_UNTIL.put(player.getUUID(), player.level().getGameTime() + 160L);
+            }
+        }
+
+        private static ResourceLocation getSpellIcon(ResourceLocation spellId) {
+            AbstractSpell spell = SpellRegistry.getSpell(spellId);
+            return spell != null ? spell.getSpellIconResource() : null;
+        }
+
         private static void syncMana(ServerPlayer player) {
-            float maxMana = BuiltInRegistries.ATTRIBUTE
-                .getHolder(ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"))
-                .map(attr -> (float) player.getAttributeValue(attr))
-                .orElse(100.0f);
+            float maxMana = getMaxMana(player);
             MagicData magic = MagicData.getPlayerMagicData(player);
             if (magic.getMana() > maxMana) {
                 magic.setMana(Math.max(0.0f, maxMana));

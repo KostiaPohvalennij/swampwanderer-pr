@@ -11,7 +11,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-from log_utils import EXIT_COMPILE_ERROR, ROOT, BuildLogger
+from log_utils import EXIT_COMPILE_ERROR, ROOT, BuildLogger, resolve_configured_path
 
 log = BuildLogger("build_refactor")
 
@@ -131,26 +131,31 @@ def main() -> None:
         shutil.rmtree(out_dir)
     os.makedirs(out_dir, exist_ok=True)
 
-    if not os.path.isfile(cfg["neoforge_client_jar"]):
-        log.fail(f"Missing neoforge_client_jar: {cfg['neoforge_client_jar']}", EXIT_COMPILE_ERROR)
+    neoforge_client_jar = str(resolve_configured_path(cfg["neoforge_client_jar"]))
+    neoforge_universal_jar = str(resolve_configured_path(cfg["neoforge_universal_jar"]))
+    if not os.path.isfile(neoforge_client_jar):
+        log.fail(f"Missing neoforge_client_jar: {neoforge_client_jar}", EXIT_COMPILE_ERROR)
 
     at_dir = os.path.join(ROOT, "build", "at_classes")
     try:
-        prepare_compile_at_dir(at_dir, cfg["neoforge_client_jar"])
+        prepare_compile_at_dir(at_dir, neoforge_client_jar)
     except Exception as ex:
         log.fail(f"AccessTransformer compile preparation failed: {ex}", EXIT_COMPILE_ERROR)
 
     cp_file = os.path.join(SCRIPT_DIR, "javac_classpath.txt")
     cp_entries = [
         at_dir.replace("\\", "/"),
-        cfg["neoforge_client_jar"],
-        cfg["neoforge_universal_jar"],
+        neoforge_client_jar.replace("\\", "/"),
+        neoforge_universal_jar.replace("\\", "/"),
     ]
     try:
         with open(cp_file, encoding="utf-8") as f:
             for line in f:
-                p = line.strip()
-                if p and p not in cp_entries:
+                raw_entry = line.strip()
+                if not raw_entry:
+                    continue
+                p = str(resolve_configured_path(raw_entry)).replace("\\", "/")
+                if p not in cp_entries:
                     cp_entries.append(p)
     except Exception as ex:
         log.fail(f"Failed to read {cp_file}: {ex}", EXIT_COMPILE_ERROR)

@@ -194,6 +194,56 @@ def read_existing_utf8(resolved_path: str) -> tuple[str | None, str | None]:
         return None, f"Existing file '{resolved_path}' is not valid UTF-8: {ex}"
 
 
+def simulate_edits(existing: str, edits: list) -> tuple[str, list[str], str | None]:
+    """Locate every {Target, Replacement} span against existing text, reject overlaps, and splice in one pass."""
+    spans: list[tuple[int, int, str]] = []
+    missing: list[str] = []
+    for ed in edits:
+        if not isinstance(ed, dict):
+            continue
+        target = ed.get("Target")
+        replacement = ed.get("Replacement")
+        if not isinstance(target, str) or not isinstance(replacement, str):
+            continue
+        if target == "":
+            missing.append(target)
+            continue
+        start = 0
+        found = False
+        while True:
+            idx = existing.find(target, start)
+            if idx == -1:
+                break
+            found = True
+            spans.append((idx, idx + len(target), replacement))
+            start = idx + len(target)
+        if not found:
+            missing.append(target)
+
+    if not spans:
+        return existing, missing, None
+
+    spans.sort(key=lambda sp: (sp[0], sp[1]))
+    for idx in range(1, len(spans)):
+        prev_start, prev_end, _ = spans[idx - 1]
+        cur_start, cur_end, _ = spans[idx]
+        if cur_start < prev_end:
+            return (
+                existing,
+                missing,
+                f"Overlapping edit spans [{prev_start}:{prev_end}] and [{cur_start}:{cur_end}].",
+            )
+
+    parts: list[str] = []
+    cursor = 0
+    for start, end, replacement in spans:
+        parts.append(existing[cursor:start])
+        parts.append(replacement)
+        cursor = end
+    parts.append(existing[cursor:])
+    return "".join(parts), missing, None
+
+
 def handle_pre_tool_use(payload: dict) -> None:
     call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     name = call.get("name") or ""
@@ -205,15 +255,6 @@ def handle_pre_tool_use(payload: dict) -> None:
             reason = (
                 "Blocked PowerShell '-Encoding UTF8' write to config/JSON/Markdown: Windows PowerShell 5.1 "
                 "prepends UTF-8 BOM (EF BB BF). Use write_file/edit_file or Python encoding='utf-8'."
-            )
-            log_hook_event("DENY", "PreToolUse", "deny", reason, payload, {"command": cmd[:200]})
-            emit({"decision": "deny", "reason": reason})
-            return
-
-        if "generate_twin_fangs_anims.py" in cmd and "--force" not in cmd and "--help" not in cmd:
-            reason = (
-                "Blocked generate_twin_fangs_anims.py without --force: Epic Fight dual-blade animations "
-                "are ported from the boss rig and protected from accidental overwrite."
             )
             log_hook_event("DENY", "PreToolUse", "deny", reason, payload, {"command": cmd[:200]})
             emit({"decision": "deny", "reason": reason})
@@ -261,7 +302,6 @@ def handle_pre_tool_use(payload: dict) -> None:
             log_hook_event("WARN", "PreToolUse", "allow", f"Target JSON file does not exist yet: {raw_path}", payload)
             emit({"decision": "allow"})
             return
-        text = existing
         edits = args.get("Edits")
         if edits is None:
             target = args.get("Target")
@@ -277,16 +317,14 @@ def handle_pre_tool_use(payload: dict) -> None:
             emit({"decision": "deny", "reason": reason})
             return
 
-        for ed in edits:
-            if not isinstance(ed, dict):
-                continue
-            target = ed.get("Target")
-            replacement = ed.get("Replacement")
-            if isinstance(target, str) and isinstance(replacement, str):
-                if target not in text:
-                    log_hook_event("WARN", "PreToolUse", "allow", f"Edit target not found in {raw_path}; deferring to edit_file error.", payload)
-                else:
-                    text = text.replace(target, replacement)
+        text, missing, overlap_err = simulate_edits(existing, edits)
+        if overlap_err:
+            reason = f"Invalid 'Edits' for {raw_path}: {overlap_err}"
+            log_hook_event("DENY", "PreToolUse", "deny", reason, payload, {"path": raw_path})
+            emit({"decision": "deny", "reason": reason})
+            return
+        if missing:
+            log_hook_event("WARN", "PreToolUse", "allow", f"Edit target not found in {raw_path}; deferring to edit_file error.", payload)
 
     err = validate_json_content(text, resolved_path, raw_path)
     if err:
@@ -329,21 +367,23 @@ def handle_stop(payload: dict) -> None:
 
     try:
         proc = subprocess.run(
-            ["git", "status", "--porcelain"],
+            ["git", "status", "--porcelain", "-uall"],
             cwd=ws_root,
             capture_output=True,
             text=True,
             timeout=2,
         )
         if proc.returncode == 0:
-            for line in proc.stdout.splitlines()[:60]:
+            changed_assets = []
+            for line in proc.stdout.splitlines():
                 if len(line) < 4:
                     continue
                 rel = line[3:].strip().strip('"')
                 if " -> " in rel:
                     rel = rel.split(" -> ", 1)[1].strip('"')
-                if rel.lower().endswith(".json") and not rel.startswith(("build/", "archive/")):
-                    candidates.append(os.path.join(ws_root, rel))
+                if rel.lower().endswith((".json", ".bbmodel")) and not rel.lower().startswith(("build/", "archive/")):
+                    changed_assets.append(os.path.join(ws_root, rel))
+            candidates.extend(changed_assets[:60])
     except Exception as ex:
         log_hook_event("WARN", "Stop", "allow", f"git status skipped in Stop hook: {ex}", payload)
 
@@ -391,7 +431,9 @@ def main() -> None:
         log_hook_event("ERROR", event_name, "fallback_safe", f"Unhandled hook exception: {ex}", payload)
         if event_name == "PostToolUse":
             emit({})
-        elif event_name in ("PreToolUse", "Stop"):
+        elif event_name == "PreToolUse":
+            emit({"decision": "ask", "reason": f"Hook validation error (requires confirmation): {ex}"})
+        elif event_name == "Stop":
             emit({"decision": "allow"})
         else:
             emit({})

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -716,9 +717,11 @@ public final class ProgressionConfig {
 
     public void saveToDisk() {
         Path path = configPath();
+        Path tmp = path.resolveSibling(FILE_NAME + ".tmp");
         try {
             Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(toJson()), StandardCharsets.UTF_8);
+            Files.writeString(tmp, GSON.toJson(toJson()), StandardCharsets.UTF_8);
+            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             LOGGER.error("Failed to save progression config to {}", path, e);
         }
@@ -739,7 +742,13 @@ public final class ProgressionConfig {
                 saveToDisk();
             }
         } catch (Exception e) {
-            LOGGER.error("Failed to parse progression config {}, using defaults", path, e);
+            LOGGER.error("Failed to parse progression config {}, backing up corrupt file and using defaults", path, e);
+            Path backup = path.resolveSibling(FILE_NAME + ".corrupt.bak");
+            try {
+                Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException copyEx) {
+                LOGGER.error("Failed to back up corrupt progression config to {}", backup, copyEx);
+            }
             resetDefaults();
         }
     }

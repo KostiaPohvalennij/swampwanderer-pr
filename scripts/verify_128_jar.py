@@ -11,7 +11,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-from log_utils import EXIT_VERIFY_ERROR, ROOT, BuildLogger
+from log_utils import EXIT_VERIFY_ERROR, ROOT, BuildLogger, resolve_configured_path
 from validate_json_hook import validate_hooks_schema
 
 log = BuildLogger("verify_128_jar")
@@ -186,12 +186,14 @@ def main() -> None:
         if args.jar_only:
             return
 
-        for dst in cfg.get("deploy_targets", []):
+        for raw_dst in cfg.get("deploy_targets", []):
+            dst = str(resolve_configured_path(raw_dst))
             if os.path.exists(dst):
                 dst_sha = verify_jar(dst)
                 check(dst_sha == root_sha, f"SHA-256 mismatch for {dst}: {dst_sha} != {root_sha}")
 
-        zip_path = cfg.get("modpack_zip")
+        raw_zip = cfg.get("modpack_zip")
+        zip_path = str(resolve_configured_path(raw_zip)) if raw_zip else None
         zip_entry = cfg.get("modpack_zip_entry")
         if args.check_zip and zip_path and os.path.exists(zip_path):
             with zipfile.ZipFile(zip_path, "r") as z:

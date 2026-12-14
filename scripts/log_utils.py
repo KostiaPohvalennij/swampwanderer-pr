@@ -1,6 +1,7 @@
 import datetime
 import json
 import os
+from pathlib import Path
 import sys
 
 EXIT_OK = 0
@@ -15,6 +16,18 @@ BUILD_LOG_PATH = os.path.join(LOG_DIR, "build.log")
 
 _HOOK_MAX_BYTES = 1_048_576   # 1 MiB
 _BUILD_MAX_BYTES = 2_097_152  # 2 MiB
+
+
+def resolve_configured_path(raw: str) -> Path:
+    """Expand env/user vars and remap legacy C:/Users/Max prefixes if absent on this host."""
+    expanded = os.path.expanduser(os.path.expandvars(raw.strip()))
+    norm = expanded.replace("\\", "/")
+    lower = norm.lower()
+    legacy_prefix = "c:/users/max"
+    if (lower == legacy_prefix or lower.startswith(legacy_prefix + "/")) and not Path("C:/Users/Max").exists():
+        suffix = norm[len(legacy_prefix):].lstrip("/")
+        return (Path.home() / suffix) if suffix else Path.home()
+    return Path(expanded)
 
 
 def _utc_iso() -> str:

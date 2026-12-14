@@ -6,6 +6,7 @@ import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.ProgressionConfig;
 import com.swampwanderer.progression.ProgressionConfig.ActiveNodeLayout;
 import com.swampwanderer.progression.ProgressionConfig.SkillAvailability;
+import com.swampwanderer.progression.SpecializationText;
 import com.swampwanderer.progression.SpecializationType;
 import com.swampwanderer.progression.SpecializationType.BaseClass;
 import com.swampwanderer.progression.SpecializationType.Subclass;
@@ -263,7 +264,7 @@ public final class ProgressionTreeLayout {
                     py,
                     20,
                     base.ringColor(),
-                    Component.literal(SpecializationType.getNodeTitle(base, r)),
+                    Component.literal(SpecializationText.getNodeTitle(base, r)),
                     null,
                     r,
                     null,
@@ -318,7 +319,7 @@ public final class ProgressionTreeLayout {
                     py,
                     20,
                     sub.fillColor(),
-                    Component.literal(SpecializationType.getNodeTitle(sub, r)),
+                    Component.literal(SpecializationText.getNodeTitle(sub, r)),
                     null,
                     r,
                     null,

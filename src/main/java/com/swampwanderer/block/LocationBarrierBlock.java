@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
@@ -42,6 +43,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -53,9 +56,11 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public class LocationBarrierBlock extends BaseEntityBlock {
     public static final MapCodec<LocationBarrierBlock> CODEC = simpleCodec(LocationBarrierBlock::new);
 
-    // Tracks last known safe XZ per player (separate key for client vs server in singleplayer)
-    private static final Map<UUID, double[]> LAST_SAFE_SERVER = new HashMap<>();
-    private static final Map<UUID, double[]> LAST_SAFE_CLIENT = new HashMap<>();
+    private record SafePos(ResourceKey<Level> dimension, double x, double z) {}
+
+    // Tracks last known safe XZ per player (separate map for client vs server in singleplayer)
+    private static final Map<UUID, SafePos> LAST_SAFE_SERVER = new HashMap<>();
+    private static final Map<UUID, SafePos> LAST_SAFE_CLIENT = new HashMap<>();
 
     public LocationBarrierBlock() {
         this(BlockBehaviour.Properties.of()
@@ -140,10 +145,18 @@ public class LocationBarrierBlock extends BaseEntityBlock {
     }
 
     public static List<VoxelShape> collectColumnBarriers(Level level, AABB sweptBox) {
+        if (sweptBox == null
+            || !Double.isFinite(sweptBox.minX) || !Double.isFinite(sweptBox.maxX)
+            || !Double.isFinite(sweptBox.minZ) || !Double.isFinite(sweptBox.maxZ)) {
+            return Collections.emptyList();
+        }
         int minX = Mth.floor(sweptBox.minX);
         int maxX = Mth.floor(sweptBox.maxX);
         int minZ = Mth.floor(sweptBox.minZ);
         int maxZ = Mth.floor(sweptBox.maxZ);
+        if ((long) maxX - (long) minX > 48L || (long) maxZ - (long) minZ > 48L) {
+            return Collections.emptyList();
+        }
         List<VoxelShape> result = Collections.emptyList();
         double minY = level.getMinBuildHeight();
         double maxY = level.getMaxBuildHeight();
@@ -168,8 +181,8 @@ public class LocationBarrierBlock extends BaseEntityBlock {
         }
         Level level = player.level();
         if (!overlapsBarrierColumn(level, player.getBoundingBox())) {
-            Map<UUID, double[]> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
-            map.put(player.getUUID(), new double[]{player.getX(), player.getZ()});
+            Map<UUID, SafePos> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
+            map.put(player.getUUID(), new SafePos(level.dimension(), player.getX(), player.getZ()));
         }
     }
 
@@ -180,23 +193,59 @@ public class LocationBarrierBlock extends BaseEntityBlock {
             return;
         }
         Level level = player.level();
-        Map<UUID, double[]> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
-        double[] safe = map.get(player.getUUID());
+        Map<UUID, SafePos> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
+        SafePos safe = map.get(player.getUUID());
+        if (safe != null && (safe.dimension() != level.dimension()
+            || Math.hypot(player.getX() - safe.x(), player.getZ() - safe.z()) > 16.0)) {
+            safe = new SafePos(level.dimension(), player.getX(), player.getZ());
+            map.put(player.getUUID(), safe);
+        }
         AABB box = player.getBoundingBox();
 
         boolean overlapping = overlapsBarrierColumn(level, box);
-        boolean crossed = safe != null && segmentCrossesBarrier(level, safe[0], safe[1], player.getX(), player.getZ(), player.getBbWidth() * 0.45);
+        boolean crossed = safe != null && segmentCrossesBarrier(level, safe.x(), safe.z(), player.getX(), player.getZ(), player.getBbWidth() * 0.45);
 
         if (overlapping || crossed) {
-            if (safe != null && !overlapsBarrierColumnAt(level, player, safe[0], safe[1])) {
-                player.setPos(safe[0], player.getY(), safe[1]);
+            if (safe != null && !overlapsBarrierColumnAt(level, player, safe.x(), safe.z())) {
+                player.setPos(safe.x(), player.getY(), safe.z());
                 Vec3 vel = player.getDeltaMovement();
                 player.setDeltaMovement(0.0, vel.y, 0.0);
             } else {
                 pushOutShortest(level, player);
             }
         } else {
-            map.put(player.getUUID(), new double[]{player.getX(), player.getZ()});
+            map.put(player.getUUID(), new SafePos(level.dimension(), player.getX(), player.getZ()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        Player player = event.getEntity();
+        if (player != null) {
+            LAST_SAFE_SERVER.remove(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        Player player = event.getEntity();
+        if (player != null && !player.level().isClientSide) {
+            LAST_SAFE_SERVER.put(player.getUUID(), new SafePos(player.level().dimension(), player.getX(), player.getZ()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        Player player = event.getEntity();
+        if (player != null && !player.level().isClientSide) {
+            LAST_SAFE_SERVER.put(player.getUUID(), new SafePos(player.level().dimension(), player.getX(), player.getZ()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof Level unloaded && unloaded.isClientSide) {
+            LAST_SAFE_CLIENT.clear();
         }
     }
 
@@ -309,7 +358,7 @@ public class LocationBarrierBlock extends BaseEntityBlock {
         double dx = x1 - x0;
         double dz = z1 - z0;
         double dist = Math.hypot(dx, dz);
-        if (dist < 1.0E-4) {
+        if (dist < 1.0E-4 || dist > 64.0) {
             return false;
         }
         int steps = Math.max(1, Mth.ceil(dist / 0.15));

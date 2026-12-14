@@ -206,8 +206,6 @@ implements GeoItem {
                 armorAttr.addTransientModifier(new AttributeModifier(ARMOR_SHRED_ID, -0.1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 target.getPersistentData().putLong(TAG_SHRED_EXPIRY, target.level().getGameTime() + 60L);
             }
-            float armorBypassBonus = Math.max(0.5f, (float)target.getArmorValue() * 0.1f);
-            target.hurt(target.damageSources().magic(), armorBypassBonus);
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
         }
         return super.hurtEnemy(stack, target, attacker);

@@ -8,12 +8,16 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import net.neoforged.fml.loading.FMLPaths;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Persistent client-side color theme configuration for Inventory, Crafting, and Progression UI.
  */
 public final class InventoryThemeConfig {
+    private static final Logger LOGGER = LoggerFactory.getLogger(InventoryThemeConfig.class);
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "swampwanderer-theme.json";
 
@@ -52,7 +56,8 @@ public final class InventoryThemeConfig {
             if (obj.has("accent")) accentRgb = obj.get("accent").getAsInt() & 0xFFFFFF;
             if (obj.has("slot")) slotRgb = obj.get("slot").getAsInt() & 0xFFFFFF;
             if (obj.has("text")) textRgb = obj.get("text").getAsInt() & 0xFFFFFF;
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            LOGGER.warn("Failed to load theme config {}: {}", path, e.getMessage());
         }
     }
 
@@ -75,11 +80,14 @@ public final class InventoryThemeConfig {
         obj.addProperty("accent", accentRgb);
         obj.addProperty("slot", slotRgb);
         obj.addProperty("text", textRgb);
+        Path path = configPath();
         try {
-            Path path = configPath();
             Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(obj), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {
+            Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
+            Files.writeString(tmp, GSON.toJson(obj), StandardCharsets.UTF_8);
+            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            LOGGER.warn("Failed to save theme config {}: {}", path, e.getMessage());
         }
     }
 

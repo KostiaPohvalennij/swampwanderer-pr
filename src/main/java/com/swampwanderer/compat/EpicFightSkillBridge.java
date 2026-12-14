@@ -6,6 +6,7 @@ import com.swampwanderer.progression.ProgressionConfig;
 import com.swampwanderer.progression.ProgressionConfig.ActiveRule;
 import com.swampwanderer.progression.ProgressionConfig.SkillAvailability;
 import com.swampwanderer.progression.ProgressionConfigManager;
+import com.swampwanderer.progression.WeaponMastery;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -22,7 +23,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLEnvironment;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.registry.EpicFightRegistries;
@@ -34,6 +39,9 @@ import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
+import yesman.epicfight.world.capabilities.item.CapabilityItem;
+import yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories;
+import yesman.epicfight.world.capabilities.item.WeaponCategory;
 import yesman.epicfight.world.capabilities.skill.PlayerSkills;
 
 /**
@@ -41,12 +49,7 @@ import yesman.epicfight.world.capabilities.skill.PlayerSkills;
  * slot equipping, and configurable resource reduction scaling.
  */
 public final class EpicFightSkillBridge {
-    private static final Set<SkillCategory> ACTIVE_CATEGORIES = Set.of(
-        SkillCategories.DODGE,
-        SkillCategories.GUARD,
-        SkillCategories.MOVER,
-        SkillCategories.IDENTITY
-    );
+    private static final Logger LOGGER = LoggerFactory.getLogger(EpicFightSkillBridge.class);
 
     public record ActiveSkillView(
         ResourceLocation id,
@@ -131,13 +134,7 @@ public final class EpicFightSkillBridge {
         if (!isLoaded()) {
             return List.of();
         }
-        return List.of(
-            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH.get().getLocation(),
-            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_SMALL.get().getLocation(),
-            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_BIG.get().getLocation(),
-            yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_SHARP.get().getLocation(),
-            yesman.epicfight.registry.entries.EpicFightSounds.ROLL.get().getLocation()
-        );
+        return Internal.getDodgeSoundIds();
     }
 
     public static void executeGodOfWarDodge(ServerPlayer player, boolean isDoubleTap, CompoundTag args) {
@@ -147,7 +144,33 @@ public final class EpicFightSkillBridge {
         Internal.executeGodOfWarDodge(player, isDoubleTap, args);
     }
 
+    public static WeaponMastery.WeaponProfile classifyWeapon(ItemStack stack) {
+        if (!isLoaded() || stack == null || stack.isEmpty()) {
+            return null;
+        }
+        return Internal.classifyWeapon(stack);
+    }
+
+    public static void restoreStaminaFraction(ServerPlayer player, float fraction) {
+        if (!isLoaded() || player == null || fraction <= 0.0f) {
+            return;
+        }
+        Internal.restoreStaminaFraction(player, fraction);
+    }
+
+    private static final class ClientOnly {
+        private static boolean shouldUseEnderstepDodge() {
+            return com.swampwanderer.client.ProgressionClientState.shouldUseEnderstepDodge();
+        }
+    }
+
     private static final class Internal {
+        private static final Set<SkillCategory> ACTIVE_CATEGORIES = Set.of(
+            SkillCategories.DODGE,
+            SkillCategories.GUARD,
+            SkillCategories.MOVER,
+            SkillCategories.IDENTITY
+        );
         private static final Map<UUID, Map<ResourceLocation, SkillContainer>> AUX_CONTAINERS = new ConcurrentHashMap<>();
         private static final Map<UUID, Long> LAST_DOUBLE_TAP_MS = new ConcurrentHashMap<>();
         private static void registerHooks() {
@@ -161,8 +184,8 @@ public final class EpicFightSkillBridge {
                     if (event.getEntityPatch().getOriginal() instanceof ServerPlayer sp) {
                         useEnderstep = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION).shouldUseEnderstepDodge();
                     } else if (event.getEntityPatch().getOriginal().level().isClientSide
-                            && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
-                        useEnderstep = com.swampwanderer.client.ProgressionClientState.shouldUseEnderstepDodge();
+                            && FMLEnvironment.dist.isClient()) {
+                        useEnderstep = ClientOnly.shouldUseEnderstepDodge();
                     }
                     if (useEnderstep) {
                         event.setAmount(0.0f);
@@ -215,7 +238,8 @@ public final class EpicFightSkillBridge {
                 try {
                     Object[] args = skill.getTooltipArgsOfScreen(new ArrayList<>()).toArray();
                     desc = Component.translatable(skill.getTranslationKey() + ".tooltip", args);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    LOGGER.warn("Failed to build tooltip for Epic Fight skill {}: {}", id, e.getMessage());
                     desc = Component.empty();
                 }
                 list.add(new ActiveSkillView(
@@ -594,6 +618,7 @@ public final class EpicFightSkillBridge {
                     }
                     if (casted) {
                         com.swampwanderer.compat.IronsSpellbooksCompat.consumeMana(player, ENDERSTEP_MANA_COST);
+                        player.getPersistentData().putLong("swampwanderer_last_dodge_tick", player.serverLevel().getGameTime());
                     }
                     return;
                 }
@@ -658,8 +683,56 @@ public final class EpicFightSkillBridge {
                 if (now - prev >= 350L && patch.hasStamina(skill.getConsumption())) {
                     LAST_DOUBLE_TAP_MS.put(player.getUUID(), now);
                     skill.executeOnServer(dodgeSlot, args);
+                    casted = true;
                 }
             }
+            if (casted) {
+                player.getPersistentData().putLong("swampwanderer_last_dodge_tick", player.serverLevel().getGameTime());
+            }
+        }
+
+        private static List<ResourceLocation> getDodgeSoundIds() {
+            return List.of(
+                yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH.get().getLocation(),
+                yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_SMALL.get().getLocation(),
+                yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_BIG.get().getLocation(),
+                yesman.epicfight.registry.entries.EpicFightSounds.WHOOSH_SHARP.get().getLocation(),
+                yesman.epicfight.registry.entries.EpicFightSounds.ROLL.get().getLocation()
+            );
+        }
+
+        private static WeaponMastery.WeaponProfile classifyWeapon(ItemStack stack) {
+            CapabilityItem cap = EpicFightCapabilities.getItemStackCapability(stack);
+            if (cap == null) {
+                return null;
+            }
+            WeaponCategory cat = cap.getWeaponCategory();
+            if (cat == WeaponCategories.DAGGER || cat == WeaponCategories.FIST) {
+                return WeaponMastery.WeaponProfile.DAGGER;
+            }
+            if (cat == WeaponCategories.SWORD || cat == WeaponCategories.UCHIGATANA) {
+                return WeaponMastery.WeaponProfile.LIGHT_BLADE;
+            }
+            if (cat == WeaponCategories.GREATSWORD || cat == WeaponCategories.AXE
+                || cat == WeaponCategories.TACHI || cat == WeaponCategories.LONGSWORD) {
+                return WeaponMastery.WeaponProfile.HEAVY_WEAPON;
+            }
+            if (cat == WeaponCategories.SPEAR || cat == WeaponCategories.TRIDENT || cat == WeaponCategories.SHIELD) {
+                return WeaponMastery.WeaponProfile.POLEARM_SHIELD;
+            }
+            return null;
+        }
+
+        private static void restoreStaminaFraction(ServerPlayer player, float fraction) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            if (patch == null) {
+                return;
+            }
+            float maxStamina = patch.getMaxStamina();
+            if (maxStamina <= 0.0f) {
+                return;
+            }
+            patch.setStamina(Math.min(maxStamina, patch.getStamina() + maxStamina * fraction));
         }
 
         private static String categoryKey(SkillCategory category) {

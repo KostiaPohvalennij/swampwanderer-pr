@@ -10,7 +10,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-from log_utils import EXIT_DEPLOY_ERROR, ROOT, BuildLogger
+from log_utils import EXIT_DEPLOY_ERROR, ROOT, BuildLogger, resolve_configured_path
 
 log = BuildLogger("package_refactor")
 
@@ -67,8 +67,10 @@ def build_root_jar(jar_path: str) -> bytes:
 
 def deploy_jar(cfg: dict, jar_path: str, jar_bytes: bytes, skip_zip: bool) -> None:
     expected_sha = sha256_hex(jar_bytes)
+    synced_count = 0
 
-    for dst in cfg.get("deploy_targets", []):
+    for raw_dst in cfg.get("deploy_targets", []):
+        dst = str(resolve_configured_path(raw_dst))
         parent = os.path.dirname(dst)
         if not os.path.isdir(parent):
             log.warn(f"Deploy target directory missing, skipped: {dst}")
@@ -80,46 +82,52 @@ def deploy_jar(cfg: dict, jar_path: str, jar_bytes: bytes, skip_zip: bool) -> No
         if actual_sha != expected_sha:
             log.fail(f"SHA-256 mismatch after copying to {dst}: expected {expected_sha}, got {actual_sha}", EXIT_DEPLOY_ERROR)
         log.info(f"  Synced -> {dst}: {actual_sha[:12]} ({len(b)} bytes)")
+        synced_count += 1
 
-    zip_path = cfg.get("modpack_zip")
+    raw_zip = cfg.get("modpack_zip")
+    zip_path = str(resolve_configured_path(raw_zip)) if raw_zip else None
     zip_entry = cfg.get("modpack_zip_entry")
     if not skip_zip and zip_path:
         if not os.path.exists(zip_path):
             log.warn(f"Modpack ZIP missing, skipped: {zip_path}")
-            return
-        bak_path = zip_path + ".bak"
-        shutil.copy2(zip_path, bak_path)
-        log.info(f"  Backup -> {bak_path}")
+        else:
+            bak_path = zip_path + ".bak"
+            shutil.copy2(zip_path, bak_path)
+            log.info(f"  Backup -> {bak_path}")
 
-        tmp_zip = zip_path + ".tmp"
-        replaced = False
-        try:
-            with zipfile.ZipFile(zip_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zout:
-                for item in zin.infolist():
-                    if item.filename == zip_entry:
+            tmp_zip = zip_path + ".tmp"
+            replaced = False
+            try:
+                with zipfile.ZipFile(zip_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+                    for item in zin.infolist():
+                        if item.filename == zip_entry:
+                            zout.writestr(zip_entry, jar_bytes)
+                            replaced = True
+                        else:
+                            zout.writestr(item, zin.read(item.filename))
+                    if not replaced:
                         zout.writestr(zip_entry, jar_bytes)
-                        replaced = True
-                    else:
-                        zout.writestr(item, zin.read(item.filename))
-                if not replaced:
-                    zout.writestr(zip_entry, jar_bytes)
-            shutil.move(tmp_zip, zip_path)
-        finally:
-            if os.path.exists(tmp_zip):
-                try:
-                    os.remove(tmp_zip)
-                except OSError:
-                    pass
+                shutil.move(tmp_zip, zip_path)
+            finally:
+                if os.path.exists(tmp_zip):
+                    try:
+                        os.remove(tmp_zip)
+                    except OSError:
+                        pass
 
-        with zipfile.ZipFile(zip_path, "r") as z:
-            zb = z.read(zip_entry)
-        actual_sha = sha256_hex(zb)
-        if actual_sha != expected_sha:
-            log.fail(
-                f"SHA-256 mismatch in {zip_path} ({zip_entry}): expected {expected_sha}, got {actual_sha}",
-                EXIT_DEPLOY_ERROR,
-            )
-        log.info(f"  Synced ZIP -> {zip_path}: {actual_sha[:12]} ({len(zb)} bytes)")
+            with zipfile.ZipFile(zip_path, "r") as z:
+                zb = z.read(zip_entry)
+            actual_sha = sha256_hex(zb)
+            if actual_sha != expected_sha:
+                log.fail(
+                    f"SHA-256 mismatch in {zip_path} ({zip_entry}): expected {expected_sha}, got {actual_sha}",
+                    EXIT_DEPLOY_ERROR,
+                )
+            log.info(f"  Synced ZIP -> {zip_path}: {actual_sha[:12]} ({len(zb)} bytes)")
+            synced_count += 1
+
+    if synced_count == 0:
+        log.fail("No deployment targets existed or succeeded; check deploy_targets and modpack_zip.", EXIT_DEPLOY_ERROR)
 
 
 def main() -> None:
