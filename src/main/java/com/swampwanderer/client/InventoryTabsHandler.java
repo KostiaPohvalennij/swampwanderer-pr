@@ -131,7 +131,7 @@ public final class InventoryTabsHandler {
 
     private static final int TOTAL_BAG_SLOTS = 54;
     private static final int LEFT_FRAME_W = 148;
-    private static final int LARGE_SLOT_SIZE = 26;
+    private static final int LARGE_SLOT_SIZE = 28;
     private static final int LARGE_SLOT_PAD = (LARGE_SLOT_SIZE - 16) / 2;
 
     private static boolean craftingMode = false;
@@ -173,11 +173,21 @@ public final class InventoryTabsHandler {
         if (mc.player == null || mc.screen != null || !EpicFightSkillBridge.isLoaded()) {
             return;
         }
+        if (ProgressionClientState.shouldUseEnderstepDodge()) {
+            if (IronsSpellbooksCompat.getClientMana() < 20) {
+                while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {
+                    mc.player.displayClientMessage(
+                        Component.literal("Недостатньо мани для Ендерстепу!").withStyle(ChatFormatting.AQUA),
+                        true
+                    );
+                }
+            }
+            return;
+        }
         while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {
-            boolean useEnderstep = ProgressionClientState.shouldUseEnderstepDodge();
             long now = System.currentTimeMillis();
-            boolean isDoubleTap = !useEnderstep && (now - lastDodgeTapMs) <= 380L;
-            lastDodgeTapMs = (useEnderstep || isDoubleTap) ? 0L : now;
+            boolean isDoubleTap = (now - lastDodgeTapMs) <= 380L;
+            lastDodgeTapMs = isDoubleTap ? 0L : now;
             if (isDoubleTap) {
                 net.minecraft.client.sounds.SoundManager sm = mc.getSoundManager();
                 for (ResourceLocation soundId : EpicFightSkillBridge.getDodgeSoundIds()) {
@@ -193,9 +203,7 @@ public final class InventoryTabsHandler {
             if (localPatch != null) {
                 yesman.epicfight.skill.SkillContainer dodgeSlot = localPatch.getSkill(yesman.epicfight.skill.SkillSlots.DODGE);
                 ResourceLocation targetId;
-                if (useEnderstep) {
-                    targetId = ResourceLocation.fromNamespaceAndPath("wom", "ender_step");
-                } else if (isDoubleTap) {
+                if (isDoubleTap) {
                     ResourceLocation preciseRollId = ResourceLocation.fromNamespaceAndPath("wom", "precise_roll");
                     com.swampwanderer.progression.ProgressionConfig.ActiveRule preciseRule =
                         ProgressionClientState.getConfig().getActiveRule(preciseRollId);
@@ -224,12 +232,6 @@ public final class InventoryTabsHandler {
                         yesman.epicfight.client.events.engine.ControlEngine.getInstance(),
                         args
                     );
-                    if (isDoubleTap && args.contains("yRot", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
-                        float forwardYRot = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance().getForwardYRot();
-                        float gatheredYRot = args.getFloat("yRot");
-                        float mirrored = net.minecraft.util.Mth.wrapDegrees(2.0f * forwardYRot - gatheredYRot);
-                        args.putFloat("yRot", mirrored);
-                    }
                 }
             }
             PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
@@ -385,7 +387,7 @@ public final class InventoryTabsHandler {
     }
 
     private static int hotbarPitch(int rw) {
-        return Math.max(24, (rw - 16 - LARGE_SLOT_SIZE) / 8);
+        return Math.min(LARGE_SLOT_SIZE + 3, Math.max(LARGE_SLOT_SIZE + 1, (rw - 16 - LARGE_SLOT_SIZE) / 8));
     }
 
     private static int hotbarX(int imageWidth) {
@@ -450,7 +452,7 @@ public final class InventoryTabsHandler {
             int bagY = bagGridY(bagH, visRows, pitch);
             int hbPitch = hotbarPitch(rw);
             int hbX = hotbarX(inv.imageWidth);
-            int hbY = inv.imageHeight - 26;
+            int hbY = inv.imageHeight - 28;
 
             for (Slot slot : inv.getMenu().slots) {
                 int idx = slot.index;
@@ -573,9 +575,9 @@ public final class InventoryTabsHandler {
         } else if (screen instanceof CreativeModeInventoryScreen creative) {
             Minecraft mc = Minecraft.getInstance();
             event.addListener(new InventoryTabWidget(
-                () -> creative.getGuiLeft() + creative.getXSize(),
+                creative::getGuiLeft,
                 creative::getGuiTop,
-                4,
+                -72,
                 4,
                 68,
                 20,
@@ -877,6 +879,18 @@ public final class InventoryTabsHandler {
                         g.fill(sx + 1, sy + 1, sx + LARGE_SLOT_SIZE - 1, sy + LARGE_SLOT_SIZE - 1, 0x33D4AF37);
                     }
                     if (!stack.isEmpty()) {
+                        com.swampwanderer.reforge.ReforgeComponent comp = com.swampwanderer.reforge.ReforgeHelper.getOrDefaultComponent(stack);
+                        if (comp != null) {
+                            int rgb = comp.effectiveRarity().color() & 0x00FFFFFF;
+                            g.fillGradient(
+                                sx + LARGE_SLOT_PAD,
+                                sy + LARGE_SLOT_PAD + 4,
+                                sx + LARGE_SLOT_PAD + 16,
+                                sy + LARGE_SLOT_PAD + 16,
+                                0x00000000 | rgb,
+                                0x66000000 | rgb
+                            );
+                        }
                         g.renderItem(stack, sx + LARGE_SLOT_PAD, sy + LARGE_SLOT_PAD);
                         g.renderItemDecorations(mc.font, stack, sx + LARGE_SLOT_PAD, sy + LARGE_SLOT_PAD);
                     }
@@ -1065,30 +1079,34 @@ public final class InventoryTabsHandler {
         }
 
         // 2) Extra 27 Bag slot click
-        int rw = w - rightFrameX();
-        int bagH = h - 80;
-        int cols = bagCols(rw);
-        int pitch = bagPitch(rw, cols);
-        int totalRows = bagTotalRows(cols);
-        int visRows = bagVisibleRows(bagH, pitch);
-        int bagX = left + bagGridX(w, cols, pitch);
-        int bagY = top + bagGridY(bagH, visRows, pitch);
-        for (int r = 0; r < visRows; r++) {
-            int actualRow = r + bagScrollRow;
-            if (actualRow >= totalRows) {
-                break;
-            }
-            for (int c = 0; c < cols; c++) {
-                int bagIdx = actualRow * cols + c;
-                if (bagIdx < 27 || bagIdx >= unlockedBagSlots()) {
-                    continue;
+        int extraIdx = getHoveredExtraBagSlot(inv, mx, my);
+        if (extraIdx >= 0) {
+            PacketDistributor.sendToServer(new ExtraBagClickPayload(extraIdx, event.getButton(), Screen.hasShiftDown()));
+            event.setCanceled(true);
+            return;
+        }
+
+        // 2b) Shift+LMB from vanilla inventory/hotbar into Extra Bag when vanilla destination is full
+        if (Screen.hasShiftDown() && event.getButton() == 0 && ProgressionClientState.getUnlockedExtraBagSlots() > 0 && mc.player != null) {
+            Slot hovered = inv.getSlotUnderMouse();
+            if (hovered != null && hovered.hasItem() && hovered.index >= 9 && hovered.index <= 44) {
+                ItemStack stack = hovered.getItem();
+                int start = hovered.index >= 36 ? 9 : 0;
+                int end = hovered.index >= 36 ? 36 : 9;
+                boolean vanillaHasRoom = false;
+                for (int i = start; i < end; i++) {
+                    ItemStack dst = mc.player.getInventory().items.get(i);
+                    if (dst.isEmpty() || (ItemStack.isSameItemSameComponents(dst, stack) && dst.getCount() < dst.getMaxStackSize())) {
+                        vanillaHasRoom = true;
+                        break;
+                    }
                 }
-                int extraIdx = bagIdx - 27;
-                int sx = bagX + c * pitch - LARGE_SLOT_PAD;
-                int sy = bagY + r * pitch - LARGE_SLOT_PAD;
-                if (ProgressionUi.contains(sx, sy, LARGE_SLOT_SIZE, LARGE_SLOT_SIZE, mx, my)) {
-                    PacketDistributor.sendToServer(new ExtraBagClickPayload(extraIdx, event.getButton(), Screen.hasShiftDown()));
-                    mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                if (!vanillaHasRoom) {
+                    PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload(
+                        hovered.getContainerSlot(),
+                        com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload.ACTION_DEPOSIT_VANILLA,
+                        0
+                    ));
                     event.setCanceled(true);
                     return;
                 }
@@ -1096,6 +1114,7 @@ public final class InventoryTabsHandler {
         }
 
         // 3) Single-row Magic Slots click
+        int rw = w - rightFrameX();
         if (IronsSpellbooksCompat.isLoaded()) {
             int maxSlots = ProgressionClientState.getUnlockedSpellSlotCount();
             int magicCount = Math.max(1, maxSlots);
@@ -1119,6 +1138,84 @@ public final class InventoryTabsHandler {
                         return;
                     }
                 }
+            }
+        }
+    }
+
+    private static int getHoveredExtraBagSlot(InventoryScreen inv, double mx, double my) {
+        int left = inv.getGuiLeft();
+        int top = inv.getGuiTop();
+        int w = inv.getXSize();
+        int h = inv.getYSize();
+        int rw = w - rightFrameX();
+        int bagH = h - 80;
+        int cols = bagCols(rw);
+        int pitch = bagPitch(rw, cols);
+        int totalRows = bagTotalRows(cols);
+        int visRows = bagVisibleRows(bagH, pitch);
+        int bagX = left + bagGridX(w, cols, pitch);
+        int bagY = top + bagGridY(bagH, visRows, pitch);
+        for (int r = 0; r < visRows; r++) {
+            int actualRow = r + bagScrollRow;
+            if (actualRow >= totalRows) {
+                break;
+            }
+            for (int c = 0; c < cols; c++) {
+                int bagIdx = actualRow * cols + c;
+                if (bagIdx < 27 || bagIdx >= unlockedBagSlots()) {
+                    continue;
+                }
+                int sx = bagX + c * pitch - LARGE_SLOT_PAD;
+                int sy = bagY + r * pitch - LARGE_SLOT_PAD;
+                if (ProgressionUi.contains(sx, sy, LARGE_SLOT_SIZE, LARGE_SLOT_SIZE, mx, my)) {
+                    return bagIdx - 27;
+                }
+            }
+        }
+        return -1;
+    }
+
+    @SubscribeEvent
+    public static void onScreenKeyPressed(ScreenEvent.KeyPressed.Pre event) {
+        if (!(event.getScreen() instanceof InventoryScreen inv) || craftingMode) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth());
+        double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight());
+        int extraIdx = getHoveredExtraBagSlot(inv, mx, my);
+        if (extraIdx < 0) {
+            return;
+        }
+        if (mc.options.keyDrop.matches(event.getKeyCode(), event.getScanCode())) {
+            int action = Screen.hasControlDown()
+                ? com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload.ACTION_DROP_STACK
+                : com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload.ACTION_DROP_ONE;
+            PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload(extraIdx, action, 0));
+            event.setCanceled(true);
+            return;
+        }
+        if (mc.options.keySwapOffhand.matches(event.getKeyCode(), event.getScanCode())) {
+            PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload(
+                extraIdx,
+                com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload.ACTION_SWAP_OFFHAND,
+                0
+            ));
+            event.setCanceled(true);
+            return;
+        }
+        for (int i = 0; i < 9; i++) {
+            if (mc.options.keyHotbarSlots[i].matches(event.getKeyCode(), event.getScanCode())) {
+                PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload(
+                    extraIdx,
+                    com.swampwanderer.progression.ProgressionNetwork.ExtraBagActionPayload.ACTION_SWAP_HOTBAR,
+                    i
+                ));
+                event.setCanceled(true);
+                return;
             }
         }
     }
@@ -1162,6 +1259,59 @@ public final class InventoryTabsHandler {
             curioScrollRow = Math.max(0, Math.min(maxCurioRows, curioScrollRow + delta));
             event.setCanceled(true);
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onRenderGuiLayerPre(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
+        if (!event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.PLAYER_HEALTH)) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui || mc.gameMode == null || !mc.gameMode.canHurtPlayer()) {
+            return;
+        }
+        event.setCanceled(true);
+
+        GuiGraphics g = event.getGuiGraphics();
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        int barW = 81;
+        int barH = 9;
+        int x = screenW / 2 - 91;
+        int y = screenH - mc.gui.leftHeight;
+
+        float hp = Math.max(0.0f, mc.player.getHealth());
+        float maxHp = Math.max(1.0f, mc.player.getMaxHealth());
+        float abs = Math.max(0.0f, mc.player.getAbsorptionAmount());
+        float pct = Math.max(0.0f, Math.min(1.0f, hp / maxHp));
+        int fillW = Math.round((barW - 2) * pct);
+
+        // Dark outer frame & recessed track matching mana bar style
+        g.fill(x, y, x + barW, y + barH, 0xFF0A0608);
+        g.fill(x + 1, y + 1, x + barW - 1, y + barH - 1, 0xE0160A0D);
+
+        if (fillW > 0) {
+            g.fillGradient(x + 1, y + 1, x + 1 + fillW, y + barH - 1, 0xFFE03A45, 0xFF991B24);
+            g.fill(x + 1, y + 1, x + 1 + fillW, y + 2, 0x55FF9CA4);
+        }
+        if (abs > 0.0f) {
+            int absW = Math.max(2, Math.round((barW - 2) * Math.min(1.0f, abs / maxHp)));
+            g.fill(x + 1, y + barH - 3, x + 1 + absW, y + barH - 1, 0xFFF2C94C);
+        }
+
+        String label = abs > 0.5f
+            ? (Math.round(hp) + "+" + Math.round(abs) + "/" + Math.round(maxHp))
+            : (Math.round(hp) + "/" + Math.round(maxHp));
+        g.pose().pushPose();
+        float scale = 0.75f;
+        g.pose().scale(scale, scale, 1.0f);
+        int textW = mc.font.width(label);
+        float tx = ((x + barW * 0.5f) / scale) - textW * 0.5f;
+        float ty = ((y + 1.5f) / scale);
+        g.drawString(mc.font, label, Math.round(tx), Math.round(ty), 0xFFFFFFFF, true);
+        g.pose().popPose();
+
+        mc.gui.leftHeight += 10;
     }
 
     @SubscribeEvent
@@ -1235,13 +1385,15 @@ public final class InventoryTabsHandler {
             int selected = ProgressionClientState.getSelectedSpellSlot();
             ResourceLocation spellId = ProgressionClientState.getEquippedSpellInSlot(selected);
             MagicSpellView view = spellId != null ? getSpellsById().get(spellId) : null;
-            ProgressionUi.drawRecessedSlot(g, sx, sy, boxSize, border);
+            ResourceLocation spellFrame = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/hud_spell_slot.png");
+            RenderSystem.enableBlend();
+            g.blit(spellFrame, sx, sy, boxSize, boxSize, 0.0f, 0.0f, 36, 36, 36, 36);
 
             if (view != null && view.texture() != null) {
                 g.blit(view.texture(), sx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 16, 16, 16, 16);
                 float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(spellId);
                 if (cdPct > 0.001f) {
-                    drawClockwiseCooldownSweep(g, sx + 2, sy + 2, boxSize - 4, 1.0f - Math.min(1.0f, cdPct));
+                    drawClockwiseCooldownSweep(g, sx + 4, sy + 4, boxSize - 8, 1.0f - Math.min(1.0f, cdPct));
                 }
             } else {
                 g.drawCenteredString(mc.font, String.valueOf(selected + 1), sx + boxSize / 2, sy + boxSize / 2 - 4, 0xFF7D6129);
@@ -1251,14 +1403,14 @@ public final class InventoryTabsHandler {
         if (holdingFangs) {
             int wx = anyEquipped ? (sx + boxSize + 6) : sx;
             ResourceLocation rootId = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "root");
-            ResourceLocation rootTex = IronsSpellbooksCompat.getSpellIcon(rootId);
-            ProgressionUi.drawRecessedSlot(g, wx, sy, boxSize, 0xFF56C271);
-            if (rootTex != null) {
-                g.blit(rootTex, wx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 16, 16, 16, 16);
-                float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(rootId);
-                if (cdPct > 0.001f) {
-                    drawClockwiseCooldownSweep(g, wx + 2, sy + 2, boxSize - 4, 1.0f - Math.min(1.0f, cdPct));
-                }
+            ResourceLocation rootTex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/weapon_ability_root.png");
+            ResourceLocation weaponFrame = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/hud_weapon_slot.png");
+            RenderSystem.enableBlend();
+            g.blit(weaponFrame, wx, sy, boxSize, boxSize, 0.0f, 0.0f, 36, 36, 36, 36);
+            g.blit(rootTex, wx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 32, 32, 32, 32);
+            float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(rootId);
+            if (cdPct > 0.001f) {
+                drawClockwiseCooldownSweep(g, wx + 4, sy + 4, boxSize - 8, 1.0f - Math.min(1.0f, cdPct));
             }
             String keyLbl = WEAPON_ABILITY_KEY.getTranslatedKeyMessage().getString();
             if (keyLbl.length() > 4) {

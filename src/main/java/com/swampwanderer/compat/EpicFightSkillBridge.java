@@ -150,6 +150,7 @@ public final class EpicFightSkillBridge {
     private static final class Internal {
         private static final Map<UUID, Map<ResourceLocation, SkillContainer>> AUX_CONTAINERS = new ConcurrentHashMap<>();
         private static final Map<UUID, Long> LAST_DOUBLE_TAP_MS = new ConcurrentHashMap<>();
+        private static final Map<UUID, Integer> LAST_ENDERSTEP_MANA_TICK = new ConcurrentHashMap<>();
         private static void registerHooks() {
             EpicFightEventHooks.Player.CONSUME_SKILL.registerEvent(event -> {
                 Skill skill = event.getSkill();
@@ -160,14 +161,27 @@ public final class EpicFightSkillBridge {
                     boolean useEnderstep = false;
                     if (event.getEntityPatch().getOriginal() instanceof ServerPlayer sp) {
                         useEnderstep = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION).shouldUseEnderstepDodge();
+                        if (useEnderstep) {
+                            Integer prevTick = LAST_ENDERSTEP_MANA_TICK.get(sp.getUUID());
+                            if (prevTick == null || prevTick != sp.tickCount) {
+                                if (!com.swampwanderer.compat.IronsSpellbooksCompat.consumeMana(sp, ENDERSTEP_MANA_COST)) {
+                                    event.cancel();
+                                    return;
+                                }
+                                LAST_ENDERSTEP_MANA_TICK.put(sp.getUUID(), sp.tickCount);
+                            }
+                        }
                     } else if (event.getEntityPatch().getOriginal().level().isClientSide
                             && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
                         useEnderstep = com.swampwanderer.client.ProgressionClientState.shouldUseEnderstepDodge();
+                        if (useEnderstep && com.swampwanderer.compat.IronsSpellbooksCompat.getClientMana() < ENDERSTEP_MANA_COST) {
+                            event.cancel();
+                            return;
+                        }
                     }
                     if (useEnderstep) {
                         event.setAmount(0.0f);
                         event.setResourceType(Skill.Resource.NONE);
-                        event.cancel();
                         return;
                     }
                 }
@@ -189,6 +203,15 @@ public final class EpicFightSkillBridge {
                     factor *= com.swampwanderer.progression.SpecializationType.getGuardStaminaCostMultiplier(data);
                 } else if (skill.getCategory() == SkillCategories.DODGE) {
                     factor *= com.swampwanderer.progression.SpecializationType.getDodgeStaminaCostMultiplier(data);
+                    double reforgeDodgeDiscount = com.swampwanderer.reforge.ReforgeHelper.collectEquippedBonuses(player).dodgeStaminaDiscount();
+                    if (reforgeDodgeDiscount > 0.001) {
+                        factor *= (float) Math.max(0.20, 1.0 - reforgeDodgeDiscount);
+                    }
+                    float setDodgeDiscount = com.swampwanderer.item.ShadowAssassinArmorItem.getSetDodgeStaminaDiscount(
+                        com.swampwanderer.item.ShadowAssassinArmorItem.getEquippedSetTier(player));
+                    if (setDodgeDiscount > 0.0f) {
+                        factor *= (1.0f - setDodgeDiscount);
+                    }
                 }
                 if (factor != 1.0f) {
                     event.setAmount(event.getAmount() * factor);
@@ -517,6 +540,18 @@ public final class EpicFightSkillBridge {
         }
 
         private static void tickCoexistingSkills(ServerPlayer player) {
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            if (data.shouldUseEnderstepDodge()) {
+                ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+                Skill enderSkill = EpicFightRegistries.SKILL.get(ENDERSTEP_ID);
+                if (patch != null && enderSkill != null) {
+                    SkillContainer dodgeSlot = patch.getSkill(SkillSlots.DODGE);
+                    if (dodgeSlot != null && dodgeSlot.getSkill() != enderSkill) {
+                        dodgeSlot.setSkill(enderSkill, true);
+                        syncSlot(player, dodgeSlot);
+                    }
+                }
+            }
             Map<ResourceLocation, SkillContainer> map = AUX_CONTAINERS.get(player.getUUID());
             if (map == null || map.isEmpty()) {
                 return;
@@ -586,6 +621,8 @@ public final class EpicFightSkillBridge {
                     }
                     args.putInt("direction", dir);
                     args.putFloat("yRot", yRot);
+                    // Sync model facing before animation packet is dispatched so client/server root motion stay aligned.
+                    patch.setModelYRot(yRot, true);
 
                     boolean casted = dodgeSlot.requestCasting(patch, args);
                     if (!casted && !patch.getEntityState().inaction()) {

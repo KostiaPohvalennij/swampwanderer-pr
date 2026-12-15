@@ -238,6 +238,32 @@ public final class ProgressionNetwork {
         }
     }
 
+    public record ExtraBagActionPayload(int extraSlot, int action, int param) implements CustomPacketPayload {
+        public static final int ACTION_DROP_ONE = 0;
+        public static final int ACTION_DROP_STACK = 1;
+        public static final int ACTION_SWAP_HOTBAR = 2;
+        public static final int ACTION_SWAP_OFFHAND = 3;
+        public static final int ACTION_DEPOSIT_VANILLA = 4;
+
+        public static final Type<ExtraBagActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "extra_bag_action"));
+
+        public static final StreamCodec<ByteBuf, ExtraBagActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT,
+            ExtraBagActionPayload::extraSlot,
+            ByteBufCodecs.VAR_INT,
+            ExtraBagActionPayload::action,
+            ByteBufCodecs.VAR_INT,
+            ExtraBagActionPayload::param,
+            ExtraBagActionPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record CurioSwapPayload(String slotIdentifier, int index, int button) implements CustomPacketPayload {
         public static final Type<CurioSwapPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "curio_swap"));
@@ -395,6 +421,15 @@ public final class ProgressionNetwork {
             })
         );
         registrar.playToServer(
+            ExtraBagActionPayload.TYPE,
+            ExtraBagActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    handleExtraBagAction(serverPlayer, payload.extraSlot(), payload.action(), payload.param());
+                }
+            })
+        );
+        registrar.playToServer(
             CurioSwapPayload.TYPE,
             CurioSwapPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
@@ -508,6 +543,37 @@ public final class ProgressionNetwork {
                 }
             })
         );
+        registrar.playToServer(
+            UpgradeAnySpecPayload.TYPE,
+            UpgradeAnySpecPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (data.getSkillPoints() < 1) {
+                        return;
+                    }
+                    boolean upgraded = false;
+                    if (payload.isBase()) {
+                        SpecializationType.BaseClass b = SpecializationType.BaseClass.byId(payload.specId());
+                        if (b != null && data.getBaseClassRank(b) < b.maxRank()) {
+                            data.setBaseClassRank(b, data.getBaseClassRank(b) + 1);
+                            upgraded = true;
+                        }
+                    } else {
+                        SpecializationType.Subclass s = SpecializationType.Subclass.byId(payload.specId());
+                        if (s != null && data.getSubclassRank(s) < s.maxRank()) {
+                            data.setSubclassRank(s, data.getSubclassRank(s) + 1);
+                            upgraded = true;
+                        }
+                    }
+                    if (upgraded) {
+                        data.addSkillPoints(-1);
+                        ProgressionConfigManager.applyToPlayer(serverPlayer);
+                        syncTo(serverPlayer);
+                    }
+                }
+            })
+        );
     }
 
     public record UpgradeSpecNodePayload(byte target) implements CustomPacketPayload {
@@ -538,6 +604,24 @@ public final class ProgressionNetwork {
             ByteBufCodecs.STRING_UTF8,
             SelectBridgePayload::subclassId,
             SelectBridgePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record UpgradeAnySpecPayload(boolean isBase, String specId) implements CustomPacketPayload {
+        public static final Type<UpgradeAnySpecPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "upgrade_any_spec"));
+
+        public static final StreamCodec<ByteBuf, UpgradeAnySpecPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL,
+            UpgradeAnySpecPayload::isBase,
+            ByteBufCodecs.STRING_UTF8,
+            UpgradeAnySpecPayload::specId,
+            UpgradeAnySpecPayload::new
         );
 
         @Override
@@ -746,6 +830,72 @@ public final class ProgressionNetwork {
                 data.setExtraBagStack(extraSlot, carried.copy());
                 player.containerMenu.setCarried(slotStack);
             }
+        }
+        player.containerMenu.broadcastChanges();
+        syncTo(player);
+    }
+
+    private static void handleExtraBagAction(ServerPlayer player, int extraSlot, int action, int param) {
+        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
+        if (extraSlot < 0 || extraSlot >= PlayerProgressionData.EXTRA_BAG_SIZE) {
+            return;
+        }
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int unlocked = data.getUnlockedExtraBagSlots(ProgressionConfigManager.get());
+        if (action == ExtraBagActionPayload.ACTION_DEPOSIT_VANILLA) {
+            if (extraSlot >= 0 && extraSlot < 36 && unlocked > 0) {
+                ItemStack src = player.getInventory().items.get(extraSlot);
+                if (!src.isEmpty()) {
+                    for (int i = 0; i < unlocked && !src.isEmpty(); i++) {
+                        ItemStack dst = data.getExtraBagStack(i);
+                        if (!dst.isEmpty() && ItemStack.isSameItemSameComponents(dst, src) && dst.getCount() < dst.getMaxStackSize()) {
+                            int move = Math.min(src.getCount(), dst.getMaxStackSize() - dst.getCount());
+                            dst.grow(move);
+                            src.shrink(move);
+                            data.setExtraBagStack(i, dst);
+                        }
+                    }
+                    for (int i = 0; i < unlocked && !src.isEmpty(); i++) {
+                        ItemStack dst = data.getExtraBagStack(i);
+                        if (dst.isEmpty()) {
+                            data.setExtraBagStack(i, src.copy());
+                            src.setCount(0);
+                        }
+                    }
+                    player.getInventory().setChanged();
+                }
+            }
+            player.containerMenu.broadcastChanges();
+            syncTo(player);
+            return;
+        }
+        if (extraSlot >= unlocked) {
+            return;
+        }
+        ItemStack slotStack = data.getExtraBagStack(extraSlot).copy();
+        if (action == ExtraBagActionPayload.ACTION_DROP_ONE) {
+            if (!slotStack.isEmpty()) {
+                ItemStack dropped = slotStack.split(1);
+                data.setExtraBagStack(extraSlot, slotStack);
+                player.drop(dropped, false, true);
+            }
+        } else if (action == ExtraBagActionPayload.ACTION_DROP_STACK) {
+            if (!slotStack.isEmpty()) {
+                data.setExtraBagStack(extraSlot, ItemStack.EMPTY);
+                player.drop(slotStack, false, true);
+            }
+        } else if (action == ExtraBagActionPayload.ACTION_SWAP_HOTBAR) {
+            if (param >= 0 && param < 9) {
+                ItemStack hotbarStack = player.getInventory().items.get(param).copy();
+                player.getInventory().items.set(param, slotStack);
+                data.setExtraBagStack(extraSlot, hotbarStack);
+            }
+        } else if (action == ExtraBagActionPayload.ACTION_SWAP_OFFHAND) {
+            ItemStack offhand = player.getOffhandItem().copy();
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, slotStack);
+            data.setExtraBagStack(extraSlot, offhand);
         }
         player.containerMenu.broadcastChanges();
         syncTo(player);

@@ -22,7 +22,7 @@ public final class SpecializationType {
 
     public static final int SUBCLASS_UNLOCK_LEVEL = 5;
     public static final double BASE_INHERITANCE_RATIO = 0.50;
-    public static final double HYBRID_SUBCLASS_RATIO = 0.80;
+    public static final double HYBRID_SUBCLASS_RATIO = 0.60;
     public static final float FIXED_CRIT_MULTIPLIER = 2.0f;
     public static final ResourceLocation INVISIBILITY_SPELL_ID =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "invisibility");
@@ -552,8 +552,12 @@ public final class SpecializationType {
             total = total.plus(baseBuffsAtRank(base, baseRank).scaled(retention)).plus(baseDebuffsAtRank(base, baseRank));
         }
         if (validSub != null) {
-            double subScale = (base != null && base.isHybridMulticlass()) ? HYBRID_SUBCLASS_RATIO : 1.0;
-            total = total.plus(subclassBuffsAtRank(validSub, subRank).scaled(subScale)).plus(subclassDebuffs(validSub));
+            boolean isHybrid = base != null && base.isHybridMulticlass();
+            double subScale = isHybrid ? HYBRID_SUBCLASS_RATIO : 1.0;
+            total = total.plus(subclassBuffsAtRank(validSub, subRank).scaled(subScale));
+            if (!isHybrid) {
+                total = total.plus(subclassDebuffs(validSub));
+            }
         }
         return total;
     }
@@ -571,16 +575,19 @@ public final class SpecializationType {
                 .plus(baseBuffsAtRank(base, data.getBaseClassRank(base)).scaled(retention))
                 .plus(baseDebuffsAtRank(base, data.getBaseClassRank(base)));
         }
-        double subScale = (base != null && base.isHybridMulticlass()) ? HYBRID_SUBCLASS_RATIO : 1.0;
+        boolean isHybrid = base != null && base.isHybridMulticlass();
+        double subScale = isHybrid ? HYBRID_SUBCLASS_RATIO : 1.0;
         if (mageSub != null) {
-            total = total
-                .plus(subclassBuffsAtRank(mageSub, data.getSubclassRank(mageSub)).scaled(subScale))
-                .plus(subclassDebuffs(mageSub));
+            total = total.plus(subclassBuffsAtRank(mageSub, data.getSubclassRank(mageSub)).scaled(subScale));
+            if (!isHybrid) {
+                total = total.plus(subclassDebuffs(mageSub));
+            }
         }
         if (warSub != null) {
-            total = total
-                .plus(subclassBuffsAtRank(warSub, data.getSubclassRank(warSub)).scaled(subScale))
-                .plus(subclassDebuffs(warSub));
+            total = total.plus(subclassBuffsAtRank(warSub, data.getSubclassRank(warSub)).scaled(subScale));
+            if (!isHybrid) {
+                total = total.plus(subclassDebuffs(warSub));
+            }
         }
         return total;
     }
@@ -834,7 +841,7 @@ public final class SpecializationType {
         if (total.duelistTempo()) lines.add("Темп бою (кожен 3-й удар відновлює 10% мани)");
         if (total.battleMageArcaneFlow()) lines.add("Арканний потік (удар відновлює 8% мани та -0.5с КД)");
         if (total.battleMageCloseCast()) lines.add("Бойова концентрація (-15% касту в ближньому бою)");
-        if (total.invisibilityMastery()) lines.add("Володар Невидимості: повна прокачка закл., -50% мани, -35% КД, +100% трив., +25% урону в невидимості");
+        if (total.invisibilityMastery()) lines.add("Володар Невидимості: відкриває 4–6 рівні закл., -50% мани, -35% КД, +25% урону, не зникає при атаці");
         if (total.phantomStrikes()) lines.add("Привид тіні: перші 3 удари не розкривають позицію мобам");
         if (total.instantKillChance() > 0.0001) lines.add("1% шанс миттєвого вбивства (не діє на босів)");
 

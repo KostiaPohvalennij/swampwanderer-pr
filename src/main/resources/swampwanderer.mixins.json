@@ -4,10 +4,19 @@
   "package": "com.swampwanderer.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "LocationBarrierCollisionMixin"
+    "LocationBarrierCollisionMixin",
+    "EnderStepFixMixin",
+    "RangedAttributeAccessor",
+    "TrueInvisibilityKeepMixin"
   ],
   "client": [
-    "InventoryScreenMixin"
+    "InventoryScreenMixin",
+    "ReforgeSlotGlowMixin",
+    "HotbarSlotGlowMixin",
+    "InvisibleEquipmentMixin$VanillaArmorMixin",
+    "InvisibleEquipmentMixin$VanillaHandItemMixin",
+    "InvisibleEquipmentMixin$EpicFightArmorMixin",
+    "InvisibleEquipmentMixin$EpicFightHandItemMixin"
   ],
   "injectors": {
     "defaultRequire": 1

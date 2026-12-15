@@ -847,14 +847,13 @@ public class ProgressionScreen extends Screen {
             BaseClass perkBase = ProgressionTreeLayout.specPerkBase(node);
             Subclass perkSub = ProgressionTreeLayout.specPerkSub(node);
             int perkRank = ProgressionTreeLayout.specPerkRank(node);
-            if (perkBase != null && perkBase == ProgressionClientState.getBaseClass()) {
+            if (perkBase != null) {
                 if (perkRank == ProgressionClientState.getBaseClassRank(perkBase) + 1) {
-                    PacketDistributor.sendToServer(new UpgradeSpecNodePayload(UpgradeSpecNodePayload.TARGET_BASE));
+                    PacketDistributor.sendToServer(new ProgressionNetwork.UpgradeAnySpecPayload(true, perkBase.id()));
                 }
-            } else if (perkSub != null && ProgressionClientState.isSubclassActive(perkSub)) {
+            } else if (perkSub != null) {
                 if (perkRank == ProgressionClientState.getSubclassRank(perkSub) + 1) {
-                    byte target = perkSub.isMageGroup() ? UpgradeSpecNodePayload.TARGET_SUBCLASS : UpgradeSpecNodePayload.TARGET_BRIDGE;
-                    PacketDistributor.sendToServer(new UpgradeSpecNodePayload(target));
+                    PacketDistributor.sendToServer(new ProgressionNetwork.UpgradeAnySpecPayload(false, perkSub.id()));
                 }
             }
         }
@@ -2263,7 +2262,7 @@ public class ProgressionScreen extends Screen {
             }
             boolean anySubActive = ProgressionClientState.getActiveMageSubclass() != null || ProgressionClientState.getActiveWarriorSubclass() != null;
             if (curBase != null && anySubActive) {
-                String ratioStr = curBase.isHybridMulticlass() ? "Спадок: 50% • Гілки: 80%" : "Спадок: 50% • Підклас: 100%";
+                String ratioStr = curBase.isHybridMulticlass() ? "Спадок: 50% • Гілки: 60% (без дебафів)" : "Спадок: 50% • Підклас: 100%";
                 g.drawString(this.font, Component.literal(ratioStr), x1 + 7, curY, InventoryThemeConfig.accent());
                 curY += 11;
             }
@@ -2774,22 +2773,18 @@ public class ProgressionScreen extends Screen {
             Subclass ps = ProgressionTreeLayout.specPerkSub(node);
             int rk = ProgressionTreeLayout.specPerkRank(node);
             int curRk = 0;
-            boolean ownerActive = false;
             if (pb != null) {
-                ownerActive = (pb == ProgressionClientState.getBaseClass());
                 curRk = ProgressionClientState.getBaseClassRank(pb);
             } else if (ps != null) {
-                ownerActive = ProgressionClientState.isSubclassActive(ps);
                 curRk = ProgressionClientState.getSubclassRank(ps);
             }
             boolean learned = rk <= curRk;
-            boolean nextStep = ownerActive && rk == curRk + 1;
+            boolean nextStep = (pb != null || ps != null) && rk == curRk + 1;
             boolean canAfford = ProgressionClientState.getSkillPoints() >= 1;
             this.upgradeButton.active = nextStep && canAfford;
             this.upgradeButton.setMessage(Component.literal(
                 learned ? "✓ Вивчено"
-                    : (!ownerActive ? "🔒 Спочатку клас"
-                        : (nextStep ? "▲ Вивчити (1 очк.)" : "🔒 Потрібен вузол " + (rk - 1)))
+                    : (nextStep ? "▲ Вивчити (1 очк.)" : "🔒 Потрібен вузол " + (rk - 1))
             ));
             if (this.equipButton != null) {
                 this.equipButton.visible = false;

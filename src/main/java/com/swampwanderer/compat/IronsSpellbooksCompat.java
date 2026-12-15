@@ -472,6 +472,10 @@ public final class IronsSpellbooksCompat {
                     float factor = Math.max(0.20f, 1.0f - (reductionPct / 100.0f));
                     event.setManaCost(Math.max(0, Math.round(event.getManaCost() * factor)));
                 }
+                double reforgeManaPenalty = com.swampwanderer.reforge.ReforgeHelper.collectEquippedBonuses(player).manaCostPenalty();
+                if (reforgeManaPenalty > 0.001) {
+                    event.setManaCost(Math.max(0, Math.round(event.getManaCost() * (float) (1.0 + reforgeManaPenalty))));
+                }
             });
 
             NeoForge.EVENT_BUS.addListener((SpellCooldownAddedEvent.Pre event) -> {
