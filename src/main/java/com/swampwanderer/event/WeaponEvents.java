@@ -109,23 +109,7 @@ public class WeaponEvents {
         if (player.level().isClientSide) {
             return;
         }
-        if (WeaponEvents.holdingFangs(player)) {
-            ItemStack offhand = player.getOffhandItem();
-            if (!(offhand.getItem() instanceof TwinBogIronFangsOffhandItem)) {
-                if (!offhand.isEmpty()) {
-                    ItemStack copy = offhand.copy();
-                    player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-                    if (!player.getInventory().add(copy)) {
-                        player.drop(copy, false);
-                    }
-                    player.displayClientMessage(Component.translatable("message.swampwanderer.twin_fangs.two_handed").withStyle(ChatFormatting.RED), true);
-                }
-                player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack((ItemLike)SwampWandererMod.TWIN_BOG_IRON_FANGS_OFFHAND.get()));
-            }
-            WeaponEvents.sanitizeOffhandCopies(player, true);
-        } else {
-            WeaponEvents.sanitizeOffhandCopies(player, false);
-        }
+        WeaponEvents.sanitizeOffhandCopies(player, false);
         if ((stacks = (data = player.getPersistentData()).getInt(TAG_COMBO_STACKS)) > 0) {
             long lastHit = data.getLong(TAG_LAST_HIT);
             if (player.level().getGameTime() - lastHit > SwampBalance.COMBO_WINDOW_TICKS) {
@@ -222,8 +206,7 @@ public class WeaponEvents {
         data.putInt(TAG_COMBO_STACKS, stacks);
         data.putLong(TAG_LAST_HIT, now);
         float multiplier = 1.0f + SwampBalance.COMBO_BONUS_PER_STACK * (float)stacks;
-        float armorBypassBonus = Math.max(0.5f, (float)target.getArmorValue() * 0.1f);
-        event.setNewDamage(event.getOriginalDamage() * multiplier + armorBypassBonus);
+        event.setNewDamage(event.getOriginalDamage() * multiplier);
         Level level = player.level();
         if (level instanceof ServerLevel) {
             ServerLevel serverLevel = (ServerLevel)level;

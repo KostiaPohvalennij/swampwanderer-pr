@@ -56,9 +56,7 @@ public class ProgressionDevScreen extends Screen {
     public ProgressionDevScreen(ProgressionScreen.Tab returnTab) {
         super(ProgressionLocalization.tr("screen.swampwanderer.dev.title"));
         this.returnTab = returnTab;
-        this.devTab = returnTab == ProgressionScreen.Tab.SPECIALIZATION
-            ? ProgressionScreen.Tab.PASSIVE
-            : returnTab;
+        this.devTab = returnTab;
         this.draft = ProgressionClientState.getConfig().copy();
     }
 
@@ -372,6 +370,19 @@ public class ProgressionDevScreen extends Screen {
         }
     }
 
+    private List<ActiveSkillView> getFilteredSkills() {
+        if ("all".equals(this.activeFilter)) {
+            return this.cachedSkills;
+        }
+        List<ActiveSkillView> out = new ArrayList<>();
+        for (ActiveSkillView view : this.cachedSkills) {
+            if (this.activeFilter.equals(view.categoryKey())) {
+                out.add(view);
+            }
+        }
+        return out;
+    }
+
     private record DevRuleEntry(ResourceLocation id, Component displayName, int accentColor) {}
 
     private List<DevRuleEntry> getFilteredDevEntries(boolean magic) {
@@ -517,6 +528,16 @@ public class ProgressionDevScreen extends Screen {
         }
     }
 
+    private void drawStepper(
+        GuiGraphics g, int x, int y, String label, String value, int mouseX, int mouseY, Runnable onDec, Runnable onInc
+    ) {
+        g.drawString(this.font, label, x, y + 3, 0xFFB8B0A0);
+        int bx = x + 32;
+        addClickableButton(g, bx, y, 13, 14, "-", 0xFF3E3540, mouseX, mouseY, onDec);
+        g.drawCenteredString(this.font, value, bx + 26, y + 3, 0xFFF7ECD4);
+        addClickableButton(g, bx + 40, y, 13, 14, "+", 0xFF344C3B, mouseX, mouseY, onInc);
+    }
+
     private void drawScissoredStepper(
         GuiGraphics g, int sx, int sy, int sw, int sh,
         int x, int y, String label, String value, int mouseX, int mouseY, Runnable onDec, Runnable onInc
@@ -526,6 +547,13 @@ public class ProgressionDevScreen extends Screen {
         addScissoredButton(g, sx, sy, sw, sh, bx, y, 12, 13, "-", 0xFF3E3540, mouseX, mouseY, onDec);
         g.drawCenteredString(this.font, value, bx + 25, y + 3, 0xFFF7ECD4);
         addScissoredButton(g, sx, sy, sw, sh, bx + 38, y, 12, 13, "+", 0xFF344C3B, mouseX, mouseY, onInc);
+    }
+
+    private void addClickableButton(
+        GuiGraphics g, int x, int y, int w, int h, String text, int fill, int mouseX, int mouseY, Runnable action
+    ) {
+        ProgressionUi.drawMiniButton(g, this.font, x, y, w, h, text, true, mouseX, mouseY, fill);
+        this.clickActions.add(new ClickAction(x, y, w, h, action));
     }
 
     private void addScissoredButton(
@@ -571,11 +599,7 @@ public class ProgressionDevScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (this.devTab == ProgressionScreen.Tab.PASSIVE) {
             int listH = Math.max(40, this.panelH - 80);
-            int totalH = 0;
-            for (PassiveStat stat : PassiveStat.values()) {
-                totalH += 42 + extraLevelsHeight(stat) + 4;
-            }
-            totalH = Math.max(0, totalH - 4);
+            int totalH = PassiveStat.values().length * (42 + 4) - 4;
             int maxScroll = Math.max(0, totalH - listH);
             this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset - (int) (scrollY * 18)));
             return true;
@@ -594,7 +618,7 @@ public class ProgressionDevScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         Minecraft mc = this.minecraft;
-        if (mc != null && CombatKeyHandler.OPEN_PROGRESSION_KEY.matches(keyCode, scanCode)) {
+        if (mc != null && InventoryTabsHandler.OPEN_PROGRESSION_KEY.matches(keyCode, scanCode)) {
             mc.setScreen(new ProgressionScreen(this.returnTab));
             return true;
         }

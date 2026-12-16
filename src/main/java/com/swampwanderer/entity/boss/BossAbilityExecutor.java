@@ -36,7 +36,6 @@ public class BossAbilityExecutor {
     public void handleActiveSkillTick(LivingEntity primaryTarget) {
         BossSkill skill = this.boss.getCurrentSkill();
         if (skill == null) {
-            this.boss.noPhysics = false;
             this.boss.clearCurrentSkill();
             return;
         }
@@ -73,8 +72,7 @@ public class BossAbilityExecutor {
             this.boss.abilityExecuted = true;
             this.executeSkillImpact(skill, target);
         }
-        if (afterTick <= 0) {
-            this.boss.noPhysics = false;
+        if (afterTick == 0) {
             this.boss.clearCurrentSkill();
             this.boss.abilityTargetOverride = null;
             this.boss.sakuraPreviewTarget = null;
@@ -86,7 +84,6 @@ public class BossAbilityExecutor {
         int elapsed = skill.durationTicks - remaining;
 
         if (elapsed < 16) {
-            this.boss.noPhysics = false;
             // Wind-up crouch & aim (0.0s .. 0.80s)
             if (elapsed == 0) {
                 this.boss.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f, 0.6f);
@@ -156,7 +153,7 @@ public class BossAbilityExecutor {
         }
 
         int afterTick = this.boss.decrementActiveAbilityTicks();
-        if (afterTick <= 0) {
+        if (afterTick == 0) {
             this.boss.noPhysics = false;
             this.boss.setDeltaMovement(0.0, 0.0, 0.0);
             this.boss.impaledTarget = null;

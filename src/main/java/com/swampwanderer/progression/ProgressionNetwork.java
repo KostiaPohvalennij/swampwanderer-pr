@@ -1,7 +1,10 @@
 package com.swampwanderer.progression;
 
 import com.swampwanderer.SwampWandererMod;
+import com.swampwanderer.block.LocationBarrierBlock;
+import com.swampwanderer.block.LocationBarrierBlockEntity;
 import com.swampwanderer.compat.EpicFightSkillBridge;
+import com.swampwanderer.compat.IronsSpellbooksCompat;
 import io.netty.buffer.ByteBuf;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -12,16 +15,45 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.SlotContext;
+import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
+import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 
 /**
- * Network payload definitions, registration, permission checks, and server->client sync.
+ * Network payloads and handlers for syncing progression state, category points, and Dev Menu rules.
  */
 public final class ProgressionNetwork {
     private ProgressionNetwork() {}
+
+    public record CritFeedbackPayload(boolean backstab, float multiplier) implements CustomPacketPayload {
+        public static final Type<CritFeedbackPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "crit_feedback"));
+
+        public static final StreamCodec<ByteBuf, CritFeedbackPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL,
+            CritFeedbackPayload::backstab,
+            ByteBufCodecs.FLOAT,
+            CritFeedbackPayload::multiplier,
+            CritFeedbackPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public static void sendCritFeedback(ServerPlayer player, boolean backstab, float multiplier) {
+        if (player != null) {
+            PacketDistributor.sendToPlayer(player, new CritFeedbackPayload(backstab, multiplier));
+        }
+    }
 
     public record SyncPayload(CompoundTag dataTag, CompoundTag configTag) implements CustomPacketPayload {
         public static final Type<SyncPayload> TYPE =
@@ -230,6 +262,32 @@ public final class ProgressionNetwork {
         }
     }
 
+    public record ExtraBagActionPayload(int extraSlot, int action, int param) implements CustomPacketPayload {
+        public static final int ACTION_DROP_ONE = 0;
+        public static final int ACTION_DROP_STACK = 1;
+        public static final int ACTION_SWAP_HOTBAR = 2;
+        public static final int ACTION_SWAP_OFFHAND = 3;
+        public static final int ACTION_DEPOSIT_VANILLA = 4;
+
+        public static final Type<ExtraBagActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "extra_bag_action"));
+
+        public static final StreamCodec<ByteBuf, ExtraBagActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT,
+            ExtraBagActionPayload::extraSlot,
+            ByteBufCodecs.VAR_INT,
+            ExtraBagActionPayload::action,
+            ByteBufCodecs.VAR_INT,
+            ExtraBagActionPayload::param,
+            ExtraBagActionPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record CurioSwapPayload(String slotIdentifier, int index, int button) implements CustomPacketPayload {
         public static final Type<CurioSwapPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "curio_swap"));
@@ -268,6 +326,289 @@ public final class ProgressionNetwork {
         }
     }
 
+    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("2");
+        registrar.playToClient(
+            SyncPayload.TYPE,
+            SyncPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    com.swampwanderer.client.ProgressionClientPayloadHandler.handleSync(payload, ctx);
+                }
+            }
+        );
+        registrar.playToClient(
+            CritFeedbackPayload.TYPE,
+            CritFeedbackPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    com.swampwanderer.client.ProgressionClientPayloadHandler.handleCritFeedback(payload, ctx);
+                }
+            }
+        );
+        registrar.playToServer(
+            UpgradePassivePayload.TYPE,
+            UpgradePassivePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    handleUpgradePassive(serverPlayer, payload.statId());
+                }
+            })
+        );
+        registrar.playToServer(
+            ActiveSkillActionPayload.TYPE,
+            ActiveSkillActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    handleActiveSkillAction(serverPlayer, payload.skillId(), payload.action());
+                }
+            })
+        );
+        registrar.playToServer(
+            SaveDevConfigPayload.TYPE,
+            SaveDevConfigPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && canUseDevMenu(serverPlayer)) {
+                    ProgressionConfigManager.get().fromTag(payload.configTag());
+                    ProgressionConfigManager.applyAndSyncAll(serverPlayer.getServer());
+                }
+            })
+        );
+        registrar.playToServer(
+            DevActionPayload.TYPE,
+            DevActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && canUseDevMenu(serverPlayer)) {
+                    handleDevAction(serverPlayer, payload.action(), payload.amount());
+                }
+            })
+        );
+        registrar.playToServer(
+            EquipBuiltInSpellPayload.TYPE,
+            EquipBuiltInSpellPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    handleEquipBuiltInSpell(serverPlayer, payload.slot(), payload.spellId());
+                }
+            })
+        );
+        registrar.playToServer(
+            CastBuiltInSpellPayload.TYPE,
+            CastBuiltInSpellPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    IronsSpellbooksCompat.castBuiltInSlot(serverPlayer, payload.slot());
+                }
+            })
+        );
+        registrar.playToServer(
+            ActivateQuenPayload.TYPE,
+            ActivateQuenPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    ProgressionEvents.activateQuen(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
+            CastWeaponAbilityPayload.TYPE,
+            CastWeaponAbilityPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    IronsSpellbooksCompat.castWeaponRootSpell(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
+            DetachVineFangPayload.TYPE,
+            DetachVineFangPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.stopUsingItem();
+                    for (com.swampwanderer.entity.VineFangProjectileEntity p : serverPlayer.level().getEntitiesOfClass(
+                            com.swampwanderer.entity.VineFangProjectileEntity.class, serverPlayer.getBoundingBox().inflate(48.0),
+                            proj -> proj.getOwnerId() == serverPlayer.getId())) {
+                        p.discard();
+                    }
+                }
+            })
+        );
+        registrar.playToServer(
+            SetDodgeStylePayload.TYPE,
+            SetDodgeStylePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    data.setMulticlassEnderstep(payload.enderstep());
+                    syncTo(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
+            ExtraBagClickPayload.TYPE,
+            ExtraBagClickPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    handleExtraBagClick(serverPlayer, payload.extraSlot(), payload.button(), payload.shiftDown());
+                }
+            })
+        );
+        registrar.playToServer(
+            ExtraBagActionPayload.TYPE,
+            ExtraBagActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    handleExtraBagAction(serverPlayer, payload.extraSlot(), payload.action(), payload.param());
+                }
+            })
+        );
+        registrar.playToServer(
+            CurioSwapPayload.TYPE,
+            CurioSwapPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    handleCurioSwap(serverPlayer, payload.slotIdentifier(), payload.index(), payload.button());
+                }
+            })
+        );
+        registrar.playToServer(
+            GodOfWarDodgePayload.TYPE,
+            GodOfWarDodgePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.getPersistentData().putLong("swampwanderer_last_dodge_tick", serverPlayer.level().getGameTime());
+                    EpicFightSkillBridge.executeGodOfWarDodge(serverPlayer, payload.isDoubleTap(), payload.args());
+                }
+            })
+        );
+        registrar.playToServer(
+            SetLocationBarrierColorPayload.TYPE,
+            SetLocationBarrierColorPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && LocationBarrierBlock.canConfigure(serverPlayer)) {
+                    BlockPos pos = payload.pos();
+                    if (serverPlayer.level().isLoaded(pos) && serverPlayer.blockPosition().distSqr(pos) <= 64.0 * 64.0) {
+                        if (payload.connected()) {
+                            LocationBarrierBlock.applyColorConnected(serverPlayer.level(), pos, payload.rgb());
+                        } else if (serverPlayer.level().getBlockEntity(pos) instanceof LocationBarrierBlockEntity be) {
+                            be.setColor(payload.rgb());
+                        }
+                    }
+                }
+            })
+        );
+        registrar.playToServer(
+            SelectSpecializationPayload.TYPE,
+            SelectSpecializationPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    SpecializationType.BaseClass base = SpecializationType.BaseClass.byId(payload.baseId());
+                    SpecializationType.Subclass sub = SpecializationType.Subclass.byId(payload.subclassId());
+                    if (base != null && sub != null && !SpecializationType.isCompatible(base, sub)) {
+                        return;
+                    }
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (sub != null && !data.isSubclassActive(sub) && !SpecializationType.canUnlockSubclass(data.getRpgLevel())) {
+                        return;
+                    }
+                    data.setBaseClass(base);
+                    if (sub != null) {
+                        data.toggleSubclass(sub);
+                    }
+                    ProgressionConfigManager.applyToPlayer(serverPlayer);
+                    syncTo(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
+            UpgradeSpecNodePayload.TYPE,
+            UpgradeSpecNodePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (data.getSkillPoints() < 1) {
+                        return;
+                    }
+                    boolean upgraded = false;
+                    if (payload.target() == UpgradeSpecNodePayload.TARGET_BASE) {
+                        SpecializationType.BaseClass b = data.getBaseClass();
+                        if (b != null && data.getBaseClassRank(b) < b.maxRank()) {
+                            data.setBaseClassRank(b, data.getBaseClassRank(b) + 1);
+                            upgraded = true;
+                        }
+                    } else if (payload.target() == UpgradeSpecNodePayload.TARGET_SUBCLASS) {
+                        SpecializationType.Subclass m = data.getActiveMageSubclass();
+                        if (m != null && data.getSubclassRank(m) < m.maxRank()) {
+                            data.setSubclassRank(m, data.getSubclassRank(m) + 1);
+                            upgraded = true;
+                        }
+                    } else if (payload.target() == UpgradeSpecNodePayload.TARGET_BRIDGE) {
+                        SpecializationType.Subclass w = data.getActiveWarriorSubclass();
+                        if (w != null && data.getSubclassRank(w) < w.maxRank()) {
+                            data.setSubclassRank(w, data.getSubclassRank(w) + 1);
+                            upgraded = true;
+                        }
+                    }
+                    if (upgraded) {
+                        data.addSkillPoints(-1);
+                        ProgressionConfigManager.applyToPlayer(serverPlayer);
+                        syncTo(serverPlayer);
+                    }
+                }
+            })
+        );
+        registrar.playToServer(
+            SelectBridgePayload.TYPE,
+            SelectBridgePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (data.getBaseClass() == null || !data.getBaseClass().isHybridMulticlass() || data.getSubclassRank() < 3) {
+                        return;
+                    }
+                    SpecializationType.Subclass bridge = SpecializationType.Subclass.byId(payload.subclassId());
+                    if (bridge != null && !SpecializationType.isBridgeAllowed(data.getBaseClass(), bridge)) {
+                        return;
+                    }
+                    data.setBridgeSubclass(bridge);
+                    ProgressionConfigManager.applyToPlayer(serverPlayer);
+                    syncTo(serverPlayer);
+                }
+            })
+        );
+        registrar.playToServer(
+            UpgradeAnySpecPayload.TYPE,
+            UpgradeAnySpecPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (data.getSkillPoints() < 1) {
+                        return;
+                    }
+                    boolean upgraded = false;
+                    if (payload.isBase()) {
+                        SpecializationType.BaseClass b = SpecializationType.BaseClass.byId(payload.specId());
+                        if (b != null && data.getBaseClassRank(b) < b.maxRank()) {
+                            data.setBaseClassRank(b, data.getBaseClassRank(b) + 1);
+                            upgraded = true;
+                        }
+                    } else {
+                        SpecializationType.Subclass s = SpecializationType.Subclass.byId(payload.specId());
+                        if (s != null && data.getSubclassRank(s) < s.maxRank()) {
+                            data.setSubclassRank(s, data.getSubclassRank(s) + 1);
+                            upgraded = true;
+                        }
+                    }
+                    if (upgraded) {
+                        data.addSkillPoints(-1);
+                        ProgressionConfigManager.applyToPlayer(serverPlayer);
+                        syncTo(serverPlayer);
+                    }
+                }
+            })
+        );
+    }
+
     public record UpgradeSpecNodePayload(byte target) implements CustomPacketPayload {
         public static final byte TARGET_BASE = 0;
         public static final byte TARGET_SUBCLASS = 1;
@@ -280,6 +621,40 @@ public final class ProgressionNetwork {
             ByteBufCodecs.BYTE,
             UpgradeSpecNodePayload::target,
             UpgradeSpecNodePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SelectBridgePayload(String subclassId) implements CustomPacketPayload {
+        public static final Type<SelectBridgePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "select_bridge_spec"));
+
+        public static final StreamCodec<ByteBuf, SelectBridgePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8,
+            SelectBridgePayload::subclassId,
+            SelectBridgePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record UpgradeAnySpecPayload(boolean isBase, String specId) implements CustomPacketPayload {
+        public static final Type<UpgradeAnySpecPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "upgrade_any_spec"));
+
+        public static final StreamCodec<ByteBuf, UpgradeAnySpecPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL,
+            UpgradeAnySpecPayload::isBase,
+            ByteBufCodecs.STRING_UTF8,
+            UpgradeAnySpecPayload::specId,
+            UpgradeAnySpecPayload::new
         );
 
         @Override
@@ -326,163 +701,6 @@ public final class ProgressionNetwork {
         }
     }
 
-    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
-        registrar.playToClient(
-            SyncPayload.TYPE,
-            SyncPayload.STREAM_CODEC,
-            (payload, ctx) -> {
-                if (FMLEnvironment.dist.isClient()) {
-                    com.swampwanderer.client.ProgressionClientPayloadHandler.handleSync(payload, ctx);
-                }
-            }
-        );
-        registrar.playToServer(
-            UpgradePassivePayload.TYPE,
-            UpgradePassivePayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleUpgradePassive(serverPlayer, payload.statId());
-                }
-            })
-        );
-        registrar.playToServer(
-            ActiveSkillActionPayload.TYPE,
-            ActiveSkillActionPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleActiveSkillAction(serverPlayer, payload.skillId(), payload.action());
-                }
-            })
-        );
-        registrar.playToServer(
-            SaveDevConfigPayload.TYPE,
-            SaveDevConfigPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer && canUseDevMenu(serverPlayer)) {
-                    ProgressionServerHandlers.handleSaveDevConfig(serverPlayer, payload.configTag());
-                }
-            })
-        );
-        registrar.playToServer(
-            DevActionPayload.TYPE,
-            DevActionPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer && canUseDevMenu(serverPlayer)) {
-                    ProgressionServerHandlers.handleDevAction(serverPlayer, payload.action(), payload.amount());
-                }
-            })
-        );
-        registrar.playToServer(
-            EquipBuiltInSpellPayload.TYPE,
-            EquipBuiltInSpellPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleEquipBuiltInSpell(serverPlayer, payload.slot(), payload.spellId());
-                }
-            })
-        );
-        registrar.playToServer(
-            CastBuiltInSpellPayload.TYPE,
-            CastBuiltInSpellPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleCastBuiltInSpell(serverPlayer, payload.slot());
-                }
-            })
-        );
-        registrar.playToServer(
-            ActivateQuenPayload.TYPE,
-            ActivateQuenPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleActivateQuen(serverPlayer);
-                }
-            })
-        );
-        registrar.playToServer(
-            CastWeaponAbilityPayload.TYPE,
-            CastWeaponAbilityPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleCastWeaponAbility(serverPlayer);
-                }
-            })
-        );
-        registrar.playToServer(
-            DetachVineFangPayload.TYPE,
-            DetachVineFangPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleDetachVineFang(serverPlayer);
-                }
-            })
-        );
-        registrar.playToServer(
-            SetDodgeStylePayload.TYPE,
-            SetDodgeStylePayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleSetDodgeStyle(serverPlayer, payload.enderstep());
-                }
-            })
-        );
-        registrar.playToServer(
-            ExtraBagClickPayload.TYPE,
-            ExtraBagClickPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleExtraBagClick(serverPlayer, payload.extraSlot(), payload.button(), payload.shiftDown());
-                }
-            })
-        );
-        registrar.playToServer(
-            CurioSwapPayload.TYPE,
-            CurioSwapPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleCurioSwap(serverPlayer, payload.slotIdentifier(), payload.index(), payload.button());
-                }
-            })
-        );
-        registrar.playToServer(
-            GodOfWarDodgePayload.TYPE,
-            GodOfWarDodgePayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleGodOfWarDodge(serverPlayer, payload.isDoubleTap(), payload.args());
-                }
-            })
-        );
-        registrar.playToServer(
-            SetLocationBarrierColorPayload.TYPE,
-            SetLocationBarrierColorPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleSetLocationBarrierColor(serverPlayer, payload.pos(), payload.rgb(), payload.connected());
-                }
-            })
-        );
-        registrar.playToServer(
-            SelectSpecializationPayload.TYPE,
-            SelectSpecializationPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleSelectSpecialization(serverPlayer, payload.baseId(), payload.subclassId());
-                }
-            })
-        );
-        registrar.playToServer(
-            UpgradeSpecNodePayload.TYPE,
-            UpgradeSpecNodePayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
-                    ProgressionServerHandlers.handleUpgradeSpecNode(serverPlayer, payload.target());
-                }
-            })
-        );
-    }
-
     public static boolean canUseDevMenu(Player player) {
         if (player == null) {
             return false;
@@ -503,5 +721,262 @@ public final class ProgressionNetwork {
         CompoundTag dataTag = data.writeSyncTag(learned, equipped, player.registryAccess());
         CompoundTag configTag = ProgressionConfigManager.get().toTag();
         PacketDistributor.sendToPlayer(player, new SyncPayload(dataTag, configTag));
+    }
+
+    private static void handleUpgradePassive(ServerPlayer player, String statId) {
+        PassiveStat stat = PassiveStat.byId(statId);
+        if (stat == null) {
+            return;
+        }
+        ProgressionConfig config = ProgressionConfigManager.get();
+        ProgressionConfig.PassiveRule rule = config.getPassiveRule(stat);
+        if (!rule.enabled()) {
+            return;
+        }
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int currentRank = Math.min(data.getPassiveRank(stat), rule.maxLevel());
+        if (currentRank >= rule.maxLevel()) {
+            return;
+        }
+        int cost = rule.pointCost();
+        if (data.getPassivePoints() < cost) {
+            return;
+        }
+        data.addPassivePoints(-cost);
+        data.setPassiveRank(stat, currentRank + 1);
+        data.applyAttributes(player, config);
+        syncTo(player);
+    }
+
+    private static void handleEquipBuiltInSpell(ServerPlayer player, int slot, ResourceLocation spellId) {
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        ProgressionConfig config = ProgressionConfigManager.get();
+        int maxSlots = data.getUnlockedSpellSlotCount(config);
+        boolean clear = spellId == null || EquipBuiltInSpellPayload.EMPTY_ID.equals(spellId);
+        if (clear) {
+            if (slot >= 0 && slot < maxSlots) {
+                data.setEquippedSpellInSlot(slot, null, maxSlots);
+                syncTo(player);
+            }
+            return;
+        }
+        if (!IronsSpellbooksCompat.isSpellLearnedForPlayer(data, config, spellId)) {
+            return;
+        }
+        if (slot < 0) {
+            data.equipSpellInFirstFreeSlot(spellId, maxSlots);
+        } else if (slot < maxSlots) {
+            data.setEquippedSpellInSlot(slot, spellId, maxSlots);
+            data.setSelectedSpellSlot(slot);
+        }
+        syncTo(player);
+    }
+
+    private static void handleActiveSkillAction(ServerPlayer player, ResourceLocation skillId, byte action) {
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        ProgressionConfig config = ProgressionConfigManager.get();
+        if (action == ActiveSkillActionPayload.ACTION_UPGRADE_MAGIC) {
+            if (IronsSpellbooksCompat.handleAction(player, data, config, skillId, IronsSpellbooksCompat.ACTION_UPGRADE)) {
+                syncTo(player);
+            }
+            return;
+        }
+        if (EpicFightSkillBridge.handleAction(player, data, config, skillId, action)) {
+            syncTo(player);
+        }
+    }
+
+    private static void handleDevAction(ServerPlayer player, byte action, int amount) {
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int clamped = Math.max(0, Math.min(1000, amount));
+        if (action == DevActionPayload.GRANT_PASSIVE_POINTS
+            || action == DevActionPayload.GRANT_ACTIVE_POINTS
+            || action == DevActionPayload.GRANT_MAGIC_POINTS) {
+            data.addSkillPoints(clamped);
+        } else if (action == DevActionPayload.GRANT_RPG_XP) {
+            data.addRpgXp(Math.max(0, Math.min(100000, amount)));
+        } else if (action == DevActionPayload.RESET_OWN_RANKS) {
+            data.resetAllRanks();
+            data.setSkillPoints(0);
+            data.setRpgLevel(1);
+            data.setRpgXp(0);
+            ProgressionConfigManager.applyToPlayer(player);
+        } else {
+            return;
+        }
+        syncTo(player);
+    }
+
+    private static void handleExtraBagClick(ServerPlayer player, int extraSlot, int button, boolean shiftDown) {
+        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
+        if (extraSlot < 0 || extraSlot >= PlayerProgressionData.EXTRA_BAG_SIZE) {
+            return;
+        }
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int unlocked = data.getUnlockedExtraBagSlots(ProgressionConfigManager.get());
+        ItemStack carried = player.containerMenu.getCarried();
+        ItemStack slotStack = data.getExtraBagStack(extraSlot).copy();
+        if (extraSlot >= unlocked && carried.isEmpty() && slotStack.isEmpty()) {
+            return;
+        }
+        if (extraSlot >= unlocked && !carried.isEmpty()) {
+            return;
+        }
+
+        if (shiftDown) {
+            if (!slotStack.isEmpty()) {
+                player.getInventory().add(slotStack);
+                data.setExtraBagStack(extraSlot, slotStack);
+            }
+        } else if (carried.isEmpty() && !slotStack.isEmpty()) {
+            if (button == 1) {
+                int take = (slotStack.getCount() + 1) / 2;
+                ItemStack taken = slotStack.split(take);
+                player.containerMenu.setCarried(taken);
+                data.setExtraBagStack(extraSlot, slotStack);
+            } else {
+                player.containerMenu.setCarried(slotStack);
+                data.setExtraBagStack(extraSlot, ItemStack.EMPTY);
+            }
+        } else if (!carried.isEmpty()) {
+            if (slotStack.isEmpty()) {
+                if (button == 1) {
+                    ItemStack one = carried.split(1);
+                    data.setExtraBagStack(extraSlot, one);
+                    player.containerMenu.setCarried(carried);
+                } else {
+                    data.setExtraBagStack(extraSlot, carried.copy());
+                    player.containerMenu.setCarried(ItemStack.EMPTY);
+                }
+            } else if (ItemStack.isSameItemSameComponents(slotStack, carried)) {
+                int space = slotStack.getMaxStackSize() - slotStack.getCount();
+                int move = button == 1 ? Math.min(1, space) : Math.min(carried.getCount(), space);
+                if (move > 0) {
+                    slotStack.grow(move);
+                    carried.shrink(move);
+                    data.setExtraBagStack(extraSlot, slotStack);
+                    player.containerMenu.setCarried(carried);
+                }
+            } else if (button == 0) {
+                data.setExtraBagStack(extraSlot, carried.copy());
+                player.containerMenu.setCarried(slotStack);
+            }
+        }
+        player.containerMenu.broadcastChanges();
+        syncTo(player);
+    }
+
+    private static void handleExtraBagAction(ServerPlayer player, int extraSlot, int action, int param) {
+        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
+        if (extraSlot < 0 || extraSlot >= PlayerProgressionData.EXTRA_BAG_SIZE) {
+            return;
+        }
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int unlocked = data.getUnlockedExtraBagSlots(ProgressionConfigManager.get());
+        if (action == ExtraBagActionPayload.ACTION_DEPOSIT_VANILLA) {
+            if (extraSlot >= 0 && extraSlot < 36 && unlocked > 0) {
+                ItemStack src = player.getInventory().items.get(extraSlot);
+                if (!src.isEmpty()) {
+                    for (int i = 0; i < unlocked && !src.isEmpty(); i++) {
+                        ItemStack dst = data.getExtraBagStack(i);
+                        if (!dst.isEmpty() && ItemStack.isSameItemSameComponents(dst, src) && dst.getCount() < dst.getMaxStackSize()) {
+                            int move = Math.min(src.getCount(), dst.getMaxStackSize() - dst.getCount());
+                            dst.grow(move);
+                            src.shrink(move);
+                            data.setExtraBagStack(i, dst);
+                        }
+                    }
+                    for (int i = 0; i < unlocked && !src.isEmpty(); i++) {
+                        ItemStack dst = data.getExtraBagStack(i);
+                        if (dst.isEmpty()) {
+                            data.setExtraBagStack(i, src.copy());
+                            src.setCount(0);
+                        }
+                    }
+                    player.getInventory().setChanged();
+                }
+            }
+            player.containerMenu.broadcastChanges();
+            syncTo(player);
+            return;
+        }
+        if (extraSlot >= unlocked) {
+            return;
+        }
+        ItemStack slotStack = data.getExtraBagStack(extraSlot).copy();
+        if (action == ExtraBagActionPayload.ACTION_DROP_ONE) {
+            if (!slotStack.isEmpty()) {
+                ItemStack dropped = slotStack.split(1);
+                data.setExtraBagStack(extraSlot, slotStack);
+                player.drop(dropped, false, true);
+            }
+        } else if (action == ExtraBagActionPayload.ACTION_DROP_STACK) {
+            if (!slotStack.isEmpty()) {
+                data.setExtraBagStack(extraSlot, ItemStack.EMPTY);
+                player.drop(slotStack, false, true);
+            }
+        } else if (action == ExtraBagActionPayload.ACTION_SWAP_HOTBAR) {
+            if (param >= 0 && param < 9) {
+                ItemStack hotbarStack = player.getInventory().items.get(param).copy();
+                player.getInventory().items.set(param, slotStack);
+                data.setExtraBagStack(extraSlot, hotbarStack);
+            }
+        } else if (action == ExtraBagActionPayload.ACTION_SWAP_OFFHAND) {
+            ItemStack offhand = player.getOffhandItem().copy();
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, slotStack);
+            data.setExtraBagStack(extraSlot, offhand);
+        }
+        player.containerMenu.broadcastChanges();
+        syncTo(player);
+    }
+
+    private static void handleCurioSwap(ServerPlayer player, String slotIdentifier, int index, int button) {
+        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
+        if (slotIdentifier == null || slotIdentifier.isEmpty() || index < 0) {
+            return;
+        }
+        CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
+            ICurioStacksHandler stacksHandler = handler.getCurios().get(slotIdentifier);
+            if (stacksHandler == null) {
+                return;
+            }
+            IDynamicStackHandler stacks = stacksHandler.getStacks();
+            if (index >= stacks.getSlots()) {
+                return;
+            }
+            ItemStack curioStack = stacks.getStackInSlot(index).copy();
+            ItemStack carried = player.containerMenu.getCarried();
+            SlotContext ctx = new SlotContext(slotIdentifier, player, index, false, true);
+            if (!curioStack.isEmpty()) {
+                boolean canUnequip = CuriosApi.getCurio(curioStack).map(c -> c.canUnequip(ctx)).orElse(true);
+                if (!canUnequip) {
+                    return;
+                }
+            }
+            if (carried.isEmpty() && !curioStack.isEmpty()) {
+                stacks.setStackInSlot(index, ItemStack.EMPTY);
+                player.containerMenu.setCarried(curioStack);
+            } else if (!carried.isEmpty()) {
+                boolean canEquip = CuriosApi.getCurio(carried).map(c -> c.canEquip(ctx)).orElse(true);
+                if (!CuriosApi.isStackValid(ctx, carried) || !canEquip) {
+                    return;
+                }
+                if (curioStack.isEmpty()) {
+                    ItemStack one = carried.split(1);
+                    stacks.setStackInSlot(index, one);
+                    player.containerMenu.setCarried(carried);
+                } else if (carried.getCount() == 1 && button == 0) {
+                    stacks.setStackInSlot(index, carried.copy());
+                    player.containerMenu.setCarried(curioStack);
+                }
+            }
+            player.containerMenu.broadcastChanges();
+        });
     }
 }

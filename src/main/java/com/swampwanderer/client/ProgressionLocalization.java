@@ -47,7 +47,7 @@ public final class ProgressionLocalization {
     private static final Gson GSON = new Gson();
     private static final Type MAP_TYPE = new TypeToken<Map<String, String>>() {}.getType();
     private static final Pattern FORMAT_PATTERN =
-        Pattern.compile("%(?:(\\d+)\\$)?([-#+0,(<]*)?(\\d+)?(?:\\.\\d+)?([a-zA-Z%])");
+        Pattern.compile("%(?:(\\d+)\\$)?([-#+ 0,(<]*)?(\\d+)?(?:\\.\\d+)?([a-zA-Z%])");
 
     private static volatile Map<String, String> ukTranslations;
 

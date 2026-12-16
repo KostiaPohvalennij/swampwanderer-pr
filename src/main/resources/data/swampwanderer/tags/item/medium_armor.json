@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "swampwanderer:wayfarer_warrior_helmet",
+    "swampwanderer:wayfarer_warrior_chestplate",
+    "swampwanderer:wayfarer_warrior_leggings",
+    "swampwanderer:wayfarer_warrior_boots"
+  ]
+}

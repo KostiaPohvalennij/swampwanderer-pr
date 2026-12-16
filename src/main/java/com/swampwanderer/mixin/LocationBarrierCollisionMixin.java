@@ -28,25 +28,10 @@ public abstract class LocationBarrierCollisionMixin {
         AABB boundingBox,
         CallbackInfoReturnable<List<VoxelShape>> cir
     ) {
-        if (level == null || boundingBox == null || (entity instanceof Player player && player.isSpectator())) {
+        if (level == null || (entity instanceof Player player && player.isSpectator())) {
             return;
         }
-        AABB queryBox = boundingBox;
-        if (entity != null) {
-            AABB entityBox = entity.getBoundingBox();
-            queryBox = new AABB(
-                Math.max(boundingBox.minX, entityBox.minX - 16.0),
-                boundingBox.minY,
-                Math.max(boundingBox.minZ, entityBox.minZ - 16.0),
-                Math.min(boundingBox.maxX, entityBox.maxX + 16.0),
-                boundingBox.maxY,
-                Math.min(boundingBox.maxZ, entityBox.maxZ + 16.0)
-            );
-            if (queryBox.minX > queryBox.maxX || queryBox.minZ > queryBox.maxZ) {
-                return;
-            }
-        }
-        List<VoxelShape> extra = LocationBarrierBlock.collectColumnBarriers(level, queryBox);
+        List<VoxelShape> extra = LocationBarrierBlock.collectColumnBarriers(level, boundingBox);
         if (!extra.isEmpty()) {
             List<VoxelShape> combined = new ArrayList<>(cir.getReturnValue());
             combined.addAll(extra);

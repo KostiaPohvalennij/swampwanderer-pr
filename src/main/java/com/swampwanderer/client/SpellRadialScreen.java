@@ -165,7 +165,7 @@ public class SpellRadialScreen extends Screen {
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (CombatKeyHandler.CYCLE_BUILTIN_SPELL_KEY.matches(keyCode, scanCode)) {
+        if (InventoryTabsHandler.CYCLE_BUILTIN_SPELL_KEY.matches(keyCode, scanCode)) {
             if (this.hoveredSlot >= 0) {
                 selectAndClose(this.hoveredSlot);
             } else {

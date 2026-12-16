@@ -40,6 +40,7 @@ import com.swampwanderer.block.LocationBarrierBlockEntity;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.progression.ProgressionAttachments;
 import com.swampwanderer.progression.ProgressionNetwork;
+import com.swampwanderer.effect.BlightCorrosionEffect;
 import com.swampwanderer.effect.QuenShieldEffect;
 import com.swampwanderer.effect.RootStunEffect;
 import com.swampwanderer.entity.ExplosiveBudEntity;
@@ -50,19 +51,36 @@ import com.swampwanderer.entity.SinkingMireZoneEntity;
 import com.swampwanderer.entity.TestDummyEntity;
 import com.swampwanderer.entity.ToxicGlobEntity;
 import com.swampwanderer.entity.VineFangProjectileEntity;
+import com.swampwanderer.item.BlightShroudArmorItem;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
 import com.swampwanderer.item.LocationBarrierWandItem;
+import com.swampwanderer.item.LoreMaterialItem;
+import com.swampwanderer.item.ShadowAssassinArmorItem;
+import com.swampwanderer.item.WayfarerWarriorArmorItem;
 import com.swampwanderer.item.SoulXpShardItem;
 import com.swampwanderer.item.TwinBogIronFangsItem;
 import com.swampwanderer.item.TwinBogIronFangsOffhandItem;
+import com.swampwanderer.reforge.RecombobulatorItem;
+import com.swampwanderer.reforge.ReforgeComponent;
+import com.swampwanderer.reforge.ReforgeSlotExpanderItem;
+import com.swampwanderer.reforge.ReforgeSmithingRecipe;
+import com.swampwanderer.reforge.ReforgeStoneItem;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -71,8 +89,10 @@ import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -86,8 +106,78 @@ public class SwampWandererMod {
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create((Registry)BuiltInRegistries.ENTITY_TYPE, (String)"swampwanderer");
     public static final DeferredRegister<MobEffect> MOB_EFFECTS = DeferredRegister.create((Registry)BuiltInRegistries.MOB_EFFECT, (String)"swampwanderer");
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create((ResourceKey)Registries.CREATIVE_MODE_TAB, (String)"swampwanderer");
+    public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS = DeferredRegister.create(BuiltInRegistries.RECIPE_SERIALIZER, MODID);
+    public static final DeferredRegister<Attribute> ATTRIBUTES = DeferredRegister.create(BuiltInRegistries.ATTRIBUTE, MODID);
+    public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(BuiltInRegistries.ARMOR_MATERIAL, MODID);
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> SHADOW_ASSASSIN_MATERIAL = ARMOR_MATERIALS.register("shadow_assassin",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 2,
+                ArmorItem.Type.CHESTPLATE, 4,
+                ArmorItem.Type.LEGGINGS, 4,
+                ArmorItem.Type.BOOTS, 2
+            ),
+            15,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "shadowwalker"))),
+            0.0f,
+            0.0f
+        ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> WAYFARER_WARRIOR_MATERIAL = ARMOR_MATERIALS.register("wayfarer_warrior",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 3,
+                ArmorItem.Type.CHESTPLATE, 5,
+                ArmorItem.Type.LEGGINGS, 4,
+                ArmorItem.Type.BOOTS, 3
+            ),
+            12,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_IRON,
+            () -> net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.world.item.Items.IRON_INGOT),
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.withDefaultNamespace("iron"))),
+            0.0f,
+            0.0f
+        ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> BLIGHT_SHROUD_MATERIAL = ARMOR_MATERIALS.register("blight_shroud",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 4,
+                ArmorItem.Type.CHESTPLATE, 7,
+                ArmorItem.Type.LEGGINGS, 6,
+                ArmorItem.Type.BOOTS, 5
+            ),
+            18,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "shadowwalker"))),
+            0.0f,
+            0.0f
+        ));
+    public static final DeferredHolder<Attribute, Attribute> MAGIC_RESIST = ATTRIBUTES.register("magic_resist",
+        () -> new RangedAttribute("attribute.name.swampwanderer.magic_resist", 0.0, 0.0, 250.0).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> PROJECTILE_ARMOR = ATTRIBUTES.register("projectile_armor",
+        () -> new RangedAttribute("attribute.name.swampwanderer.projectile_armor", 0.0, 0.0, 250.0).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> BLAST_ARMOR = ATTRIBUTES.register("blast_armor",
+        () -> new RangedAttribute("attribute.name.swampwanderer.blast_armor", 0.0, 0.0, 250.0).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> FIRE_RESIST = ATTRIBUTES.register("fire_resist",
+        () -> new RangedAttribute("attribute.name.swampwanderer.fire_resist", 0.0, 0.0, 250.0).setSyncable(true));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ReforgeComponent>> REFORGE_COMPONENT =
+        DATA_COMPONENTS.register("reforge", () -> DataComponentType.<ReforgeComponent>builder()
+            .persistent(ReforgeComponent.CODEC)
+            .networkSynchronized(ReforgeComponent.STREAM_CODEC)
+            .build());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> UPGRADE_TIER =
+        DATA_COMPONENTS.register("upgrade_tier", () -> DataComponentType.<Integer>builder()
+            .persistent(com.mojang.serialization.Codec.INT)
+            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
+            .build());
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ReforgeSmithingRecipe>> REFORGE_SMITHING_SERIALIZER =
+        RECIPE_SERIALIZERS.register("reforge_smithing", ReforgeSmithingRecipe.Serializer::new);
     public static final DeferredHolder<MobEffect, RootStunEffect> ROOT_STUN = MOB_EFFECTS.register("root_stun", RootStunEffect::new);
     public static final DeferredHolder<MobEffect, QuenShieldEffect> QUEN_SHIELD = MOB_EFFECTS.register("quen_shield", QuenShieldEffect::new);
+    public static final DeferredHolder<MobEffect, BlightCorrosionEffect> BLIGHT_CORROSION = MOB_EFFECTS.register("blight_corrosion", BlightCorrosionEffect::new);
     public static final DeferredHolder<EntityType<?>, EntityType<ForgottenSwampWandererEntity>> FORGOTTEN_SWAMP_WANDERER = ENTITIES.register("forgotten_swamp_wanderer", () -> EntityType.Builder.of(ForgottenSwampWandererEntity::new, (MobCategory)MobCategory.MONSTER).sized(1.35f, 3.0f).clientTrackingRange(10).build("forgotten_swamp_wanderer"));
     public static final DeferredHolder<EntityType<?>, EntityType<ToxicGlobEntity>> TOXIC_GLOB = ENTITIES.register("toxic_glob", () -> EntityType.Builder.<ToxicGlobEntity>of(ToxicGlobEntity::new, MobCategory.MISC).sized(0.55f, 0.55f).clientTrackingRange(8).updateInterval(2).build("toxic_glob"));
     public static final DeferredHolder<EntityType<?>, EntityType<PetalProjectileEntity>> PETAL_PROJECTILE = ENTITIES.register("petal_projectile", () -> EntityType.Builder.<PetalProjectileEntity>of(PetalProjectileEntity::new, MobCategory.MISC).sized(0.6f, 0.45f).clientTrackingRange(8).updateInterval(2).build("petal_projectile"));
@@ -101,25 +191,153 @@ public class SwampWandererMod {
     public static final DeferredHolder<net.minecraft.world.level.block.Block, LocationBarrierBlock> LOCATION_BARRIER = BLOCKS.register("location_barrier", () -> new LocationBarrierBlock());
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LocationBarrierBlockEntity>> LOCATION_BARRIER_BE = BLOCK_ENTITIES.register("location_barrier", () -> BlockEntityType.Builder.of(LocationBarrierBlockEntity::new, LOCATION_BARRIER.get()).build(null));
     public static final DeferredItem<BlockItem> LOCATION_BARRIER_ITEM = ITEMS.registerSimpleBlockItem("location_barrier", LOCATION_BARRIER);
+    public static final DeferredItem<RecombobulatorItem> RECOMBOBULATOR = ITEMS.register("recombobulator", RecombobulatorItem::new);
+    public static final DeferredItem<ReforgeSlotExpanderItem> REFORGE_SLOT_EXPANDER = ITEMS.register("reforge_slot_expander", ReforgeSlotExpanderItem::new);
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_TEMPERED = ITEMS.register("reforge_stone_tempered", () -> new ReforgeStoneItem("tempered"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_ARCANE = ITEMS.register("reforge_stone_arcane", () -> new ReforgeStoneItem("arcane"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_STURDY = ITEMS.register("reforge_stone_sturdy", () -> new ReforgeStoneItem("sturdy"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_BALANCED = ITEMS.register("reforge_stone_balanced", () -> new ReforgeStoneItem("balanced"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_SERRATED = ITEMS.register("reforge_stone_serrated", () -> new ReforgeStoneItem("serrated"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_SHADOWED = ITEMS.register("reforge_stone_shadowed", () -> new ReforgeStoneItem("shadowed"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_SHADOWED_ADVANCED = ITEMS.register("reforge_stone_shadowed_advanced", () -> new ReforgeStoneItem("shadowed_advanced"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_FIERCE = ITEMS.register("reforge_stone_fierce", () -> new ReforgeStoneItem("fierce"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_BLOODTHIRSTY = ITEMS.register("reforge_stone_bloodthirsty", () -> new ReforgeStoneItem("bloodthirsty"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_TITANIC = ITEMS.register("reforge_stone_titanic", () -> new ReforgeStoneItem("titanic"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_BASTION = ITEMS.register("reforge_stone_bastion", () -> new ReforgeStoneItem("bastion"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_WISE = ITEMS.register("reforge_stone_wise", () -> new ReforgeStoneItem("wise"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_CATACLYSMIC = ITEMS.register("reforge_stone_cataclysmic", () -> new ReforgeStoneItem("cataclysmic"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_QUICKENED = ITEMS.register("reforge_stone_quickened", () -> new ReforgeStoneItem("quickened"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_BLESSED = ITEMS.register("reforge_stone_blessed", () -> new ReforgeStoneItem("blessed"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_BLIGHTED = ITEMS.register("reforge_stone_blighted", () -> new ReforgeStoneItem("blighted"));
+    public static final DeferredItem<ReforgeStoneItem> REFORGE_STONE_VENOMOUS = ITEMS.register("reforge_stone_venomous", () -> new ReforgeStoneItem("venomous"));
     public static final DeferredItem<LocationBarrierWandItem> LOCATION_BARRIER_WAND = ITEMS.register("location_barrier_wand", LocationBarrierWandItem::new);
     public static final DeferredItem<SoulXpShardItem> SOUL_XP_SHARD = ITEMS.register("soul_xp_shard", SoulXpShardItem::new);
     public static final DeferredItem<TwinBogIronFangsItem> TWIN_BOG_IRON_FANGS = ITEMS.register("twin_bog_iron_fangs", TwinBogIronFangsItem::new);
     public static final DeferredItem<TwinBogIronFangsOffhandItem> TWIN_BOG_IRON_FANGS_OFFHAND = ITEMS.register("twin_bog_iron_fangs_offhand", TwinBogIronFangsOffhandItem::new);
     public static final DeferredItem<ForgottenCrownMaskItem> FORGOTTEN_CROWN_MASK = ITEMS.register("forgotten_crown_mask", ForgottenCrownMaskItem::new);
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_HELMET = ITEMS.register("shadow_assassin_t1_helmet", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.HELMET, 1));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_CHESTPLATE = ITEMS.register("shadow_assassin_t1_chestplate", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.CHESTPLATE, 1));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_LEGGINGS = ITEMS.register("shadow_assassin_t1_leggings", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.LEGGINGS, 1));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_BOOTS = ITEMS.register("shadow_assassin_t1_boots", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.BOOTS, 1));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T2_HELMET = ITEMS.register("shadow_assassin_t2_helmet", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.HELMET, 2));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T2_CHESTPLATE = ITEMS.register("shadow_assassin_t2_chestplate", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.CHESTPLATE, 2));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T2_LEGGINGS = ITEMS.register("shadow_assassin_t2_leggings", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.LEGGINGS, 2));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T2_BOOTS = ITEMS.register("shadow_assassin_t2_boots", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.BOOTS, 2));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T3_HELMET = ITEMS.register("shadow_assassin_t3_helmet", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.HELMET, 3));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T3_CHESTPLATE = ITEMS.register("shadow_assassin_t3_chestplate", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.CHESTPLATE, 3));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T3_LEGGINGS = ITEMS.register("shadow_assassin_t3_leggings", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.LEGGINGS, 3));
+    public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T3_BOOTS = ITEMS.register("shadow_assassin_t3_boots", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.BOOTS, 3));
+    public static final DeferredItem<WayfarerWarriorArmorItem> WAYFARER_WARRIOR_HELMET = ITEMS.register("wayfarer_warrior_helmet", () -> new WayfarerWarriorArmorItem(WAYFARER_WARRIOR_MATERIAL, ArmorItem.Type.HELMET));
+    public static final DeferredItem<WayfarerWarriorArmorItem> WAYFARER_WARRIOR_CHESTPLATE = ITEMS.register("wayfarer_warrior_chestplate", () -> new WayfarerWarriorArmorItem(WAYFARER_WARRIOR_MATERIAL, ArmorItem.Type.CHESTPLATE));
+    public static final DeferredItem<WayfarerWarriorArmorItem> WAYFARER_WARRIOR_LEGGINGS = ITEMS.register("wayfarer_warrior_leggings", () -> new WayfarerWarriorArmorItem(WAYFARER_WARRIOR_MATERIAL, ArmorItem.Type.LEGGINGS));
+    public static final DeferredItem<WayfarerWarriorArmorItem> WAYFARER_WARRIOR_BOOTS = ITEMS.register("wayfarer_warrior_boots", () -> new WayfarerWarriorArmorItem(WAYFARER_WARRIOR_MATERIAL, ArmorItem.Type.BOOTS));
+    public static final DeferredItem<LoreMaterialItem> SWAMP_ALLOY_INGOT = ITEMS.register("swamp_alloy_ingot", () -> new LoreMaterialItem(net.minecraft.world.item.Rarity.EPIC, "tooltip.swampwanderer.swamp_alloy_ingot.lore"));
+    public static final DeferredItem<LoreMaterialItem> CURSED_SWAMP_ROOTS = ITEMS.register("cursed_swamp_roots", () -> new LoreMaterialItem(net.minecraft.world.item.Rarity.EPIC, "tooltip.swampwanderer.cursed_swamp_roots.lore"));
+    public static final DeferredItem<LoreMaterialItem> LICH_PHYLACTERY_SHARD = ITEMS.register("lich_phylactery_shard", () -> new LoreMaterialItem(net.minecraft.world.item.Rarity.EPIC, "tooltip.swampwanderer.lich_phylactery_shard.lore"));
+    public static final DeferredItem<LoreMaterialItem> NECROPOLIS_ASH = ITEMS.register("necropolis_ash", () -> new LoreMaterialItem(net.minecraft.world.item.Rarity.EPIC, "tooltip.swampwanderer.necropolis_ash.lore"));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T1_HELMET = ITEMS.register("blight_shroud_t1_helmet", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.HELMET, 1));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T1_CHESTPLATE = ITEMS.register("blight_shroud_t1_chestplate", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.CHESTPLATE, 1));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T1_LEGGINGS = ITEMS.register("blight_shroud_t1_leggings", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.LEGGINGS, 1));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T1_BOOTS = ITEMS.register("blight_shroud_t1_boots", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.BOOTS, 1));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_HELMET = ITEMS.register("blight_shroud_t2_helmet", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.HELMET, 2));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_CHESTPLATE = ITEMS.register("blight_shroud_t2_chestplate", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.CHESTPLATE, 2));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_LEGGINGS = ITEMS.register("blight_shroud_t2_leggings", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.LEGGINGS, 2));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_BOOTS = ITEMS.register("blight_shroud_t2_boots", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.BOOTS, 2));
     public static final DeferredItem<DeferredSpawnEggItem> FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG = ITEMS.register("forgotten_swamp_wanderer_spawn_egg", () -> new DeferredSpawnEggItem(FORGOTTEN_SWAMP_WANDERER, 1774608, 7220801, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_1000_SPAWN_EGG = ITEMS.register("test_dummy_1000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_1000, 0x4A7C59, 0xD4AF37, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_2000_SPAWN_EGG = ITEMS.register("test_dummy_2000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_2000, 0x4A6B9E, 0xD4AF37, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_3000_SPAWN_EGG = ITEMS.register("test_dummy_3000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_3000, 0x8E3B46, 0xD4AF37, new Item.Properties()));
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> SWAMP_TAB = TABS.register("swampwanderer_tab", () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0).title((Component)Component.translatable((String)"itemGroup.swampwanderer")).icon(() -> new ItemStack((ItemLike)TWIN_BOG_IRON_FANGS.get())).displayItems((params, output) -> {
-        output.accept((ItemLike)TWIN_BOG_IRON_FANGS.get());
-        output.accept((ItemLike)FORGOTTEN_CROWN_MASK.get());
-        output.accept((ItemLike)FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get());
-        output.accept((ItemLike)TEST_DUMMY_1000_SPAWN_EGG.get());
-        output.accept((ItemLike)TEST_DUMMY_2000_SPAWN_EGG.get());
-        output.accept((ItemLike)TEST_DUMMY_3000_SPAWN_EGG.get());
-        output.accept((ItemLike)LOCATION_BARRIER_ITEM.get());
-        output.accept((ItemLike)LOCATION_BARRIER_WAND.get());
-    }).build());
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> BOSSES_TAB = TABS.register("swampwanderer_bosses", () -> CreativeModeTab.builder()
+        .title(Component.translatable("itemGroup.swampwanderer.bosses"))
+        .icon(() -> new ItemStack(FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get()))
+        .displayItems((params, output) -> {
+            output.accept(FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get());
+            output.accept(TWIN_BOG_IRON_FANGS.get());
+            output.accept(FORGOTTEN_CROWN_MASK.get());
+        })
+        .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> WEAPONS_TAB = TABS.register("swampwanderer_weapons", () -> CreativeModeTab.builder()
+        .title(Component.translatable("itemGroup.swampwanderer.weapons"))
+        .icon(() -> new ItemStack(TWIN_BOG_IRON_FANGS.get()))
+        .displayItems((params, output) -> {
+            output.accept(TWIN_BOG_IRON_FANGS.get());
+        })
+        .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ARMOR_TAB = TABS.register("swampwanderer_armor", () -> CreativeModeTab.builder()
+        .title(Component.translatable("itemGroup.swampwanderer.armor"))
+        .icon(() -> new ItemStack(SHADOW_ASSASSIN_T3_CHESTPLATE.get()))
+        .displayItems((params, output) -> {
+            output.accept(WAYFARER_WARRIOR_HELMET.get());
+            output.accept(WAYFARER_WARRIOR_CHESTPLATE.get());
+            output.accept(WAYFARER_WARRIOR_LEGGINGS.get());
+            output.accept(WAYFARER_WARRIOR_BOOTS.get());
+            output.accept(SHADOW_ASSASSIN_T1_HELMET.get());
+            output.accept(SHADOW_ASSASSIN_T1_CHESTPLATE.get());
+            output.accept(SHADOW_ASSASSIN_T1_LEGGINGS.get());
+            output.accept(SHADOW_ASSASSIN_T1_BOOTS.get());
+            output.accept(SHADOW_ASSASSIN_T2_HELMET.get());
+            output.accept(SHADOW_ASSASSIN_T2_CHESTPLATE.get());
+            output.accept(SHADOW_ASSASSIN_T2_LEGGINGS.get());
+            output.accept(SHADOW_ASSASSIN_T2_BOOTS.get());
+            output.accept(SHADOW_ASSASSIN_T3_HELMET.get());
+            output.accept(SHADOW_ASSASSIN_T3_CHESTPLATE.get());
+            output.accept(SHADOW_ASSASSIN_T3_LEGGINGS.get());
+            output.accept(SHADOW_ASSASSIN_T3_BOOTS.get());
+            output.accept(BLIGHT_SHROUD_T1_HELMET.get());
+            output.accept(BLIGHT_SHROUD_T1_CHESTPLATE.get());
+            output.accept(BLIGHT_SHROUD_T1_LEGGINGS.get());
+            output.accept(BLIGHT_SHROUD_T1_BOOTS.get());
+            output.accept(BLIGHT_SHROUD_T2_HELMET.get());
+            output.accept(BLIGHT_SHROUD_T2_CHESTPLATE.get());
+            output.accept(BLIGHT_SHROUD_T2_LEGGINGS.get());
+            output.accept(BLIGHT_SHROUD_T2_BOOTS.get());
+            output.accept(SWAMP_ALLOY_INGOT.get());
+            output.accept(CURSED_SWAMP_ROOTS.get());
+            output.accept(NECROPOLIS_ASH.get());
+            output.accept(LICH_PHYLACTERY_SHARD.get());
+        })
+        .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> REFORGES_TAB = TABS.register("swampwanderer_reforges", () -> CreativeModeTab.builder()
+        .title(Component.translatable("itemGroup.swampwanderer.reforges"))
+        .icon(() -> new ItemStack(REFORGE_STONE_SHADOWED_ADVANCED.get()))
+        .displayItems((params, output) -> {
+            output.accept(RECOMBOBULATOR.get());
+            output.accept(REFORGE_SLOT_EXPANDER.get());
+            output.accept(REFORGE_STONE_TEMPERED.get());
+            output.accept(REFORGE_STONE_ARCANE.get());
+            output.accept(REFORGE_STONE_STURDY.get());
+            output.accept(REFORGE_STONE_BALANCED.get());
+            output.accept(REFORGE_STONE_SERRATED.get());
+            output.accept(REFORGE_STONE_SHADOWED.get());
+            output.accept(REFORGE_STONE_SHADOWED_ADVANCED.get());
+            output.accept(REFORGE_STONE_FIERCE.get());
+            output.accept(REFORGE_STONE_BLOODTHIRSTY.get());
+            output.accept(REFORGE_STONE_TITANIC.get());
+            output.accept(REFORGE_STONE_BASTION.get());
+            output.accept(REFORGE_STONE_WISE.get());
+            output.accept(REFORGE_STONE_CATACLYSMIC.get());
+            output.accept(REFORGE_STONE_QUICKENED.get());
+            output.accept(REFORGE_STONE_BLESSED.get());
+            output.accept(REFORGE_STONE_BLIGHTED.get());
+            output.accept(REFORGE_STONE_VENOMOUS.get());
+        })
+        .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> DEV_TAB = TABS.register("swampwanderer_dev", () -> CreativeModeTab.builder()
+        .title(Component.translatable("itemGroup.swampwanderer.dev"))
+        .icon(() -> new ItemStack(LOCATION_BARRIER_WAND.get()))
+        .displayItems((params, output) -> {
+            output.accept(LOCATION_BARRIER_ITEM.get());
+            output.accept(LOCATION_BARRIER_WAND.get());
+            output.accept(TEST_DUMMY_1000_SPAWN_EGG.get());
+            output.accept(TEST_DUMMY_2000_SPAWN_EGG.get());
+            output.accept(TEST_DUMMY_3000_SPAWN_EGG.get());
+            output.accept(SOUL_XP_SHARD.get());
+        })
+        .build());
 
     public SwampWandererMod(IEventBus modBus) {
         BLOCKS.register(modBus);
@@ -128,8 +346,14 @@ public class SwampWandererMod {
         ENTITIES.register(modBus);
         MOB_EFFECTS.register(modBus);
         TABS.register(modBus);
+        DATA_COMPONENTS.register(modBus);
+        RECIPE_SERIALIZERS.register(modBus);
+        ATTRIBUTES.register(modBus);
+        ARMOR_MATERIALS.register(modBus);
         ProgressionAttachments.register(modBus);
         modBus.addListener(this::registerAttributes);
+        modBus.addListener(this::modifyEntityAttributes);
+        modBus.addListener(this::onLoadComplete);
         modBus.addListener(ProgressionNetwork::registerPayloads);
         if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
             com.swampwanderer.compat.EpicFightCompat.register(modBus);
@@ -146,6 +370,26 @@ public class SwampWandererMod {
         event.put((EntityType)TEST_DUMMY_1000.get(), TestDummyEntity.createAttributes(1000.0).build());
         event.put((EntityType)TEST_DUMMY_2000.get(), TestDummyEntity.createAttributes(1000.0).build());
         event.put((EntityType)TEST_DUMMY_3000.get(), TestDummyEntity.createAttributes(1000.0).build());
+    }
+
+    private void modifyEntityAttributes(EntityAttributeModificationEvent event) {
+        for (EntityType<? extends LivingEntity> type : event.getTypes()) {
+            if (!event.has(type, MAGIC_RESIST)) event.add(type, MAGIC_RESIST);
+            if (!event.has(type, PROJECTILE_ARMOR)) event.add(type, PROJECTILE_ARMOR);
+            if (!event.has(type, BLAST_ARMOR)) event.add(type, BLAST_ARMOR);
+            if (!event.has(type, FIRE_RESIST)) event.add(type, FIRE_RESIST);
+        }
+    }
+
+    private void onLoadComplete(FMLLoadCompleteEvent event) {
+        event.enqueueWork(() -> {
+            if (Attributes.ARMOR.value() instanceof com.swampwanderer.mixin.RangedAttributeAccessor acc) {
+                acc.swampwanderer$setMaxValue(250.0);
+            }
+            if (Attributes.ARMOR_TOUGHNESS.value() instanceof com.swampwanderer.mixin.RangedAttributeAccessor acc) {
+                acc.swampwanderer$setMaxValue(100.0);
+            }
+        });
     }
 }
 

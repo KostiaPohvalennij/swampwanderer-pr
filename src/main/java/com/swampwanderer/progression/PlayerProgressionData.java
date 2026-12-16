@@ -50,6 +50,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private static final String TAG_SUBCLASS_RANK = "SubclassRank";
     private static final String TAG_BASE_CLASS_RANKS = "BaseClassRanks";
     private static final String TAG_SUBCLASS_RANKS = "SubclassRanks";
+    private static final String TAG_BRIDGE_SUBCLASS = "BridgeSubclass";
+    private static final String TAG_BRIDGE_RANK = "BridgeRank";
     private static final String TAG_MULTICLASS_ENDERSTEP = "MulticlassEnderstep";
     public static final int BASE_SPELL_SLOTS = 2;
     public static final int MAX_SPELL_SLOTS_CAP = 12;
@@ -74,6 +76,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private String selectedWarriorSubclass = "";
     private final EnumMap<SpecializationType.BaseClass, Integer> baseClassRanks = new EnumMap<>(SpecializationType.BaseClass.class);
     private final EnumMap<SpecializationType.Subclass, Integer> subclassRanks = new EnumMap<>(SpecializationType.Subclass.class);
+    private String selectedBridgeSubclass = "";
+    private int bridgeRank = 0;
     private final NonNullList<ItemStack> extraBag = NonNullList.withSize(EXTRA_BAG_SIZE, ItemStack.EMPTY);
 
     public PlayerProgressionData() {
@@ -224,13 +228,6 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         coexistingEquipped.clear();
         equippedSpells.clear();
         selectedSpellSlot = 0;
-        selectedBaseClass = "";
-        selectedMageSubclass = "";
-        selectedWarriorSubclass = "";
-        baseClassRanks.clear();
-        subclassRanks.clear();
-        unlockedMagicSpells.clear();
-        multiclassEnderstep = false;
     }
 
     public int getUnlockedSpellSlotCount(ProgressionConfig config) {
@@ -329,19 +326,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
 
     public void setBaseClass(SpecializationType.BaseClass baseClass) {
         this.selectedBaseClass = baseClass == null ? "" : baseClass.id();
-        if (baseClass == null) {
-            this.selectedMageSubclass = "";
-            this.selectedWarriorSubclass = "";
-            return;
-        }
-        this.baseClassRanks.putIfAbsent(baseClass, 0);
-        SpecializationType.Subclass mage = getMageSubclass();
-        if (mage != null && !SpecializationType.isCompatible(baseClass, mage)) {
-            this.selectedMageSubclass = "";
-        }
-        SpecializationType.Subclass warrior = getWarriorSubclass();
-        if (warrior != null && !SpecializationType.isCompatible(baseClass, warrior)) {
-            this.selectedWarriorSubclass = "";
+        if (baseClass != null) {
+            this.baseClassRanks.putIfAbsent(baseClass, 0);
         }
     }
 
@@ -354,21 +340,15 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     }
 
     public SpecializationType.Subclass getActiveMageSubclass() {
-        SpecializationType.BaseClass b = getBaseClass();
-        if (b == null) {
-            return null;
-        }
         SpecializationType.Subclass m = getMageSubclass();
-        return (m != null && SpecializationType.isCompatible(b, m)) ? m : null;
+        SpecializationType.BaseClass b = getBaseClass();
+        return (m != null && (b == null || SpecializationType.isCompatible(b, m))) ? m : null;
     }
 
     public SpecializationType.Subclass getActiveWarriorSubclass() {
-        SpecializationType.BaseClass b = getBaseClass();
-        if (b == null) {
-            return null;
-        }
         SpecializationType.Subclass w = getWarriorSubclass();
-        return (w != null && SpecializationType.isCompatible(b, w)) ? w : null;
+        SpecializationType.BaseClass b = getBaseClass();
+        return (w != null && (b == null || SpecializationType.isCompatible(b, w))) ? w : null;
     }
 
     public boolean isSubclassActive(SpecializationType.Subclass sub) {
@@ -386,10 +366,6 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
             this.selectedWarriorSubclass = "";
             return;
         }
-        SpecializationType.BaseClass base = getBaseClass();
-        if (base == null || !SpecializationType.isCompatible(base, subclass)) {
-            return;
-        }
         if (subclass.isMageGroup()) {
             this.selectedMageSubclass = subclass.id();
         } else {
@@ -400,10 +376,6 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
 
     public void toggleSubclass(SpecializationType.Subclass subclass) {
         if (subclass == null) return;
-        SpecializationType.BaseClass base = getBaseClass();
-        if (base == null || !SpecializationType.isCompatible(base, subclass)) {
-            return;
-        }
         if (subclass.isMageGroup()) {
             if (subclass.id().equals(this.selectedMageSubclass)) {
                 this.selectedMageSubclass = "";
@@ -457,6 +429,26 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     public void setSubclassRank(SpecializationType.Subclass subclass, int rank) {
         if (subclass == null) return;
         subclassRanks.put(subclass, Math.max(0, Math.min(subclass.maxRank(), rank)));
+    }
+
+    public SpecializationType.Subclass getBridgeSubclass() {
+        return SpecializationType.Subclass.byId(this.selectedBridgeSubclass);
+    }
+
+    public void setBridgeSubclass(SpecializationType.Subclass bridge) {
+        String next = bridge == null ? "" : bridge.id();
+        if (!next.equals(this.selectedBridgeSubclass)) {
+            this.bridgeRank = bridge == null ? 0 : 1;
+        }
+        this.selectedBridgeSubclass = next;
+    }
+
+    public int getBridgeRank() {
+        return Math.max(0, Math.min(3, bridgeRank));
+    }
+
+    public void setBridgeRank(int rank) {
+        this.bridgeRank = Math.max(0, Math.min(3, rank));
     }
 
     public float getQuenShieldHp() {
@@ -628,6 +620,10 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
             subRanksTag.putInt(e.getKey().id(), e.getValue());
         }
         root.put(TAG_SUBCLASS_RANKS, subRanksTag);
+        if (!selectedBridgeSubclass.isEmpty()) {
+            root.putString(TAG_BRIDGE_SUBCLASS, selectedBridgeSubclass);
+            root.putInt(TAG_BRIDGE_RANK, getBridgeRank());
+        }
         root.putBoolean(TAG_MULTICLASS_ENDERSTEP, multiclassEnderstep);
 
         CompoundTag passivesTag = new CompoundTag();
@@ -850,10 +846,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
             SpecializationType.Subclass sub = getSubclass();
             subclassRanks.put(sub, Math.max(1, Math.min(sub.maxRank(), root.getInt(TAG_SUBCLASS_RANK))));
         }
-        if (getBaseClass() == null) {
-            selectedMageSubclass = "";
-            selectedWarriorSubclass = "";
-        }
+        selectedBridgeSubclass = root.getString(TAG_BRIDGE_SUBCLASS);
+        bridgeRank = root.contains(TAG_BRIDGE_RANK) ? Math.max(0, Math.min(3, root.getInt(TAG_BRIDGE_RANK))) : 0;
         multiclassEnderstep = root.getBoolean(TAG_MULTICLASS_ENDERSTEP);
 
         for (int i = 0; i < extraBag.size(); i++) {

@@ -73,6 +73,7 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
     private static final ResourceLocation PHASE2_SPEED_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "phase2_speed");
     private static final ResourceLocation PHASE2_DAMAGE_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "phase2_damage");
     private static final ResourceLocation FIRE_FRENZY_SPEED_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "fire_frenzy_speed");
+    private static final ResourceLocation MIRE_SPEED_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "mire_zone_speed");
 
     public static final DustParticleOptions CRIMSON_GLINT = new DustParticleOptions(new Vector3f(0.56f, 0.26f, 0.35f), 1.2f);
     public static final DustParticleOptions AMBER_GLINT = new DustParticleOptions(new Vector3f(0.64f, 0.48f, 0.19f), 1.2f);
@@ -197,33 +198,10 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
     }
 
     public void clearCurrentSkill() {
-        this.noPhysics = false;
         this.currentSkill = null;
         this.activeAbilityTicks = 0;
         this.entityData.set(ACTIVE_ANIM, "");
         this.entityData.set(ACTIVE_ANIM_SPEED, 1.0f);
-    }
-
-    public void interruptByRoot() {
-        this.noPhysics = false;
-        this.impaledTarget = null;
-        this.abilityTargetOverride = null;
-        this.sakuraPreviewTarget = null;
-        this.abilityExecuted = false;
-        this.defensiveDash = false;
-        this.ramDir = Vec3.ZERO;
-        this.clearCurrentSkill();
-        this.activeAbilityTicks = 0;
-        this.scheduler.animationLockTicks = 0;
-        this.pendingBudTicks = 0;
-        this.sakuraTicksRemaining = 0;
-        this.sakuraTarget = null;
-        this.getNavigation().stop();
-        Vec3 vel = this.getDeltaMovement();
-        if (vel.x != 0.0 || vel.z != 0.0) {
-            this.setDeltaMovement(0.0, vel.y, 0.0);
-            this.hurtMarked = true;
-        }
     }
 
     public void startSkill(BossSkill skill) {
@@ -235,7 +213,6 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
             animKey = this.lastSpitLeft ? skill.animName : skill.leftAnimName;
             this.lastSpitLeft = !this.lastSpitLeft;
         }
-        this.noPhysics = false;
         this.currentSkill = skill;
         this.activeAbilityTicks = skill.durationTicks;
         this.abilityExecuted = false;
@@ -327,7 +304,11 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
             boolean rooted = IronsSpellbooksCompat.isRooted(this);
             if (rooted) {
                 this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
-                this.interruptByRoot();
+                this.activeAbilityTicks = 0;
+                this.scheduler.animationLockTicks = 0;
+                this.pendingBudTicks = 0;
+                this.sakuraTicksRemaining = 0;
+                this.getNavigation().stop();
                 if (!this.isNoAi()) {
                     this.setNoAi(true);
                     this.rootedNoAi = true;
@@ -353,8 +334,6 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
     public void die(DamageSource cause) {
         super.die(cause);
         if (!this.level().isClientSide()) {
-            this.noPhysics = false;
-            this.impaledTarget = null;
             this.pendingBudTicks = 0;
             for (ExplosiveBudEntity bud : this.level().getEntitiesOfClass(
                     ExplosiveBudEntity.class, this.getBoundingBox().inflate(64.0))) {
@@ -472,7 +451,11 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
     protected void customServerAiStep() {
         if (IronsSpellbooksCompat.isRooted(this)) {
             this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
-            this.interruptByRoot();
+            this.activeAbilityTicks = 0;
+            this.scheduler.animationLockTicks = 0;
+            this.pendingBudTicks = 0;
+            this.sakuraTicksRemaining = 0;
+            this.getNavigation().stop();
             return;
         }
         super.customServerAiStep();
@@ -529,7 +512,9 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
         boolean elevated = this.elevatedTicks > 50;
 
         if (IronsSpellbooksCompat.isRooted(this)) {
-            this.interruptByRoot();
+            this.activeAbilityTicks = 0;
+            this.scheduler.animationLockTicks = 0;
+            this.getNavigation().stop();
             return;
         }
 
@@ -595,8 +580,6 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
     private void triggerPhase2Transition() {
         this.entityData.set(PHASE2, true);
         int ticks = BossSkill.PHASE2_TRANSITION.durationTicks;
-        this.noPhysics = false;
-        this.impaledTarget = null;
         this.phase2TransitionTicks = ticks;
         this.activeAbilityTicks = ticks;
         this.scheduler.animationLockTicks = ticks;
@@ -639,6 +622,13 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
             }
         } else if (speed.hasModifier(FIRE_FRENZY_SPEED_ID)) {
             speed.removeModifier(FIRE_FRENZY_SPEED_ID);
+        }
+        boolean inMire = !this.level().getEntitiesOfClass(SinkingMireZoneEntity.class, this.getBoundingBox().inflate(5.0, 1.5, 5.0),
+            z -> z.distanceToSqr(this) <= 25.0).isEmpty();
+        if (inMire && !speed.hasModifier(MIRE_SPEED_ID)) {
+            speed.addTransientModifier(new AttributeModifier(MIRE_SPEED_ID, 0.2, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        } else if (!inMire && speed.hasModifier(MIRE_SPEED_ID)) {
+            speed.removeModifier(MIRE_SPEED_ID);
         }
     }
 

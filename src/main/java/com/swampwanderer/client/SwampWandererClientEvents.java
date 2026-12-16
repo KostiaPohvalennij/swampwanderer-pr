@@ -74,6 +74,16 @@ public final class SwampWandererClientEvents {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> CuriosRendererRegistry.register((Item) SwampWandererMod.FORGOTTEN_CROWN_MASK.get(), ForgottenCrownMaskCurioRenderer::new));
+        event.enqueueWork(() -> {
+            CuriosRendererRegistry.register((Item) SwampWandererMod.FORGOTTEN_CROWN_MASK.get(), ForgottenCrownMaskCurioRenderer::new);
+            if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
+                yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.PATCHED_ITEM.registerEvent(e ->
+                    e.addItemRenderer(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "twin_fangs"),
+                        RenderTwinFangs::new
+                    )
+                );
+            }
+        });
     }
 }

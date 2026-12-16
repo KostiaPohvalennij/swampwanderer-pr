@@ -8,9 +8,7 @@ import com.swampwanderer.block.LocationBarrierBlock;
 import com.swampwanderer.block.LocationBarrierBlockEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -44,7 +42,6 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
     private static final float[] LAYER_OFFSETS = {-0.14f, 0.0f, 0.14f};
 
     private static final List<LocationBarrierBlockEntity> PENDING = new ArrayList<>();
-    private static final Set<LocationBarrierBlockEntity> PENDING_SET = new HashSet<>();
 
     public LocationBarrierRenderer(BlockEntityRendererProvider.Context context) {}
 
@@ -74,7 +71,7 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
         int packedLight,
         int packedOverlay
     ) {
-        if (be.getLevel() != null && PENDING_SET.add(be)) {
+        if (be.getLevel() != null) {
             PENDING.add(be);
         }
     }
@@ -88,7 +85,6 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
         Level level = mc.level;
         if (level == null) {
             PENDING.clear();
-            PENDING_SET.clear();
             return;
         }
 
@@ -125,10 +121,9 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
                 renderBarrier(be, level, pos, time, vc, poseStack.last().pose());
                 poseStack.popPose();
             }
+            PENDING.clear();
             bufferSource.endBatch(renderType);
         } finally {
-            PENDING.clear();
-            PENDING_SET.clear();
             mvStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }

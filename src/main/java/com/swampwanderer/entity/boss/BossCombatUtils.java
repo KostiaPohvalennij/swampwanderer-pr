@@ -100,6 +100,15 @@ public final class BossCombatUtils {
         return msgId != null && (msgId.contains("fire_magic") || msgId.contains("irons_spellbooks.fire"));
     }
 
+    public static boolean isMobileCastAbility(String ability) {
+        return ability.equals("attack_root_lash")
+            || ability.equals("attack_toxic_spit")
+            || ability.equals("attack_toxic_spit_left")
+            || ability.equals("attack_petal_nova")
+            || ability.equals("attack_sakura_bloom")
+            || ability.equals("attack_explosive_bud");
+    }
+
     public static Vec3 getHorizontalForward(LivingEntity self, LivingEntity target) {
         if (target != null) {
             Vec3 delta = target.position().subtract(self.position());

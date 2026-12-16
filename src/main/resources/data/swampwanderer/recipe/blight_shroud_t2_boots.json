@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "swampwanderer:necropolis_ash"
+  },
+  "base": {
+    "item": "swampwanderer:blight_shroud_t1_boots"
+  },
+  "addition": {
+    "item": "swampwanderer:lich_phylactery_shard"
+  },
+  "result": {
+    "id": "swampwanderer:blight_shroud_t2_boots"
+  }
+}

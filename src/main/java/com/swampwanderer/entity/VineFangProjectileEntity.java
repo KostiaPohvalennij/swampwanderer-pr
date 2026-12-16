@@ -411,16 +411,19 @@ public class VineFangProjectileEntity extends Entity {
     }
 
     @Override
-    public boolean shouldBeSaved() {
-        return false;
-    }
-
-    @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        if (tag.contains("OwnerId")) setOwnerId(tag.getInt("OwnerId"));
+        if (tag.contains("LeftHand")) setLeftHand(tag.getBoolean("LeftHand"));
+        if (tag.contains("State")) setState(tag.getByte("State"));
+        if (tag.contains("RopeLen")) setRopeLength(tag.getFloat("RopeLen"));
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        tag.putInt("OwnerId", getOwnerId());
+        tag.putBoolean("LeftHand", isLeftHand());
+        tag.putByte("State", getState());
+        tag.putFloat("RopeLen", getRopeLength());
     }
 
     @Override

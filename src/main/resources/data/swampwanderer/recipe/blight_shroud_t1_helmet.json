@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "swampwanderer:swamp_alloy_ingot"
+  },
+  "base": {
+    "item": "swampwanderer:shadow_assassin_t3_helmet"
+  },
+  "addition": {
+    "item": "swampwanderer:forgotten_crown_mask"
+  },
+  "result": {
+    "id": "swampwanderer:blight_shroud_t1_helmet"
+  }
+}

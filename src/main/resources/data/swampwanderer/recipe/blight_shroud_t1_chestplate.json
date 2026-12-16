@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "swampwanderer:swamp_alloy_ingot"
+  },
+  "base": {
+    "item": "swampwanderer:shadow_assassin_t3_chestplate"
+  },
+  "addition": {
+    "item": "swampwanderer:cursed_swamp_roots"
+  },
+  "result": {
+    "id": "swampwanderer:blight_shroud_t1_chestplate"
+  }
+}
