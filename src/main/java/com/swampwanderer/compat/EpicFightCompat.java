@@ -54,6 +54,16 @@ public final class EpicFightCompat {
     public static AnimationManager.AnimationAccessor<StaticAnimation> TWIN_FANGS_THROW_R;
     public static AnimationManager.AnimationAccessor<StaticAnimation> TWIN_FANGS_THROW_L;
 
+    public static AnimationManager.AnimationAccessor<StaticAnimation> LICH_KATANA_IDLE;
+    public static AnimationManager.AnimationAccessor<MovementAnimation> LICH_KATANA_WALK;
+    public static AnimationManager.AnimationAccessor<MovementAnimation> LICH_KATANA_RUN;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> LICH_KATANA_GUARD;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> LICH_REVOLVER_AIMING;
+    public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO1;
+    public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO2;
+    public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO3;
+    public static AnimationManager.AnimationAccessor<AirSlashAnimation> LICH_KATANA_AIRSLASH;
+
     @SuppressWarnings("removal")
     public static final Function<Item, CapabilityItem.Builder<?>> TWIN_FANGS_PRESET = (item) ->
         WeaponCapability.builder()
@@ -77,6 +87,33 @@ public final class EpicFightCompat {
             .livingMotionModifier(Styles.TWO_HAND, LivingMotions.WALK, TWIN_FANGS_WALK)
             .livingMotionModifier(Styles.TWO_HAND, LivingMotions.RUN, TWIN_FANGS_RUN)
             .livingMotionModifier(Styles.TWO_HAND, LivingMotions.CHASE, TWIN_FANGS_RUN)
+            .weaponCombinationPredicator((entityPatch) -> true)
+            .comboCancel((style) -> false);
+
+    public static final Function<Item, CapabilityItem.Builder<?>> LICH_KATANA_REVOLVER_PRESET = (item) ->
+        WeaponCapability.builder()
+            .category(WeaponCategories.SWORD)
+            .styleProvider((entityPatch) -> Styles.TWO_HAND)
+            .collider(ColliderPreset.UCHIGATANA)
+            .hitSound(EpicFightSounds.BLADE_HIT)
+            .swingSound(EpicFightSounds.WHOOSH)
+            .hitParticle(EpicFightParticles.HIT_BLADE)
+            .canBePlacedOffhand(true)
+            .newStyleCombo(
+                Styles.TWO_HAND,
+                LICH_KATANA_AUTO1,
+                LICH_KATANA_AUTO2,
+                LICH_KATANA_AUTO3,
+                LICH_KATANA_AUTO1,
+                LICH_KATANA_AIRSLASH
+            )
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, LICH_KATANA_IDLE)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.WALK, LICH_KATANA_WALK)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.RUN, LICH_KATANA_RUN)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.CHASE, LICH_KATANA_RUN)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.BLOCK, LICH_KATANA_GUARD)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.AIM, LICH_REVOLVER_AIMING)
+            .innateSkill(Styles.TWO_HAND, (itemStack) -> null)
             .weaponCombinationPredicator((entityPatch) -> true)
             .comboCancel((style) -> false);
 
@@ -113,6 +150,49 @@ public final class EpicFightCompat {
     public static void register(IEventBus modBus) {
         modBus.addListener(EpicFightCompat::registerAnimations);
         EpicFightEventHooks.Registry.WEAPON_CAPABILITY_PRESET.registerEvent(EpicFightCompat::registerWeaponPresets);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            ClientHooks.register();
+        }
+    }
+
+    private static final class ClientHooks {
+        private static float getAimPitch(net.minecraft.world.entity.LivingEntity entity, float partialTicks) {
+            if (entity == net.minecraft.client.Minecraft.getInstance().player
+                    && com.swampwanderer.client.ShoulderSurfingCompat.isShoulderSurfingActive()) {
+                return com.swampwanderer.client.ShoulderSurfingCompat.getCameraPitch(entity.getViewXRot(partialTicks));
+            }
+            var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
+            if (entity == net.minecraft.client.Minecraft.getInstance().player && cam.isTPSMode()) {
+                return net.minecraft.util.Mth.lerp(partialTicks, cam.getCameraXRotO(), cam.getCameraXRot());
+            }
+            return entity.getViewXRot(partialTicks);
+        }
+
+        private static float getAimYaw(net.minecraft.world.entity.LivingEntity entity, float partialTicks) {
+            if (entity == net.minecraft.client.Minecraft.getInstance().player
+                    && com.swampwanderer.client.ShoulderSurfingCompat.isShoulderSurfingActive()) {
+                return com.swampwanderer.client.ShoulderSurfingCompat.getCameraYaw(entity.getViewYRot(partialTicks));
+            }
+            var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
+            if (entity == net.minecraft.client.Minecraft.getInstance().player && cam.isTPSMode()) {
+                return net.minecraft.util.Mth.lerp(partialTicks, cam.getCameraYRotO(), cam.getCameraYRot());
+            }
+            return entity.getViewYRot(partialTicks);
+        }
+
+        private static void register() {
+            yesman.epicfight.api.client.event.EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.registerEvent((event) -> {
+                var player = event.getPlayerPatch().getOriginal();
+                if (player != null && player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem) {
+                    boolean aiming = (player == net.minecraft.client.Minecraft.getInstance().player)
+                        ? com.swampwanderer.client.InventoryTabsHandler.isLichRevolverStanceHeld()
+                        : player.getPersistentData().getBoolean("swampwanderer_revolver_stance");
+                    if (aiming) {
+                        event.setMotion(LivingMotions.AIM);
+                    }
+                }
+            });
+        }
     }
 
     private static void registerAnimations(AnimationManager.AnimationRegistryEvent event) {
@@ -213,12 +293,102 @@ public final class EpicFightCompat {
             "biped/combat/twin_fangs_throw_l",
             (accessor) -> new StaticAnimation(0.08f, true, accessor, Armatures.BIPED)
         );
+
+        LICH_KATANA_IDLE = builder.nextAccessor(
+            "biped/living/lich_katana_idle",
+            (accessor) -> new StaticAnimation(true, accessor, Armatures.BIPED)
+        );
+        LICH_KATANA_WALK = builder.nextAccessor(
+            "biped/living/lich_katana_walk",
+            (accessor) -> new MovementAnimation(true, accessor, Armatures.BIPED)
+        );
+        LICH_KATANA_RUN = builder.nextAccessor(
+            "biped/living/lich_katana_run",
+            (accessor) -> new MovementAnimation(true, accessor, Armatures.BIPED)
+        );
+        LICH_KATANA_GUARD = builder.nextAccessor(
+            "biped/skill/lich_katana_guard",
+            (accessor) -> new StaticAnimation(true, accessor, Armatures.BIPED)
+        );
+        LICH_REVOLVER_AIMING = builder.nextAccessor(
+            "biped/skill/lich_revolver_aiming",
+            (accessor) -> new StaticAnimation(0.12f, true, accessor, Armatures.BIPED)
+                .addProperty(
+                    yesman.epicfight.api.animation.property.AnimationProperty.StaticAnimationProperty.POSE_MODIFIER,
+                    (animation, pose, entitypatch, time, partialTicks) -> {
+                        var entity = entitypatch.getOriginal();
+                        if (entity == null || !pose.hasTransform("Arm_L")) {
+                            return;
+                        }
+                        float pitch = entity.getViewXRot(partialTicks);
+                        float viewYaw = entity.getViewYRot(partialTicks);
+                        if (entity.level().isClientSide
+                                && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+                            pitch = ClientHooks.getAimPitch(entity, partialTicks);
+                            viewYaw = ClientHooks.getAimYaw(entity, partialTicks);
+                        }
+                        pitch = net.minecraft.util.Mth.clamp(pitch, -80.0f, 80.0f);
+                        float relYaw = net.minecraft.util.Mth.clamp(
+                            net.minecraft.util.Mth.wrapDegrees(viewYaw - entitypatch.getYRot()),
+                            -75.0f,
+                            75.0f
+                        );
+                        pose.orElseEmpty("Arm_L").rotation()
+                            .mul(new org.joml.Quaternionf().rotateY((float) Math.toRadians(-relYaw)))
+                            .mul(new org.joml.Quaternionf().rotateX((float) Math.toRadians(pitch)));
+                    }
+                )
+        );
+        LICH_KATANA_AUTO1 = builder.nextAccessor(
+            "biped/combat/lich_katana_auto1",
+            (accessor) -> (ComboAttackAnimation) new ComboAttackAnimation(
+                0.05f, 0.15f, 0.25f, 0.25f,
+                null,
+                Armatures.BIPED.get().toolR,
+                accessor,
+                Armatures.BIPED
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, 1.6f)
+        );
+        LICH_KATANA_AUTO2 = builder.nextAccessor(
+            "biped/combat/lich_katana_auto2",
+            (accessor) -> (ComboAttackAnimation) new ComboAttackAnimation(
+                0.05f, 0.20f, 0.30f, 0.30f,
+                null,
+                Armatures.BIPED.get().toolR,
+                accessor,
+                Armatures.BIPED
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, 1.6f)
+        );
+        LICH_KATANA_AUTO3 = builder.nextAccessor(
+            "biped/combat/lich_katana_auto3",
+            (accessor) -> (ComboAttackAnimation) new ComboAttackAnimation(
+                0.10f, 0.15f, 0.25f, 0.50f,
+                null,
+                Armatures.BIPED.get().toolR,
+                accessor,
+                Armatures.BIPED
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, 1.6f)
+        );
+        LICH_KATANA_AIRSLASH = builder.nextAccessor(
+            "biped/combat/lich_katana_airslash",
+            (accessor) -> (AirSlashAnimation) new AirSlashAnimation(
+                0.08f, 0.14f, 0.28f, 0.45f,
+                ColliderPreset.UCHIGATANA,
+                Armatures.BIPED.get().torso,
+                accessor,
+                Armatures.BIPED
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, 2.0f)
+        );
     }
 
     private static void registerWeaponPresets(WeaponCapabilityPresetRegistryEvent event) {
         event.getTypeEntry().put(
             ResourceLocation.fromNamespaceAndPath("swampwanderer", "twin_fangs"),
             TWIN_FANGS_PRESET
+        );
+        event.getTypeEntry().put(
+            ResourceLocation.fromNamespaceAndPath("swampwanderer", "lich_katana_revolver"),
+            LICH_KATANA_REVOLVER_PRESET
         );
     }
 }

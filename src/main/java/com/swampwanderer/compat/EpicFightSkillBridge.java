@@ -147,11 +147,39 @@ public final class EpicFightSkillBridge {
         Internal.executeGodOfWarDodge(player, isDoubleTap, args);
     }
 
+    public static void playGuardBreak(ServerPlayer player) {
+        if (!isLoaded() || player == null) {
+            return;
+        }
+        Internal.playGuardBreak(player);
+    }
+
     private static final class Internal {
         private static final Map<UUID, Map<ResourceLocation, SkillContainer>> AUX_CONTAINERS = new ConcurrentHashMap<>();
         private static final Map<UUID, Long> LAST_DOUBLE_TAP_MS = new ConcurrentHashMap<>();
         private static final Map<UUID, Integer> LAST_ENDERSTEP_MANA_TICK = new ConcurrentHashMap<>();
+        private static void playGuardBreak(ServerPlayer player) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            if (patch != null && yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED != null) {
+                patch.playAnimationSynchronized(yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED, 0.0f);
+            }
+        }
+
         private static void registerHooks() {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.bus.api.EventPriority.HIGHEST,
+                (net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) -> {
+                    if (event.getEntity() instanceof ServerPlayer sp) {
+                        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(sp, ServerPlayerPatch.class);
+                        long invulnUntil = sp.getPersistentData().getLong("swampwanderer_dodge_invuln_until");
+                        if (LichKatanaCombat.isTimeTravelActive(sp)
+                                || sp.level().getGameTime() <= invulnUntil
+                                || (patch != null && (isPlayingShadowStep(patch) || isPlayingDodgeStep(patch)))) {
+                            event.setCanceled(true);
+                        }
+                    }
+                }
+            );
             EpicFightEventHooks.Player.CONSUME_SKILL.registerEvent(event -> {
                 Skill skill = event.getSkill();
                 if (skill == null || skill.getRegistryName() == null) {
@@ -186,6 +214,21 @@ public final class EpicFightSkillBridge {
                     }
                 }
                 if (!(event.getEntityPatch().getOriginal() instanceof ServerPlayer player)) {
+                    return;
+                }
+                if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)
+                        && skill.getCategory() != SkillCategories.GUARD) {
+                    event.cancel();
+                    return;
+                }
+                if (player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem
+                        && skill.getCategory() == SkillCategories.WEAPON_INNATE) {
+                    event.cancel();
+                    return;
+                }
+                if (player.getPersistentData().getBoolean("swampwanderer_revolver_stance")
+                        && skill.getCategory() != SkillCategories.DODGE) {
+                    event.cancel();
                     return;
                 }
                 ProgressionConfig config = ProgressionConfigManager.get();
@@ -544,8 +587,10 @@ public final class EpicFightSkillBridge {
         }
 
         private static void tickCoexistingSkills(ServerPlayer player) {
+            LichKatanaCombat.tickPlayer(player);
             PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
-            if (data.shouldUseEnderstepDodge()) {
+            boolean holdingLichKatana = player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
+            if (!holdingLichKatana && data.shouldUseEnderstepDodge()) {
                 ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
                 Skill enderSkill = EpicFightRegistries.SKILL.get(ENDERSTEP_ID);
                 if (patch != null && enderSkill != null) {
@@ -586,11 +631,16 @@ public final class EpicFightSkillBridge {
         private static final ResourceLocation ROLL_ID = ResourceLocation.fromNamespaceAndPath("epicfight", "roll");
         private static final ResourceLocation PRECISE_ROLL_ID = ResourceLocation.fromNamespaceAndPath("wom", "precise_roll");
         private static final ResourceLocation ENDERSTEP_ID = ResourceLocation.fromNamespaceAndPath("wom", "ender_step");
+        private static final ResourceLocation SHADOW_STEP_ID = ResourceLocation.fromNamespaceAndPath("wom", "shadow_step");
         private static final float ENDERSTEP_MANA_COST = 20.0f;
 
         private static void executeGodOfWarDodge(ServerPlayer player, boolean isDoubleTap, CompoundTag clientArgs) {
             ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
             if (patch == null || !patch.isEpicFightMode()) {
+                return;
+            }
+            if (player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem) {
+                executeLichKatanaDodge(player, patch, isDoubleTap, clientArgs);
                 return;
             }
             ProgressionConfig config = ProgressionConfigManager.get();
@@ -701,6 +751,160 @@ public final class EpicFightSkillBridge {
                     skill.executeOnServer(dodgeSlot, args);
                 }
             }
+        }
+
+        private static boolean isPlayingShadowStep(ServerPlayerPatch patch) {
+            var animAccessor = patch.getServerAnimator().animationPlayer.getAnimation();
+            if (animAccessor == null || animAccessor.registryName() == null) {
+                return false;
+            }
+            return animAccessor.registryName().getPath().contains("shadow_step");
+        }
+
+        private static boolean isPlayingDodgeStep(ServerPlayerPatch patch) {
+            var animAccessor = patch.getServerAnimator().animationPlayer.getAnimation();
+            if (animAccessor == null || animAccessor.registryName() == null) {
+                return false;
+            }
+            String path = animAccessor.registryName().getPath();
+            return path.contains("step") || path.contains("roll");
+        }
+
+        private static void executeLichKatanaDodge(ServerPlayer player, ServerPlayerPatch patch, boolean isDoubleTap, CompoundTag clientArgs) {
+            SkillContainer dodgeSlot = patch.getSkill(SkillSlots.DODGE);
+            if (dodgeSlot == null) {
+                return;
+            }
+            boolean cancelRequested = clientArgs != null && clientArgs.getBoolean("cancelShadowStep");
+            if (cancelRequested || isPlayingShadowStep(patch)) {
+                var idleAnim = EpicFightCompat.LICH_KATANA_IDLE != null
+                    ? EpicFightCompat.LICH_KATANA_IDLE
+                    : yesman.epicfight.gameasset.Animations.BIPED_IDLE;
+                if (idleAnim != null) {
+                    patch.playAnimationSynchronized(idleAnim, 0.05f);
+                }
+                if (player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    sl.sendParticles(
+                        net.minecraft.core.particles.ParticleTypes.SMOKE,
+                        player.getX(), player.getY() + 0.9, player.getZ(),
+                        12, 0.25, 0.35, 0.25, 0.04
+                    );
+                }
+                return;
+            }
+
+            float yRot = (clientArgs != null && clientArgs.contains("yRot", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                ? clientArgs.getFloat("yRot")
+                : player.getYRot();
+            if (!Float.isFinite(yRot)) {
+                yRot = player.getYRot();
+            }
+            int dir = clientArgs != null ? Math.max(0, Math.min(3, clientArgs.getInt("direction"))) : 0;
+            CompoundTag args = new CompoundTag();
+            args.putInt("direction", dir);
+            args.putFloat("yRot", yRot);
+
+            if (isDoubleTap) {
+                Skill shadowStep = EpicFightRegistries.SKILL.get(SHADOW_STEP_ID);
+                if (shadowStep == null) {
+                    return;
+                }
+                if (dodgeSlot.getSkill() != shadowStep) {
+                    dodgeSlot.setSkill(shadowStep, true);
+                    syncSlot(player, dodgeSlot);
+                }
+                for (ResourceLocation soundId : getDodgeSoundIds()) {
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundStopSoundPacket(
+                        soundId,
+                        net.minecraft.sounds.SoundSource.PLAYERS
+                    ));
+                }
+                patch.setModelYRot(yRot, true);
+                player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 18L);
+                boolean casted = dodgeSlot.requestCasting(patch, args);
+                if (!casted) {
+                    long now = System.currentTimeMillis();
+                    long prev = LAST_DOUBLE_TAP_MS.getOrDefault(player.getUUID(), 0L);
+                    if (now - prev >= 350L && patch.hasStamina(shadowStep.getConsumption())) {
+                        LAST_DOUBLE_TAP_MS.put(player.getUUID(), now);
+                        shadowStep.executeOnServer(dodgeSlot, args);
+                    }
+                }
+                return;
+            }
+
+            Skill stepSkill = EpicFightRegistries.SKILL.get(STEP_ID);
+            if (stepSkill == null) {
+                return;
+            }
+            if (dodgeSlot.getSkill() != stepSkill) {
+                dodgeSlot.setSkill(stepSkill, true);
+                syncSlot(player, dodgeSlot);
+            }
+            patch.setModelYRot(yRot, true);
+            boolean casted = dodgeSlot.requestCasting(patch, args);
+            if (!casted && !patch.getEntityState().inaction() && patch.hasStamina(stepSkill.getConsumption())) {
+                stepSkill.executeOnServer(dodgeSlot, args);
+                casted = true;
+            }
+            if (casted) {
+                player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 10L);
+                performBlackSmokeStepTeleport(player, dir, yRot);
+            }
+        }
+
+        private static void performBlackSmokeStepTeleport(ServerPlayer player, int dir, float yRot) {
+            if (!(player.level() instanceof net.minecraft.server.level.ServerLevel sl)) {
+                return;
+            }
+            double startX = player.getX();
+            double startY = player.getY();
+            double startZ = player.getZ();
+
+            // When stepping backward (dir == 1), Epic Fight keeps yRot facing forward while root-motion moves backward.
+            float moveYaw = (dir == 1) ? (yRot + 180.0f) : yRot;
+            double rad = Math.toRadians(moveYaw);
+            double dx = -Math.sin(rad);
+            double dz = Math.cos(rad);
+            double maxDist = 2.4;
+            int steps = 6;
+            double stepLen = maxDist / steps;
+
+            double targetX = startX;
+            double targetY = startY;
+            double targetZ = startZ;
+
+            for (int i = 1; i <= steps; i++) {
+                double nx = startX + dx * stepLen * i;
+                double nz = startZ + dz * stepLen * i;
+                net.minecraft.world.phys.AABB box = player.getBoundingBox().move(nx - startX, 0.05, nz - startZ);
+                if (sl.noCollision(player, box)) {
+                    targetX = nx;
+                    targetZ = nz;
+                } else {
+                    break;
+                }
+            }
+
+            // Custom black-smoke ribbon + wisp trail from exact origin to destination (no silhouette, no red effects)
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                player,
+                new com.swampwanderer.progression.ProgressionNetwork.LichStepVfxPayload(
+                    player.getId(), startX, startY, startZ, targetX, targetY, targetZ
+                )
+            );
+
+            if (targetX != startX || targetZ != startZ) {
+                player.teleportTo(targetX, targetY, targetZ);
+            }
+            sl.playSound(
+                null,
+                targetX, targetY, targetZ,
+                net.minecraft.sounds.SoundEvents.PHANTOM_FLAP,
+                net.minecraft.sounds.SoundSource.PLAYERS,
+                0.45f,
+                1.55f
+            );
         }
 
         private static String categoryKey(SkillCategory category) {

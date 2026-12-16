@@ -509,16 +509,17 @@ public final class ProgressionEvents {
         if (dmg <= 0.0f) {
             return;
         }
+        event.setCanceled(true);
         ServerLevel level = player.serverLevel();
-        if (dmg < shield) {
-            data.setQuenShieldHp(shield - dmg);
-            event.setCanceled(true);
+        float manaCost = dmg * 2.0f;
+        if (com.swampwanderer.compat.IronsSpellbooksCompat.consumeMana(player, manaCost)) {
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.3f);
             level.sendParticles(ParticleTypes.GLOW, player.getX(), player.getY() + 1.0, player.getZ(), 10, 0.4, 0.5, 0.4, 0.05);
         } else {
+            com.swampwanderer.compat.IronsSpellbooksCompat.drainAllMana(player);
             data.setQuenShieldHp(0.0f);
             player.removeEffect(SwampWandererMod.QUEN_SHIELD);
-            event.setAmount(Math.max(0.0f, dmg - shield));
+            com.swampwanderer.compat.EpicFightSkillBridge.playGuardBreak(player);
             level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.4f);
             level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.6, 0.6, 0.6, 0.12);
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.5))) {
@@ -768,19 +769,26 @@ public final class ProgressionEvents {
         if (player == null) {
             return;
         }
-        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
-        int cd = data.getQuenCooldownTicks();
-        if (cd > 0) {
-            int sec = Math.max(1, (cd + 19) / 20);
+        if (!(player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem)) {
+            return;
+        }
+        if (!player.getPersistentData().getBoolean("swampwanderer_quen_guard_held")) {
+            return;
+        }
+        if (player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+            return;
+        }
+        if (!com.swampwanderer.compat.IronsSpellbooksCompat.consumeMana(player, 10.0f)) {
             player.displayClientMessage(
-                Component.translatable("message.swampwanderer.quen_cooldown", sec).withStyle(ChatFormatting.GOLD),
+                Component.literal("Недостатньо мани для щита Квен (мін. 10)!").withStyle(ChatFormatting.RED),
                 true
             );
             return;
         }
-        data.setQuenShieldHp(12.0f);
-        data.setQuenCooldownTicks(300);
-        player.addEffect(new MobEffectInstance(SwampWandererMod.QUEN_SHIELD, 20 * 30, 0, false, false, true));
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        data.setQuenShieldHp(9999.0f);
+        data.setQuenCooldownTicks(0);
+        player.addEffect(new MobEffectInstance(SwampWandererMod.QUEN_SHIELD, 20 * 600, 0, false, false, true));
         ServerLevel level = player.serverLevel();
         level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.1f);
         level.sendParticles(ParticleTypes.GLOW, player.getX(), player.getY() + 1.0, player.getZ(), 18, 0.5, 0.6, 0.5, 0.08);

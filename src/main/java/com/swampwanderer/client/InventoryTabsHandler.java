@@ -84,19 +84,19 @@ public final class InventoryTabsHandler {
         "key.categories.swampwanderer"
     );
 
-    public static final KeyMapping QUEN_KEY = new KeyMapping(
-        "key.swampwanderer.quen",
-        KeyConflictContext.IN_GAME,
-        InputConstants.Type.KEYSYM,
-        GLFW.GLFW_KEY_G,
-        "key.categories.swampwanderer"
-    );
-
     public static final KeyMapping WEAPON_ABILITY_KEY = new KeyMapping(
         "key.swampwanderer.weapon_ability",
         KeyConflictContext.IN_GAME,
         InputConstants.Type.MOUSE,
         GLFW.GLFW_MOUSE_BUTTON_4,
+        "key.categories.swampwanderer"
+    );
+
+    public static final KeyMapping BACKSTAB_STRIKE_KEY = new KeyMapping(
+        "key.swampwanderer.katana_backstab",
+        KeyConflictContext.IN_GAME,
+        InputConstants.Type.MOUSE,
+        GLFW.GLFW_MOUSE_BUTTON_5,
         "key.categories.swampwanderer"
     );
 
@@ -158,12 +158,108 @@ public final class InventoryTabsHandler {
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_PROGRESSION_KEY);
-        event.register(QUEN_KEY);
         event.register(WEAPON_ABILITY_KEY);
+        event.register(BACKSTAB_STRIKE_KEY);
         event.register(CAST_BUILTIN_SPELL_KEY);
         event.register(CYCLE_BUILTIN_SPELL_KEY);
         for (KeyMapping km : SPELL_SLOT_KEYS) {
             event.register(km);
+        }
+    }
+
+    private static boolean lichRevolverStanceHeld = false;
+    private static boolean clientQuenGuardHeld = false;
+    private static int revolverChargeTicks = 0;
+
+    public static boolean isLichRevolverStanceHeld() {
+        return lichRevolverStanceHeld;
+    }
+
+    private static float getAimYaw(Minecraft mc) {
+        if (ShoulderSurfingCompat.isShoulderSurfingActive()) {
+            return ShoulderSurfingCompat.getCameraYaw(mc.player.getYRot());
+        }
+        var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
+        return cam.isTPSMode() ? cam.getCameraYRot() : mc.player.getYRot();
+    }
+
+    private static float getAimPitch(Minecraft mc) {
+        if (ShoulderSurfingCompat.isShoulderSurfingActive()) {
+            return ShoulderSurfingCompat.getCameraPitch(mc.player.getXRot());
+        }
+        var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
+        return cam.isTPSMode() ? cam.getCameraXRot() : mc.player.getXRot();
+    }
+
+    private static float[] getCrosshairShotAngles(Minecraft mc) {
+        float fallbackYaw = getAimYaw(mc);
+        float fallbackPitch = getAimPitch(mc);
+        if (mc.level == null || mc.player == null) {
+            return new float[]{fallbackYaw, fallbackPitch};
+        }
+        var mainCam = mc.gameRenderer.getMainCamera();
+        net.minecraft.world.phys.Vec3 camPos = mainCam.getPosition();
+        net.minecraft.world.phys.Vec3 camLook = net.minecraft.world.phys.Vec3.directionFromRotation(fallbackPitch, fallbackYaw).normalize();
+        double range = 42.0;
+        net.minecraft.world.phys.Vec3 camEnd = camPos.add(camLook.scale(range));
+
+        var blockHit = mc.level.clip(new net.minecraft.world.level.ClipContext(
+            camPos, camEnd,
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,
+            net.minecraft.world.level.ClipContext.Fluid.NONE,
+            mc.player
+        ));
+        net.minecraft.world.phys.Vec3 targetPoint = blockHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+            ? camEnd
+            : blockHit.getLocation();
+        double bestDistSq = camPos.distanceToSqr(targetPoint);
+
+        var searchBox = new net.minecraft.world.phys.AABB(camPos, targetPoint).inflate(1.0);
+        var entHit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+            mc.player, camPos, targetPoint, searchBox,
+            e -> e instanceof net.minecraft.world.entity.LivingEntity && e.isAlive() && e.isPickable(),
+            bestDistSq
+        );
+        if (entHit != null) {
+            targetPoint = entHit.getLocation();
+        }
+
+        net.minecraft.world.phys.Vec3 eye = mc.player.getEyePosition();
+        net.minecraft.world.phys.Vec3 toTarget = targetPoint.subtract(eye);
+        double horiz = Math.sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+        if (horiz < 1e-4 && Math.abs(toTarget.y) < 1e-4) {
+            return new float[]{fallbackYaw, fallbackPitch};
+        }
+        float yaw = (float) (net.minecraft.util.Mth.atan2(toTarget.z, toTarget.x) * (180.0 / Math.PI)) - 90.0f;
+        float pitch = (float) (-net.minecraft.util.Mth.atan2(toTarget.y, horiz) * (180.0 / Math.PI));
+        return new float[]{yaw, pitch};
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        if (LichShadowVfxRenderer.isBackstabLocked()) {
+            event.getInput().forwardImpulse = 0.0f;
+            event.getInput().leftImpulse = 0.0f;
+            event.getInput().up = false;
+            event.getInput().down = false;
+            event.getInput().left = false;
+            event.getInput().right = false;
+            event.getInput().jumping = false;
+            event.getInput().shiftKeyDown = false;
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onInteractionKey(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD) && event.isAttack()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (lichRevolverStanceHeld && (event.isAttack() || event.isUseItem())) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
         }
     }
 
@@ -173,7 +269,64 @@ public final class InventoryTabsHandler {
         if (mc.player == null || mc.screen != null || !EpicFightSkillBridge.isLoaded()) {
             return;
         }
-        if (ProgressionClientState.shouldUseEnderstepDodge()) {
+        if (lichRevolverStanceHeld) {
+            boolean attackPressed = false;
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {
+                attackPressed = true;
+            }
+            while (mc.options.keyAttack.consumeClick()) {
+                attackPressed = true;
+            }
+            if (attackPressed) {
+                float[] angles = getCrosshairShotAngles(mc);
+                PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.RevolverShootPayload(
+                    false, angles[0], angles[1]
+                ));
+            }
+            boolean guardPressed = false;
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {
+                guardPressed = true;
+            }
+            while (mc.options.keyUse.consumeClick()) {
+                guardPressed = true;
+            }
+            if (guardPressed) {
+                float[] angles = getCrosshairShotAngles(mc);
+                PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.RevolverShootPayload(
+                    true, angles[0], angles[1]
+                ));
+            }
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL.consumeClick()) {
+                // Block katana innate skill while aiming revolver
+            }
+        }
+        revolverChargeTicks = 0;
+        LichShadowVfxRenderer.setClientChargeProgress(0.0f);
+        boolean holdingLichKatana = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
+        boolean quenActive = mc.player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
+        if (quenActive) {
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()
+                    || mc.options.keyAttack.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {}
+            while (BACKSTAB_STRIKE_KEY.consumeClick()) {}
+            while (WEAPON_ABILITY_KEY.consumeClick()) {}
+            return;
+        }
+        if (holdingLichKatana) {
+            boolean blocking = !lichRevolverStanceHeld
+                && (mc.options.keyUse.isDown() || yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.isDown());
+            while (BACKSTAB_STRIKE_KEY.consumeClick()) {
+                if (blocking) {
+                    PacketDistributor.sendToServer(new ActivateQuenPayload());
+                } else {
+                    PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.KatanaBackstabPayload(
+                        getAimYaw(mc), getAimPitch(mc)
+                    ));
+                }
+            }
+        }
+        if (!holdingLichKatana && ProgressionClientState.shouldUseEnderstepDodge()) {
             if (IronsSpellbooksCompat.getClientMana() < 20) {
                 while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {
                     mc.player.displayClientMessage(
@@ -185,6 +338,22 @@ public final class InventoryTabsHandler {
             return;
         }
         while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {
+            yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch localPatch =
+                yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                    mc.player,
+                    yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+                );
+            if (holdingLichKatana && localPatch != null) {
+                var activeAnim = localPatch.getClientAnimator().baseLayer.animationPlayer.getAnimation();
+                if (activeAnim != null && activeAnim.registryName() != null
+                    && activeAnim.registryName().getPath().contains("shadow_step")) {
+                    lastDodgeTapMs = 0L;
+                    net.minecraft.nbt.CompoundTag cancelArgs = new net.minecraft.nbt.CompoundTag();
+                    cancelArgs.putBoolean("cancelShadowStep", true);
+                    PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, cancelArgs));
+                    continue;
+                }
+            }
             long now = System.currentTimeMillis();
             boolean isDoubleTap = (now - lastDodgeTapMs) <= 380L;
             lastDodgeTapMs = isDoubleTap ? 0L : now;
@@ -195,15 +364,14 @@ public final class InventoryTabsHandler {
                 }
             }
             net.minecraft.nbt.CompoundTag args = new net.minecraft.nbt.CompoundTag();
-            yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch localPatch =
-                yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
-                    mc.player,
-                    yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
-                );
             if (localPatch != null) {
                 yesman.epicfight.skill.SkillContainer dodgeSlot = localPatch.getSkill(yesman.epicfight.skill.SkillSlots.DODGE);
                 ResourceLocation targetId;
-                if (isDoubleTap) {
+                if (holdingLichKatana) {
+                    targetId = isDoubleTap
+                        ? ResourceLocation.fromNamespaceAndPath("wom", "shadow_step")
+                        : ResourceLocation.fromNamespaceAndPath("epicfight", "step");
+                } else if (isDoubleTap) {
                     ResourceLocation preciseRollId = ResourceLocation.fromNamespaceAndPath("wom", "precise_roll");
                     com.swampwanderer.progression.ProgressionConfig.ActiveRule preciseRule =
                         ProgressionClientState.getConfig().getActiveRule(preciseRollId);
@@ -226,12 +394,41 @@ public final class InventoryTabsHandler {
                 if (gatherSkill == null && dodgeSlot != null && dodgeSlot.hasSkill()) {
                     gatherSkill = dodgeSlot.getSkill();
                 }
-                if (dodgeSlot != null && gatherSkill != null) {
+                if (holdingLichKatana && isDoubleTap) {
+                    // Use shadow_step_forward (dir=0) and aim yRot directly along the chosen 8-way WASD direction
+                    float camYaw = getAimYaw(mc);
+                    float fwd = mc.player.input.forwardImpulse;
+                    float left = mc.player.input.leftImpulse;
+                    float offset = 0.0f;
+                    if (fwd > 0.1f) {
+                        if (left > 0.1f) offset = -45.0f;
+                        else if (left < -0.1f) offset = 45.0f;
+                    } else if (fwd < -0.1f) {
+                        if (left > 0.1f) offset = -135.0f;
+                        else if (left < -0.1f) offset = 135.0f;
+                        else offset = 180.0f;
+                    } else if (left > 0.1f) {
+                        offset = -90.0f;
+                    } else if (left < -0.1f) {
+                        offset = 90.0f;
+                    }
+                    args.putInt("direction", 0);
+                    args.putFloat("yRot", net.minecraft.util.Mth.wrapDegrees(camYaw + offset));
+                } else if (dodgeSlot != null && gatherSkill != null) {
                     gatherSkill.gatherArguments(
                         dodgeSlot,
                         yesman.epicfight.client.events.engine.ControlEngine.getInstance(),
                         args
                     );
+                    if (ShoulderSurfingCompat.isShoulderSurfingActive()
+                            && args.contains("yRot", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
+                        float efForward = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance().getForwardYRot();
+                        float ssForward = ShoulderSurfingCompat.getCameraYaw(efForward);
+                        float adjusted = net.minecraft.util.Mth.wrapDegrees(
+                            args.getFloat("yRot") + (ssForward - efForward)
+                        );
+                        args.putFloat("yRot", adjusted);
+                    }
                 }
             }
             PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
@@ -251,11 +448,6 @@ public final class InventoryTabsHandler {
                 mc.setScreen(new ProgressionScreen(Tab.PASSIVE));
             }
         }
-        while (QUEN_KEY.consumeClick()) {
-            if (mc.screen == null) {
-                PacketDistributor.sendToServer(new ActivateQuenPayload());
-            }
-        }
         if (mc.screen == null) {
             com.swampwanderer.entity.VineFangProjectileEntity.clientSteerZ =
                 (mc.options.keyUp.isDown() ? 1.0f : 0.0f) - (mc.options.keyDown.isDown() ? 1.0f : 0.0f);
@@ -273,6 +465,53 @@ public final class InventoryTabsHandler {
                     PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.DetachVineFangPayload());
                     break;
                 }
+            }
+        }
+        boolean holdingLich = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
+        boolean holdingBlock = mc.screen == null
+            && holdingLich
+            && !lichRevolverStanceHeld
+            && (mc.options.keyUse.isDown() || yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.isDown());
+        if (holdingBlock != clientQuenGuardHeld) {
+            clientQuenGuardHeld = holdingBlock;
+            PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.QuenGuardStatePayload(holdingBlock));
+        }
+        boolean shouldHoldRevolver = mc.screen == null
+            && holdingLich
+            && WEAPON_ABILITY_KEY.isDown()
+            && !holdingBlock
+            && !mc.player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
+        if (shouldHoldRevolver != lichRevolverStanceHeld) {
+            lichRevolverStanceHeld = shouldHoldRevolver;
+            if (shouldHoldRevolver) {
+                while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {}
+                while (mc.options.keyAttack.consumeClick()) {}
+                while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
+                while (mc.options.keyUse.consumeClick()) {}
+            }
+            PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.RevolverStancePayload(shouldHoldRevolver));
+        }
+        if (lichRevolverStanceHeld && EpicFightSkillBridge.isLoaded()) {
+            ShoulderSurfingCompat.lockToCrosshair();
+            var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
+            if (!ShoulderSurfingCompat.isShoulderSurfingActive() && cam.isTPSMode()) {
+                cam.setCouplingState(true);
+                cam.alignPlayerLookToCameraRotation(true, false, false);
+            }
+            float aimYaw = getAimYaw(mc);
+            float aimPitch = getAimPitch(mc);
+            // Turn body 45 deg right while locking head & left arm directly to the crosshair
+            float bodyYaw = aimYaw + 45.0f;
+            mc.player.setXRot(aimPitch);
+            mc.player.setYHeadRot(aimYaw);
+            mc.player.setYBodyRot(bodyYaw);
+            yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch localPatch =
+                yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                    mc.player,
+                    yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+                );
+            if (localPatch != null) {
+                localPatch.setModelYRot(bodyYaw, true);
             }
         }
         while (WEAPON_ABILITY_KEY.consumeClick()) {

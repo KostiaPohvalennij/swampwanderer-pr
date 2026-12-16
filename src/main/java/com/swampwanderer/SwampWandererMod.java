@@ -53,6 +53,8 @@ import com.swampwanderer.entity.ToxicGlobEntity;
 import com.swampwanderer.entity.VineFangProjectileEntity;
 import com.swampwanderer.item.BlightShroudArmorItem;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
+import com.swampwanderer.item.LichBlackKatanaItem;
+import com.swampwanderer.item.LichWalkerRevolverItem;
 import com.swampwanderer.item.LocationBarrierWandItem;
 import com.swampwanderer.item.LoreMaterialItem;
 import com.swampwanderer.item.ShadowAssassinArmorItem;
@@ -110,6 +112,12 @@ public class SwampWandererMod {
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS = DeferredRegister.create(BuiltInRegistries.RECIPE_SERIALIZER, MODID);
     public static final DeferredRegister<Attribute> ATTRIBUTES = DeferredRegister.create(BuiltInRegistries.ATTRIBUTE, MODID);
     public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(BuiltInRegistries.ARMOR_MATERIAL, MODID);
+    public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLE_TYPES =
+        DeferredRegister.create(BuiltInRegistries.PARTICLE_TYPE, MODID);
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> BLACK_SMOKE_WISP =
+        PARTICLE_TYPES.register("black_smoke_wisp", () -> new net.minecraft.core.particles.SimpleParticleType(true));
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> SHADOW_AURA =
+        PARTICLE_TYPES.register("shadow_aura", () -> new net.minecraft.core.particles.SimpleParticleType(true));
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> SHADOW_ASSASSIN_MATERIAL = ARMOR_MATERIALS.register("shadow_assassin",
         () -> new ArmorMaterial(
             java.util.Map.of(
@@ -214,6 +222,8 @@ public class SwampWandererMod {
     public static final DeferredItem<SoulXpShardItem> SOUL_XP_SHARD = ITEMS.register("soul_xp_shard", SoulXpShardItem::new);
     public static final DeferredItem<TwinBogIronFangsItem> TWIN_BOG_IRON_FANGS = ITEMS.register("twin_bog_iron_fangs", TwinBogIronFangsItem::new);
     public static final DeferredItem<TwinBogIronFangsOffhandItem> TWIN_BOG_IRON_FANGS_OFFHAND = ITEMS.register("twin_bog_iron_fangs_offhand", TwinBogIronFangsOffhandItem::new);
+    public static final DeferredItem<LichBlackKatanaItem> LICH_BLACK_KATANA = ITEMS.register("lich_black_katana", LichBlackKatanaItem::new);
+    public static final DeferredItem<LichWalkerRevolverItem> LICH_WALKER_REVOLVER = ITEMS.register("lich_walker_revolver", LichWalkerRevolverItem::new);
     public static final DeferredItem<ForgottenCrownMaskItem> FORGOTTEN_CROWN_MASK = ITEMS.register("forgotten_crown_mask", ForgottenCrownMaskItem::new);
     public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_HELMET = ITEMS.register("shadow_assassin_t1_helmet", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.HELMET, 1));
     public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_CHESTPLATE = ITEMS.register("shadow_assassin_t1_chestplate", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.CHESTPLATE, 1));
@@ -254,6 +264,7 @@ public class SwampWandererMod {
             output.accept(FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get());
             output.accept(TWIN_BOG_IRON_FANGS.get());
             output.accept(FORGOTTEN_CROWN_MASK.get());
+            output.accept(LICH_BLACK_KATANA.get());
         })
         .build());
 
@@ -262,6 +273,7 @@ public class SwampWandererMod {
         .icon(() -> new ItemStack(TWIN_BOG_IRON_FANGS.get()))
         .displayItems((params, output) -> {
             output.accept(TWIN_BOG_IRON_FANGS.get());
+            output.accept(LICH_BLACK_KATANA.get());
         })
         .build());
 
@@ -350,6 +362,7 @@ public class SwampWandererMod {
         RECIPE_SERIALIZERS.register(modBus);
         ATTRIBUTES.register(modBus);
         ARMOR_MATERIALS.register(modBus);
+        PARTICLE_TYPES.register(modBus);
         ProgressionAttachments.register(modBus);
         modBus.addListener(this::registerAttributes);
         modBus.addListener(this::modifyEntityAttributes);
