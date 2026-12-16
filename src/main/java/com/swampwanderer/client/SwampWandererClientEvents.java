@@ -70,6 +70,28 @@ public final class SwampWandererClientEvents {
                 return this.renderer;
             }
         }, new Item[]{(Item) SwampWandererMod.FORGOTTEN_CROWN_MASK.get()});
+        event.registerItem(new IClientItemExtensions() {
+            private LichBlackKatanaRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (this.renderer == null) {
+                    this.renderer = new LichBlackKatanaRenderer();
+                }
+                return this.renderer;
+            }
+        }, new Item[]{(Item) SwampWandererMod.LICH_BLACK_KATANA.get()});
+        event.registerItem(new IClientItemExtensions() {
+            private LichWalkerRevolverRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (this.renderer == null) {
+                    this.renderer = new LichWalkerRevolverRenderer();
+                }
+                return this.renderer;
+            }
+        }, new Item[]{(Item) SwampWandererMod.LICH_WALKER_REVOLVER.get()});
     }
 
     @SubscribeEvent
@@ -77,12 +99,16 @@ public final class SwampWandererClientEvents {
         event.enqueueWork(() -> {
             CuriosRendererRegistry.register((Item) SwampWandererMod.FORGOTTEN_CROWN_MASK.get(), ForgottenCrownMaskCurioRenderer::new);
             if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.PATCHED_ITEM.registerEvent(e ->
+                yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.PATCHED_ITEM.registerEvent(e -> {
                     e.addItemRenderer(
                         net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "twin_fangs"),
                         RenderTwinFangs::new
-                    )
-                );
+                    );
+                    e.addItemRenderer(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "lich_katana_revolver"),
+                        RenderLichKatanaRevolver::new
+                    );
+                });
             }
         });
     }

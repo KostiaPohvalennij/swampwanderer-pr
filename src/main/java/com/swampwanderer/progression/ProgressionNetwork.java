@@ -326,6 +326,193 @@ public final class ProgressionNetwork {
         }
     }
 
+    public record RevolverStancePayload(boolean active) implements CustomPacketPayload {
+        public static final Type<RevolverStancePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "revolver_stance"));
+
+        public static final StreamCodec<ByteBuf, RevolverStancePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL,
+            RevolverStancePayload::active,
+            RevolverStancePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record LichStepVfxPayload(int entityId, double startX, double startY, double startZ, double endX, double endY, double endZ) implements CustomPacketPayload {
+        public static final Type<LichStepVfxPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "lich_step_vfx"));
+
+        public static final StreamCodec<ByteBuf, LichStepVfxPayload> STREAM_CODEC = new StreamCodec<>() {
+            @Override
+            public LichStepVfxPayload decode(ByteBuf buf) {
+                return new LichStepVfxPayload(
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf)
+                );
+            }
+
+            @Override
+            public void encode(ByteBuf buf, LichStepVfxPayload val) {
+                ByteBufCodecs.VAR_INT.encode(buf, val.entityId());
+                ByteBufCodecs.DOUBLE.encode(buf, val.startX());
+                ByteBufCodecs.DOUBLE.encode(buf, val.startY());
+                ByteBufCodecs.DOUBLE.encode(buf, val.startZ());
+                ByteBufCodecs.DOUBLE.encode(buf, val.endX());
+                ByteBufCodecs.DOUBLE.encode(buf, val.endY());
+                ByteBufCodecs.DOUBLE.encode(buf, val.endZ());
+            }
+        };
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record RevolverShootPayload(boolean charged, float yaw, float pitch) implements CustomPacketPayload {
+        public static final Type<RevolverShootPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "revolver_shoot"));
+
+        public static final StreamCodec<ByteBuf, RevolverShootPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, RevolverShootPayload::charged,
+            ByteBufCodecs.FLOAT, RevolverShootPayload::yaw,
+            ByteBufCodecs.FLOAT, RevolverShootPayload::pitch,
+            RevolverShootPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record KatanaBackstabPayload(float yaw, float pitch) implements CustomPacketPayload {
+        public static final Type<KatanaBackstabPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "katana_backstab"));
+
+        public static final StreamCodec<ByteBuf, KatanaBackstabPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.FLOAT, KatanaBackstabPayload::yaw,
+            ByteBufCodecs.FLOAT, KatanaBackstabPayload::pitch,
+            KatanaBackstabPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record RevolverAmmoSyncPayload(int ammo) implements CustomPacketPayload {
+        public static final Type<RevolverAmmoSyncPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "revolver_ammo_sync"));
+
+        public static final StreamCodec<ByteBuf, RevolverAmmoSyncPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, RevolverAmmoSyncPayload::ammo,
+            RevolverAmmoSyncPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record RevolverShotVfxPayload(boolean charged, double startX, double startY, double startZ, double endX, double endY, double endZ) implements CustomPacketPayload {
+        public static final Type<RevolverShotVfxPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "revolver_shot_vfx"));
+
+        public static final StreamCodec<ByteBuf, RevolverShotVfxPayload> STREAM_CODEC = new StreamCodec<>() {
+            @Override
+            public RevolverShotVfxPayload decode(ByteBuf buf) {
+                return new RevolverShotVfxPayload(
+                    ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf),
+                    ByteBufCodecs.DOUBLE.decode(buf)
+                );
+            }
+
+            @Override
+            public void encode(ByteBuf buf, RevolverShotVfxPayload val) {
+                ByteBufCodecs.BOOL.encode(buf, val.charged());
+                ByteBufCodecs.DOUBLE.encode(buf, val.startX());
+                ByteBufCodecs.DOUBLE.encode(buf, val.startY());
+                ByteBufCodecs.DOUBLE.encode(buf, val.startZ());
+                ByteBufCodecs.DOUBLE.encode(buf, val.endX());
+                ByteBufCodecs.DOUBLE.encode(buf, val.endY());
+                ByteBufCodecs.DOUBLE.encode(buf, val.endZ());
+            }
+        };
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record BlackHoleRiftVfxPayload(boolean isEnd, double x, double y, double z, int durationTicks) implements CustomPacketPayload {
+        public static final Type<BlackHoleRiftVfxPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "black_hole_rift_vfx"));
+
+        public static final StreamCodec<ByteBuf, BlackHoleRiftVfxPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, BlackHoleRiftVfxPayload::isEnd,
+            ByteBufCodecs.DOUBLE, BlackHoleRiftVfxPayload::x,
+            ByteBufCodecs.DOUBLE, BlackHoleRiftVfxPayload::y,
+            ByteBufCodecs.DOUBLE, BlackHoleRiftVfxPayload::z,
+            ByteBufCodecs.VAR_INT, BlackHoleRiftVfxPayload::durationTicks,
+            BlackHoleRiftVfxPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record BackstabStatePayload(int cooldownTicks, int maxCooldownTicks, boolean locked) implements CustomPacketPayload {
+        public static final Type<BackstabStatePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "backstab_state"));
+
+        public static final StreamCodec<ByteBuf, BackstabStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, BackstabStatePayload::cooldownTicks,
+            ByteBufCodecs.VAR_INT, BackstabStatePayload::maxCooldownTicks,
+            ByteBufCodecs.BOOL, BackstabStatePayload::locked,
+            BackstabStatePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record QuenGuardStatePayload(boolean blocking) implements CustomPacketPayload {
+        public static final Type<QuenGuardStatePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "quen_guard_state"));
+
+        public static final StreamCodec<ByteBuf, QuenGuardStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, QuenGuardStatePayload::blocking,
+            QuenGuardStatePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("2");
         registrar.playToClient(
@@ -334,6 +521,65 @@ public final class ProgressionNetwork {
             (payload, ctx) -> {
                 if (FMLEnvironment.dist.isClient()) {
                     com.swampwanderer.client.ProgressionClientPayloadHandler.handleSync(payload, ctx);
+                }
+            }
+        );
+        registrar.playToClient(
+            LichStepVfxPayload.TYPE,
+            LichStepVfxPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.LichShadowVfxRenderer.addStepTrail(
+                        payload.entityId(),
+                        payload.startX(), payload.startY(), payload.startZ(),
+                        payload.endX(), payload.endY(), payload.endZ()
+                    ));
+                }
+            }
+        );
+        registrar.playToClient(
+            RevolverAmmoSyncPayload.TYPE,
+            RevolverAmmoSyncPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.LichShadowVfxRenderer.setClientAmmo(payload.ammo()));
+                }
+            }
+        );
+        registrar.playToClient(
+            RevolverShotVfxPayload.TYPE,
+            RevolverShotVfxPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.LichShadowVfxRenderer.addShotBeam(
+                        payload.charged(),
+                        payload.startX(), payload.startY(), payload.startZ(),
+                        payload.endX(), payload.endY(), payload.endZ()
+                    ));
+                }
+            }
+        );
+        registrar.playToClient(
+            BlackHoleRiftVfxPayload.TYPE,
+            BlackHoleRiftVfxPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.LichShadowVfxRenderer.addBlackHoleRift(
+                        payload.isEnd(),
+                        payload.x(), payload.y(), payload.z(),
+                        payload.durationTicks()
+                    ));
+                }
+            }
+        );
+        registrar.playToClient(
+            BackstabStatePayload.TYPE,
+            BackstabStatePayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.LichShadowVfxRenderer.setBackstabState(
+                        payload.cooldownTicks(), payload.maxCooldownTicks(), payload.locked()
+                    ));
                 }
             }
         );
@@ -478,6 +724,54 @@ public final class ProgressionNetwork {
                 if (ctx.player() instanceof ServerPlayer serverPlayer) {
                     serverPlayer.getPersistentData().putLong("swampwanderer_last_dodge_tick", serverPlayer.level().getGameTime());
                     EpicFightSkillBridge.executeGodOfWarDodge(serverPlayer, payload.isDoubleTap(), payload.args());
+                }
+            })
+        );
+        registrar.playToServer(
+            RevolverStancePayload.TYPE,
+            RevolverStancePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    boolean active = payload.active()
+                        && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
+                    serverPlayer.getPersistentData().putBoolean("swampwanderer_revolver_stance", active);
+                }
+            })
+        );
+        registrar.playToServer(
+            RevolverShootPayload.TYPE,
+            RevolverShootPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    com.swampwanderer.compat.LichKatanaCombat.handleRevolverShoot(
+                        serverPlayer, payload.charged(), payload.yaw(), payload.pitch()
+                    );
+                }
+            })
+        );
+        registrar.playToServer(
+            KatanaBackstabPayload.TYPE,
+            KatanaBackstabPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    com.swampwanderer.compat.LichKatanaCombat.handleBackstabStrike(
+                        serverPlayer, payload.yaw(), payload.pitch()
+                    );
+                }
+            })
+        );
+        registrar.playToServer(
+            QuenGuardStatePayload.TYPE,
+            QuenGuardStatePayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    boolean blocking = payload.blocking()
+                        && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
+                    serverPlayer.getPersistentData().putBoolean("swampwanderer_quen_guard_held", blocking);
+                    if (!blocking && serverPlayer.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+                        serverPlayer.removeEffect(SwampWandererMod.QUEN_SHIELD);
+                        serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
+                    }
                 }
             })
         );

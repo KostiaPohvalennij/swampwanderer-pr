@@ -1,0 +1,12 @@
+{
+  "renderer": "swampwanderer:lich_katana_revolver",
+  "trail": {
+    "color": [255, 255, 255],
+    "begin_pos": [0.0, 0.0, -0.25],
+    "end_pos": [0.0, -0.24, -1.75],
+    "lifetime": 5,
+    "interpolations": 6,
+    "texture_path": "swampwanderer:textures/particle/lich_katana_trail.png",
+    "particle_type": "epicfight:swing_trail"
+  }
+}

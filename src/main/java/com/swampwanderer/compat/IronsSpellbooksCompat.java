@@ -136,6 +136,12 @@ public final class IronsSpellbooksCompat {
         return Internal.consumeMana(player, amount);
     }
 
+    public static void drainAllMana(ServerPlayer player) {
+        if (player != null && isLoaded()) {
+            Internal.drainAllMana(player);
+        }
+    }
+
     public static int getClientMana() {
         if (!isLoaded() || !FMLEnvironment.dist.isClient()) {
             return 0;
@@ -331,6 +337,13 @@ public final class IronsSpellbooksCompat {
         }
 
         private static void registerHooks() {
+            NeoForge.EVENT_BUS.addListener((io.redspace.ironsspellbooks.api.events.ChangeManaEvent event) -> {
+                if (event.getEntity() instanceof ServerPlayer sp
+                        && sp.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)
+                        && event.getNewMana() > event.getOldMana()) {
+                    event.setCanceled(true);
+                }
+            });
             NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
                 if (event.getLevel().isClientSide()
                     || !(event.getEntity() instanceof io.redspace.ironsspellbooks.entity.spells.root.RootEntity root)) {
@@ -581,6 +594,12 @@ public final class IronsSpellbooksCompat {
             magic.setMana(Math.max(0.0f, magic.getMana() - amount));
             PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
             return true;
+        }
+
+        private static void drainAllMana(ServerPlayer player) {
+            MagicData magic = MagicData.getPlayerMagicData(player);
+            magic.setMana(0.0f);
+            PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
         }
 
         private static void unlockEldritchSpells(ServerPlayer player) {
