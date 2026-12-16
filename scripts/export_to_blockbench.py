@@ -234,7 +234,7 @@ def build_bbmodel(name: str, geo_path: str, tex_path: str, anim_path: str, out_p
                 "layers_enabled": False,
                 "sync_to_project": "",
                 "render_mode": "default",
-                "render_sides": "double" if name == "queen_bee" else "auto",
+                "render_sides": "double" if name in ("queen_bee", "lich_black_katana") else "auto",
                 "frame_time": 1,
                 "frame_order_type": "loop",
                 "frame_order": "",
@@ -261,9 +261,16 @@ def main():
     )
     parser.add_argument(
         "--model",
-        choices=("all", "forgotten_swamp_wanderer", "explosive_bud", "queen_bee"),
+        choices=(
+            "all",
+            "forgotten_swamp_wanderer",
+            "explosive_bud",
+            "queen_bee",
+            "lich_black_katana",
+            "lich_walker_revolver",
+        ),
         default="all",
-        help="Export a single entity model or all entity models (default: all)",
+        help="Export a single entity/item model or all models (default: all)",
     )
     args = parser.parse_args()
 
@@ -290,6 +297,20 @@ def main():
             os.path.join(res, "textures", "entity", "queen_bee.png"),
             os.path.join(res, "animations", "entity", "queen_bee.animation.json"),
             os.path.join(bb_dir, "queen_bee_all_anims.bbmodel"),
+        ),
+        (
+            "lich_black_katana",
+            os.path.join(res, "geo", "item", "lich_black_katana.geo.json"),
+            os.path.join(res, "textures", "item", "lich_black_katana.png"),
+            os.path.join(res, "animations", "item", "lich_black_katana.animation.json"),
+            os.path.join(bb_dir, "lich_black_katana.bbmodel"),
+        ),
+        (
+            "lich_walker_revolver",
+            os.path.join(res, "geo", "item", "lich_walker_revolver.geo.json"),
+            os.path.join(res, "textures", "item", "lich_walker_revolver.png"),
+            os.path.join(res, "animations", "item", "lich_walker_revolver.animation.json"),
+            os.path.join(bb_dir, "lich_walker_revolver.bbmodel"),
         ),
     ]
     try:

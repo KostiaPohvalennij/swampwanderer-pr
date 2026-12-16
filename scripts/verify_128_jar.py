@@ -46,6 +46,8 @@ REQUIRED_128_TEXTURES = (
     "assets/swampwanderer/textures/entity/queen_bee.png",
     "assets/swampwanderer/textures/item/forgotten_crown_mask.png",
     "assets/swampwanderer/textures/item/twin_bog_iron_fangs.png",
+    "assets/swampwanderer/textures/item/lich_black_katana.png",
+    "assets/swampwanderer/textures/item/lich_walker_revolver.png",
 )
 
 REQUIRED_128_GEOS = (
@@ -55,6 +57,8 @@ REQUIRED_128_GEOS = (
     "assets/swampwanderer/geo/item/forgotten_crown_mask.geo.json",
     "assets/swampwanderer/geo/item/twin_bog_iron_fangs.geo.json",
     "assets/swampwanderer/geo/item/twin_bog_iron_fangs_offhand.geo.json",
+    "assets/swampwanderer/geo/item/lich_black_katana.geo.json",
+    "assets/swampwanderer/geo/item/lich_walker_revolver.geo.json",
 )
 
 REQUIRED_JSON_ASSETS = (

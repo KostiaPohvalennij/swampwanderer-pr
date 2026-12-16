@@ -1,0 +1,155 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.lich_black_katana.idle_sway": {
+      "loop": true,
+      "animation_length": 3.0,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": {
+              "vector": [
+                0,
+                0,
+                0
+              ],
+              "easing": "easeInOutSine"
+            },
+            "1.5": {
+              "vector": [
+                2.5,
+                0,
+                -1.8
+              ],
+              "easing": "easeInOutSine"
+            },
+            "3.0": {
+              "vector": [
+                0,
+                0,
+                0
+              ],
+              "easing": "easeInOutSine"
+            }
+          }
+        }
+      }
+    },
+    "animation.lich_black_katana.draw_slash": {
+      "loop": false,
+      "animation_length": 0.75,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": {
+              "vector": [
+                -42,
+                28,
+                -35
+              ]
+            },
+            "0.18": {
+              "vector": [
+                -55,
+                36,
+                -45
+              ]
+            },
+            "0.34": {
+              "vector": [
+                68,
+                -42,
+                52
+              ]
+            },
+            "0.75": {
+              "vector": [
+                0,
+                0,
+                0
+              ],
+              "easing": "easeInOutSine"
+            }
+          },
+          "position": {
+            "0.0": {
+              "vector": [
+                0,
+                0,
+                0
+              ]
+            },
+            "0.18": {
+              "vector": [
+                -1.2,
+                -0.5,
+                1.5
+              ]
+            },
+            "0.34": {
+              "vector": [
+                1.8,
+                0.4,
+                -2.6
+              ]
+            },
+            "0.75": {
+              "vector": [
+                0,
+                0,
+                0
+              ],
+              "easing": "easeInOutSine"
+            }
+          }
+        }
+      }
+    },
+    "animation.lich_black_katana.heavy_combo": {
+      "loop": false,
+      "animation_length": 1.2,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": {
+              "vector": [
+                0,
+                0,
+                0
+              ]
+            },
+            "0.28": {
+              "vector": [
+                -75,
+                12,
+                -20
+              ]
+            },
+            "0.48": {
+              "vector": [
+                82,
+                -14,
+                18
+              ]
+            },
+            "0.76": {
+              "vector": [
+                25,
+                65,
+                -72
+              ]
+            },
+            "1.2": {
+              "vector": [
+                0,
+                0,
+                0
+              ],
+              "easing": "easeInOutSine"
+            }
+          }
+        }
+      }
+    }
+  }
+}
