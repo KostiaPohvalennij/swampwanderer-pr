@@ -34,7 +34,6 @@ import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.model.GeoModel;
-import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
@@ -274,9 +273,6 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
             ) {
                 if (this.renderer == null) {
                     this.renderer = new GenericCustomArmorRenderer<>(new SharedBlightShroudGeoModel(BlightShroudArmorItem.this.tier));
-                    if (BlightShroudArmorItem.this.tier == 2) {
-                        this.renderer.addRenderLayer(new AutoGlowingGeoLayer<>(this.renderer));
-                    }
                 }
                 return this.renderer;
             }

@@ -115,9 +115,9 @@ public class SwampWandererMod {
     public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLE_TYPES =
         DeferredRegister.create(BuiltInRegistries.PARTICLE_TYPE, MODID);
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> BLACK_SMOKE_WISP =
-        PARTICLE_TYPES.register("black_smoke_wisp", () -> new net.minecraft.core.particles.SimpleParticleType(true));
+        PARTICLE_TYPES.register("black_smoke_wisp", () -> new net.minecraft.core.particles.SimpleParticleType(true) {});
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> SHADOW_AURA =
-        PARTICLE_TYPES.register("shadow_aura", () -> new net.minecraft.core.particles.SimpleParticleType(true));
+        PARTICLE_TYPES.register("shadow_aura", () -> new net.minecraft.core.particles.SimpleParticleType(true) {});
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> SHADOW_ASSASSIN_MATERIAL = ARMOR_MATERIALS.register("shadow_assassin",
         () -> new ArmorMaterial(
             java.util.Map.of(

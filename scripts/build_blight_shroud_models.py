@@ -97,32 +97,34 @@ def remap_pixel(r: int, g: int, b: int, a: int, x: int, y: int, tier: int):
             hex_rgba("#313B35"),
         ]
     else:
+        # Tier II: Direct evolution of Tier I — same readable mossy-swamp & dark-alloy contrast,
+        # just slightly deeper charred-charcoal tone so red phylactery crystals pop cleanly!
         cloth_ramp = [
-            hex_rgba("#070A09"),
-            hex_rgba("#101614"),
-            hex_rgba("#18211F"),
-            hex_rgba("#222C2A"),
-            hex_rgba("#2E3A37"),
+            hex_rgba("#090F0B"),
+            hex_rgba("#111C15"),
+            hex_rgba("#192920"),
+            hex_rgba("#24392C"),
+            hex_rgba("#314A3A"),
         ]
         metal_ramp = [
-            hex_rgba("#0A0B0E"),
-            hex_rgba("#171B21"),
-            hex_rgba("#282F38"),
-            hex_rgba("#3E4754"),
-            hex_rgba("#5F6978"),
-            hex_rgba("#8A94A3"),
+            hex_rgba("#0C1010"),
+            hex_rgba("#1B2223"),
+            hex_rgba("#2E383A"),
+            hex_rgba("#465356"),
+            hex_rgba("#68767A"),
+            hex_rgba("#909EA2"),
         ]
         root_ramp = [
-            hex_rgba("#110E0B"),
-            hex_rgba("#221A14"),
-            hex_rgba("#33281F"),
-            hex_rgba("#47382C"),
+            hex_rgba("#130F0B"),
+            hex_rgba("#261D15"),
+            hex_rgba("#3A2C20"),
+            hex_rgba("#503D2C"),
         ]
         dark_under_ramp = [
-            hex_rgba("#08090C"),
-            hex_rgba("#111419"),
-            hex_rgba("#1B2027"),
-            hex_rgba("#282F38"),
+            hex_rgba("#0A0D0C"),
+            hex_rgba("#131817"),
+            hex_rgba("#1E2523"),
+            hex_rgba("#2C3532"),
         ]
 
     # Right shoulder layered pauldron [52..67, 0..29]
@@ -207,53 +209,37 @@ def paint_mask(px, glow_px, tier: int):
         px[bx, 90] = socket_blk
 
     if tier == 1:
-        # Expressive 4-pixel (2x2) blood-red eyes [57..58, 91..92] & [61..62, 91..92] + crimson blood-tears!
-        px[57, 91] = hex_rgba("#C81420")
-        px[58, 91] = hex_rgba("#FF3B46")
-        px[57, 92] = hex_rgba("#9E0E18")
-        px[58, 92] = hex_rgba("#D91824")
-        px[61, 91] = hex_rgba("#FF3B46")
-        px[62, 91] = hex_rgba("#C81420")
-        px[61, 92] = hex_rgba("#D91824")
-        px[62, 92] = hex_rgba("#9E0E18")
-        # Weeping blood streaks running down from both eyes (matching boss mask!)
-        px[58, 93] = hex_rgba("#B0121C")
-        px[58, 94] = hex_rgba("#820C14")
-        px[58, 95] = hex_rgba("#5C080E")
-        px[61, 93] = hex_rgba("#B0121C")
-        px[61, 94] = hex_rgba("#820C14")
-        px[61, 95] = hex_rgba("#5C080E")
+        # Compact 2x1 menacing crimson eyes at y=91; outer under-eye stays clean wooden bark, 1px tear drips down inner column!
+        px[57, 91] = hex_rgba("#A3121C")
+        px[58, 91] = hex_rgba("#E62430")
+        px[61, 91] = hex_rgba("#E62430")
+        px[62, 91] = hex_rgba("#A3121C")
+        # 1px boss-mask style crimson blood-tears dripping down cheeks (x=58, x=61)
+        px[58, 92] = hex_rgba("#B0121C")
+        px[58, 93] = hex_rgba("#870C14")
+        px[58, 94] = hex_rgba("#5C080E")
+        px[58, 95] = hex_rgba("#45060A")
+        px[61, 92] = hex_rgba("#B0121C")
+        px[61, 93] = hex_rgba("#870C14")
+        px[61, 94] = hex_rgba("#5C080E")
+        px[61, 95] = hex_rgba("#45060A")
     else:
-        # Tier II: 4-pixel (2x2) glowing RED Phylactery crystal eyes + weeping crimson blood-streaks!
-        c_core = hex_rgba("#FFE6E8")
-        c_hi = hex_rgba("#FF2434")
-        c_mid = hex_rgba("#D11222")
-        c_dk = hex_rgba("#8C0A16")
-        # Left 4px crystal eye
-        px[57, 91] = c_hi
-        px[58, 91] = c_core
-        px[57, 92] = c_dk
-        px[58, 92] = c_mid
-        # Right 4px crystal eye
-        px[61, 91] = c_core
-        px[62, 91] = c_hi
-        px[61, 92] = c_mid
-        px[62, 92] = c_dk
-        # Weeping crimson blood-streaks beneath both crystal eyes
-        px[58, 93] = hex_rgba("#C41420")
-        px[58, 94] = hex_rgba("#8E0D16")
-        px[58, 95] = hex_rgba("#60080F")
-        px[61, 93] = hex_rgba("#C41420")
-        px[61, 94] = hex_rgba("#8E0D16")
-        px[61, 95] = hex_rgba("#60080F")
-
-        if glow_px is not None:
-            for gx, gy, gc in [
-                (57, 91, c_hi), (58, 91, c_core), (57, 92, c_mid), (58, 92, c_hi),
-                (61, 91, c_core), (62, 91, c_hi), (61, 92, c_hi), (62, 92, c_mid),
-                (58, 93, hex_rgba("#A8101A", 190)), (61, 93, hex_rgba("#A8101A", 190)),
-            ]:
-                glow_px[gx, gy] = gc
+        # Tier II: Compact 2x1 ruby-crimson crystal eyes at y=91; outer under-eye stays clean wooden bark, 1px tear drips down!
+        c_hi = hex_rgba("#FF424E")
+        c_mid = hex_rgba("#CC1422")
+        px[57, 91] = c_mid
+        px[58, 91] = c_hi
+        px[61, 91] = c_hi
+        px[62, 91] = c_mid
+        # 1px boss-mask style crimson blood-tears dripping down cheeks (x=58, x=61)
+        px[58, 92] = hex_rgba("#B8121E")
+        px[58, 93] = hex_rgba("#8C0D16")
+        px[58, 94] = hex_rgba("#5E080F")
+        px[58, 95] = hex_rgba("#45060A")
+        px[61, 92] = hex_rgba("#B8121E")
+        px[61, 93] = hex_rgba("#8C0D16")
+        px[61, 94] = hex_rgba("#5E080F")
+        px[61, 95] = hex_rgba("#45060A")
 
 
 def paint_armor_accents(px, glow_px, tier: int):
@@ -262,10 +248,10 @@ def paint_armor_accents(px, glow_px, tier: int):
     tox_mid = hex_rgba("#2EC4B6")
     tox_dk = hex_rgba("#1A7A72")
 
-    phy_core = hex_rgba("#FFF0F2")
-    phy_hi = hex_rgba("#FF2A38")
-    phy_mid = hex_rgba("#D11424")
-    phy_dk = hex_rgba("#7A0A14")
+    phy_core = hex_rgba("#FF6E78")
+    phy_hi = hex_rgba("#E01E2C")
+    phy_mid = hex_rgba("#B0101D")
+    phy_dk = hex_rgba("#6E0811")
 
     if tier == 1:
         # Tier I: Empty dark socket on chest front [32..34, 26..28] + subtle #2EC4B6 turquoise accents
@@ -287,38 +273,18 @@ def paint_armor_accents(px, glow_px, tier: int):
     else:
         # Tier II: Bold glowing RED Lich Phylactery + crisp red pixel accents matching Tier II concept 1-to-1!
         t2_glow_pts = [
-            # 1) Bold 2x4 glowing RED Lich Phylactery DEAD CENTER on shawl front [64..65, 43..46]
-            (64, 43, phy_hi), (65, 43, phy_mid),
-            (64, 44, phy_core), (65, 44, phy_hi),
-            (64, 45, phy_hi), (65, 45, phy_mid),
-            (64, 46, phy_dk), (65, 46, phy_dk),
+            # 1) Crisp diamond glowing RED Lich Phylactery centered on shawl front (x=64 is X=0!)
+            (64, 43, phy_hi),
+            (63, 44, phy_mid), (64, 44, phy_core), (65, 44, phy_mid),
+            (64, 45, phy_hi), (64, 46, phy_dk),
             # Shawl back matching crystal [87..88, 43..46]
-            (87, 43, phy_mid), (88, 43, phy_hi),
-            (87, 44, phy_hi), (88, 44, phy_core),
-            (87, 45, phy_mid), (88, 45, phy_hi),
-            # Shawl right-chest brooch [51..54, 35..37] red crystal pin
-            (52, 36, phy_core), (53, 36, phy_hi),
-            # 2) Chestplate front underneath shawl [32..34, 26..29]
-            (33, 26, phy_hi),
-            (32, 27, phy_hi), (33, 27, phy_core), (34, 27, phy_hi),
-            (32, 28, phy_mid), (33, 28, phy_hi), (34, 28, phy_mid),
-            (33, 29, phy_dk),
-            # 3) Right shoulder ribbed pauldron FRONT & TOP red crystal glints!
-            (59, 8, phy_core), (59, 9, phy_hi),
-            (59, 18, phy_core), (59, 19, phy_hi),
-            (59, 28, phy_hi),
-            (54, 4, phy_hi), (55, 4, phy_core),
-            (58, 12, phy_hi), (59, 12, phy_core), (54, 12, phy_mid),
-            # 4) Waist belt bright red buckle
-            (32, 43, phy_hi), (33, 43, phy_core), (34, 43, phy_hi),
-            (43, 57, phy_hi), (44, 57, phy_core),
-            # 5) Hip tasset bright 2x2 red gems [65..69, 59..66]
-            (66, 60, phy_core), (67, 60, phy_hi), (66, 61, phy_mid), (67, 61, phy_hi),
-            # 6) Boots bold vertical red-white shin runes [21..25, 61..64]
-            (22, 61, phy_mid), (23, 61, phy_hi),
-            (22, 62, phy_hi), (23, 62, phy_core), (24, 62, phy_mid),
-            (22, 63, phy_mid), (23, 63, phy_hi),
-            (18, 62, phy_hi), (18, 63, phy_core),
+            (88, 43, phy_hi),
+            (87, 44, phy_mid), (88, 44, phy_core), (89, 44, phy_mid),
+            (88, 45, phy_hi),
+            # 2) Chestplate front underneath shawl [32..34, 26..29] (clean dark under-crystal)
+            (33, 27, phy_core), (33, 28, phy_hi),
+            # 3) Right shoulder ribbed pauldron: subtle dark-ruby glint on middle rib
+            (59, 18, phy_hi), (58, 12, phy_hi), (59, 12, phy_mid),
         ]
         for vx, vy, vc in t2_glow_pts:
             if px[vx, vy][3] > 0:
@@ -339,22 +305,17 @@ def build_geckolib_textures(iss_jar: str):
     for tier in (1, 2):
         img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         px = img.load()
-        glow = Image.new("RGBA", (w, h), (0, 0, 0, 0)) if tier == 2 else None
-        gpx = glow.load() if glow is not None else None
 
         for y in range(h):
             for x in range(w):
                 r, g, b, a = base_px[x, y]
                 px[x, y] = remap_pixel(r, g, b, a, x, y, tier)
 
-        paint_mask(px, gpx, tier)
-        paint_armor_accents(px, gpx, tier)
+        paint_mask(px, None, tier)
+        paint_armor_accents(px, None, tier)
 
         img.save(os.path.join(ARMOR_DIR, f"blight_shroud_t{tier}.png"), "PNG")
         out[f"t{tier}"] = img
-        if glow is not None:
-            glow.save(os.path.join(ARMOR_DIR, f"blight_shroud_t{tier}_glowmask.png"), "PNG")
-            out[f"t{tier}_glow"] = glow
 
     # Vanilla 64x32 fallback layers
     for tier in (1, 2):
@@ -479,11 +440,6 @@ def build_icons_and_models(iss_jar: str):
                     ipx[8, 5] = tox_c
                     ipx[5, 8] = tox_c
                     ipx[10, 8] = tox_c
-                else:
-                    ipx[7, 5] = phy_hi
-                    ipx[8, 5] = phy_core
-                    ipx[5, 9] = phy_hi
-                    ipx[10, 9] = phy_hi
 
             elif part == "boots":
                 if tier == 1:
@@ -491,11 +447,6 @@ def build_icons_and_models(iss_jar: str):
                     ipx[11, 8] = root_c
                     ipx[5, 10] = tox_c
                     ipx[11, 10] = tox_c
-                else:
-                    ipx[5, 9] = phy_hi
-                    ipx[11, 9] = phy_hi
-                    ipx[5, 10] = phy_core
-                    ipx[11, 10] = phy_core
 
             name = f"blight_shroud_t{tier}_{part}"
             ic.save(os.path.join(ITEM_TEX_DIR, f"{name}.png"), "PNG")
