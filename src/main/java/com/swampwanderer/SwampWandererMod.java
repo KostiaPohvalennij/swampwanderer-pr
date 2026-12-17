@@ -159,7 +159,22 @@ public class SwampWandererMod {
             18,
             net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
             () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
-            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "shadowwalker"))),
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "blight_shroud_t1"))),
+            0.0f,
+            0.0f
+        ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> BLIGHT_SHROUD_T2_MATERIAL = ARMOR_MATERIALS.register("blight_shroud_t2",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 4,
+                ArmorItem.Type.CHESTPLATE, 8,
+                ArmorItem.Type.LEGGINGS, 7,
+                ArmorItem.Type.BOOTS, 6
+            ),
+            20,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "blight_shroud_t2"))),
             0.0f,
             0.0f
         ));
@@ -249,10 +264,10 @@ public class SwampWandererMod {
     public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T1_CHESTPLATE = ITEMS.register("blight_shroud_t1_chestplate", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.CHESTPLATE, 1));
     public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T1_LEGGINGS = ITEMS.register("blight_shroud_t1_leggings", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.LEGGINGS, 1));
     public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T1_BOOTS = ITEMS.register("blight_shroud_t1_boots", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.BOOTS, 1));
-    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_HELMET = ITEMS.register("blight_shroud_t2_helmet", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.HELMET, 2));
-    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_CHESTPLATE = ITEMS.register("blight_shroud_t2_chestplate", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.CHESTPLATE, 2));
-    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_LEGGINGS = ITEMS.register("blight_shroud_t2_leggings", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.LEGGINGS, 2));
-    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_BOOTS = ITEMS.register("blight_shroud_t2_boots", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_MATERIAL, ArmorItem.Type.BOOTS, 2));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_HELMET = ITEMS.register("blight_shroud_t2_helmet", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_T2_MATERIAL, ArmorItem.Type.HELMET, 2));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_CHESTPLATE = ITEMS.register("blight_shroud_t2_chestplate", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_T2_MATERIAL, ArmorItem.Type.CHESTPLATE, 2));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_LEGGINGS = ITEMS.register("blight_shroud_t2_leggings", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_T2_MATERIAL, ArmorItem.Type.LEGGINGS, 2));
+    public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_BOOTS = ITEMS.register("blight_shroud_t2_boots", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_T2_MATERIAL, ArmorItem.Type.BOOTS, 2));
     public static final DeferredItem<DeferredSpawnEggItem> FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG = ITEMS.register("forgotten_swamp_wanderer_spawn_egg", () -> new DeferredSpawnEggItem(FORGOTTEN_SWAMP_WANDERER, 1774608, 7220801, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_1000_SPAWN_EGG = ITEMS.register("test_dummy_1000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_1000, 0x4A7C59, 0xD4AF37, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_2000_SPAWN_EGG = ITEMS.register("test_dummy_2000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_2000, 0x4A6B9E, 0xD4AF37, new Item.Properties()));

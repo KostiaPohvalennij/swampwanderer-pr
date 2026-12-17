@@ -34,6 +34,7 @@ import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
@@ -47,8 +48,10 @@ import java.util.function.Consumer;
 public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
     private static final ResourceLocation SHARED_GEO =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/shadowwalker_armor.geo.json");
-    private static final ResourceLocation SHARED_TEX =
-        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/shadowwalker.png");
+    private static final ResourceLocation TEX_T1 =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/blight_shroud_t1.png");
+    private static final ResourceLocation TEX_T2 =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/blight_shroud_t2.png");
     private static final ResourceLocation SHARED_ANIM =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "animations/wizard_armor_animation.json");
     private static final ResourceLocation WATER_EFFICIENCY_MOD_ID =
@@ -270,7 +273,10 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
                 HumanoidModel<T> original
             ) {
                 if (this.renderer == null) {
-                    this.renderer = new GenericCustomArmorRenderer<>(new SharedBlightShroudGeoModel());
+                    this.renderer = new GenericCustomArmorRenderer<>(new SharedBlightShroudGeoModel(BlightShroudArmorItem.this.tier));
+                    if (BlightShroudArmorItem.this.tier == 2) {
+                        this.renderer.addRenderLayer(new AutoGlowingGeoLayer<>(this.renderer));
+                    }
                 }
                 return this.renderer;
             }
@@ -293,6 +299,12 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
     }
 
     private static final class SharedBlightShroudGeoModel extends GeoModel<BlightShroudArmorItem> {
+        private final ResourceLocation texture;
+
+        private SharedBlightShroudGeoModel(int tier) {
+            this.texture = tier == 2 ? TEX_T2 : TEX_T1;
+        }
+
         @Override
         public ResourceLocation getModelResource(BlightShroudArmorItem animatable) {
             return SHARED_GEO;
@@ -300,7 +312,7 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
 
         @Override
         public ResourceLocation getTextureResource(BlightShroudArmorItem animatable) {
-            return SHARED_TEX;
+            return this.texture;
         }
 
         @Override

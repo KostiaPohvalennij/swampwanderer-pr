@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "irons_spellbooks:item/shadowwalker_chestplate"
+    "layer0": "swampwanderer:item/blight_shroud_t2_chestplate"
   }
 }
