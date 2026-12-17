@@ -167,6 +167,16 @@ public final class EpicFightSkillBridge {
 
         private static void registerHooks() {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent event) -> {
+                    if (event.getEntity() instanceof ServerPlayer sp
+                            && event.getSlot() == net.minecraft.world.entity.EquipmentSlot.MAINHAND
+                            && event.getFrom().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem
+                            && !(event.getTo().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem)) {
+                        LichKatanaCombat.cancelAllKatanaActions(sp, true);
+                    }
+                }
+            );
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 net.neoforged.bus.api.EventPriority.HIGHEST,
                 (net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) -> {
                     if (event.getEntity() instanceof ServerPlayer sp) {

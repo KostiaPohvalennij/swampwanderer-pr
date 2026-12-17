@@ -62,6 +62,7 @@ public final class EpicFightCompat {
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO1;
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO2;
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO3;
+    public static AnimationManager.AnimationAccessor<DashAttackAnimation> LICH_KATANA_DASH;
     public static AnimationManager.AnimationAccessor<AirSlashAnimation> LICH_KATANA_AIRSLASH;
 
     @SuppressWarnings("removal")
@@ -104,7 +105,7 @@ public final class EpicFightCompat {
                 LICH_KATANA_AUTO1,
                 LICH_KATANA_AUTO2,
                 LICH_KATANA_AUTO3,
-                LICH_KATANA_AUTO1,
+                LICH_KATANA_DASH,
                 LICH_KATANA_AIRSLASH
             )
             .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, LICH_KATANA_IDLE)
@@ -367,6 +368,17 @@ public final class EpicFightCompat {
                 Armatures.BIPED.get().toolR,
                 accessor,
                 Armatures.BIPED
+            ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, 1.6f)
+        );
+        LICH_KATANA_DASH = builder.nextAccessor(
+            "biped/combat/lich_katana_dash",
+            (accessor) -> (DashAttackAnimation) new DashAttackAnimation(
+                0.10f, 0.05f, 0.05f, 0.15f, 0.60f,
+                null,
+                Armatures.BIPED.get().toolR,
+                accessor,
+                Armatures.BIPED,
+                true
             ).addProperty(AttackAnimationProperty.BASIS_ATTACK_SPEED, 1.6f)
         );
         LICH_KATANA_AIRSLASH = builder.nextAccessor(

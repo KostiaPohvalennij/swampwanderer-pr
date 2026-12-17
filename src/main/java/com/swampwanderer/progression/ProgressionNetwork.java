@@ -735,6 +735,9 @@ public final class ProgressionNetwork {
                     boolean active = payload.active()
                         && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
                     serverPlayer.getPersistentData().putBoolean("swampwanderer_revolver_stance", active);
+                    if (active) {
+                        com.swampwanderer.compat.LichKatanaCombat.interruptKatanaAttack(serverPlayer);
+                    }
                 }
             })
         );
@@ -768,7 +771,9 @@ public final class ProgressionNetwork {
                     boolean blocking = payload.blocking()
                         && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
                     serverPlayer.getPersistentData().putBoolean("swampwanderer_quen_guard_held", blocking);
-                    if (!blocking && serverPlayer.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+                    if (blocking) {
+                        com.swampwanderer.compat.LichKatanaCombat.interruptKatanaAttack(serverPlayer);
+                    } else if (serverPlayer.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
                         serverPlayer.removeEffect(SwampWandererMod.QUEN_SHIELD);
                         serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
                     }

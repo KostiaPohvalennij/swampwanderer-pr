@@ -58,6 +58,86 @@ public final class LichKatanaCombat {
         return tag.contains(TAG_BACKSTAB_EXEC_TICK) || tag.contains(TAG_BACKSTAB_STRIKE_TICK);
     }
 
+    private static boolean isKatanaAttackAnimation(yesman.epicfight.api.asset.AssetAccessor<? extends yesman.epicfight.api.animation.types.DynamicAnimation> anim) {
+        if (anim == null) {
+            return false;
+        }
+        return anim == EpicFightCompat.LICH_KATANA_AUTO1
+            || anim == EpicFightCompat.LICH_KATANA_AUTO2
+            || anim == EpicFightCompat.LICH_KATANA_AUTO3
+            || anim == EpicFightCompat.LICH_KATANA_DASH
+            || anim == EpicFightCompat.LICH_KATANA_AIRSLASH
+            || anim.get() instanceof yesman.epicfight.api.animation.types.AttackAnimation;
+    }
+
+    public static void interruptKatanaAttack(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+        if (patch == null) {
+            return;
+        }
+        var animPlayer = patch.getServerAnimator().animationPlayer;
+        if (!animPlayer.isEnd()) {
+            var realAnim = animPlayer.getRealAnimation();
+            if (isKatanaAttackAnimation(realAnim)) {
+                patch.stopPlaying(realAnim);
+                patch.updateEntityState();
+            }
+        }
+    }
+
+    public static void cancelAllKatanaActions(ServerPlayer player, boolean includeDodges) {
+        if (player == null) {
+            return;
+        }
+        var tag = player.getPersistentData();
+        boolean wasTimeTravel = isTimeTravelActive(player);
+        if (wasTimeTravel) {
+            tag.remove(TAG_BACKSTAB_EXEC_TICK);
+            tag.remove(TAG_BACKSTAB_STRIKE_TICK);
+            tag.remove(TAG_BACKSTAB_TARGET_UUID);
+            tag.remove(TAG_BACKSTAB_LOCK_X);
+            tag.remove(TAG_BACKSTAB_LOCK_Y);
+            tag.remove(TAG_BACKSTAB_LOCK_Z);
+            player.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);
+            long rem = Math.max(0L, tag.getLong(TAG_BACKSTAB_CD) - player.level().getGameTime());
+            PacketDistributor.sendToPlayer(
+                player,
+                new ProgressionNetwork.BackstabStatePayload((int) rem, BACKSTAB_COOLDOWN_TICKS, false)
+            );
+        }
+        tag.putBoolean("swampwanderer_revolver_stance", false);
+        tag.putBoolean("swampwanderer_quen_guard_held", false);
+        if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
+            player.removeEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
+            player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
+        }
+        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+        if (patch != null) {
+            var animPlayer = patch.getServerAnimator().animationPlayer;
+            if (!animPlayer.isEnd()) {
+                var realAnim = animPlayer.getRealAnimation();
+                boolean shouldStop = isKatanaAttackAnimation(realAnim)
+                    || realAnim == EpicFightCompat.LICH_KATANA_GUARD
+                    || realAnim == EpicFightCompat.LICH_REVOLVER_AIMING;
+                if (!shouldStop && includeDodges && realAnim != null && realAnim.registryName() != null) {
+                    String path = realAnim.registryName().getPath();
+                    shouldStop = path.contains("shadow_step") || path.contains("step");
+                }
+                if (shouldStop) {
+                    patch.stopPlaying(realAnim);
+                    patch.updateEntityState();
+                }
+            }
+            var basicSlot = patch.getSkill(yesman.epicfight.skill.SkillSlots.COMBO_ATTACKS);
+            if (basicSlot != null && basicSlot.getDataManager().hasData(yesman.epicfight.registry.entries.EpicFightSkillDataKeys.COMBO_COUNTER)) {
+                basicSlot.getDataManager().setData(yesman.epicfight.registry.entries.EpicFightSkillDataKeys.COMBO_COUNTER, 0);
+            }
+        }
+    }
+
     public static int getAmmo(ServerPlayer player) {
         var tag = player.getPersistentData();
         if (!tag.contains(TAG_AMMO)) {
@@ -76,6 +156,14 @@ public final class LichKatanaCombat {
     public static void tickPlayer(ServerPlayer player) {
         var tag = player.getPersistentData();
         long now = player.level().getGameTime();
+        if (!(player.getMainHandItem().getItem() instanceof LichBlackKatanaItem)) {
+            if (isTimeTravelActive(player)
+                    || tag.getBoolean("swampwanderer_revolver_stance")
+                    || tag.getBoolean("swampwanderer_quen_guard_held")
+                    || player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
+                cancelAllKatanaActions(player, false);
+            }
+        }
         if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
             boolean stillGuarding = player.getMainHandItem().getItem() instanceof LichBlackKatanaItem
                 && tag.getBoolean("swampwanderer_quen_guard_held");

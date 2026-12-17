@@ -168,6 +168,54 @@ public final class InventoryTabsHandler {
     }
 
     private static boolean lichRevolverStanceHeld = false;
+    private static boolean wasHoldingLichKatana = false;
+
+    private static boolean interruptClientKatanaAttack(Minecraft mc, boolean includeGuardAndAim) {
+        if (mc.player == null || !EpicFightSkillBridge.isLoaded()) {
+            return false;
+        }
+        yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch localPatch =
+            yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                mc.player,
+                yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+            );
+        if (localPatch == null) {
+            return false;
+        }
+        var animator = localPatch.getClientAnimator();
+        java.util.List<yesman.epicfight.api.asset.AssetAccessor<? extends yesman.epicfight.api.animation.types.StaticAnimation>> toStop = new java.util.ArrayList<>();
+        for (var layer : animator.getAllLayers()) {
+            var ap = layer.animationPlayer;
+            if (ap == null || ap.isEnd()) {
+                continue;
+            }
+            var realAnim = ap.getRealAnimation();
+            if (realAnim == null) {
+                continue;
+            }
+            boolean isAttack = realAnim == com.swampwanderer.compat.EpicFightCompat.LICH_KATANA_AUTO1
+                || realAnim == com.swampwanderer.compat.EpicFightCompat.LICH_KATANA_AUTO2
+                || realAnim == com.swampwanderer.compat.EpicFightCompat.LICH_KATANA_AUTO3
+                || realAnim == com.swampwanderer.compat.EpicFightCompat.LICH_KATANA_DASH
+                || realAnim == com.swampwanderer.compat.EpicFightCompat.LICH_KATANA_AIRSLASH
+                || realAnim.get() instanceof yesman.epicfight.api.animation.types.AttackAnimation;
+            boolean isGuardOrAim = includeGuardAndAim && (
+                realAnim == com.swampwanderer.compat.EpicFightCompat.LICH_KATANA_GUARD
+                || realAnim == com.swampwanderer.compat.EpicFightCompat.LICH_REVOLVER_AIMING
+            );
+            if (isAttack || isGuardOrAim) {
+                toStop.add(realAnim);
+            }
+        }
+        if (toStop.isEmpty()) {
+            return false;
+        }
+        for (var anim : toStop) {
+            localPatch.stopPlaying(anim);
+        }
+        localPatch.updateEntityState();
+        return true;
+    }
     private static boolean clientQuenGuardHeld = false;
     private static int revolverChargeTicks = 0;
 
@@ -304,6 +352,26 @@ public final class InventoryTabsHandler {
         LichShadowVfxRenderer.setClientChargeProgress(0.0f);
         boolean holdingLichKatana = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
         boolean quenActive = mc.player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
+        if (holdingLichKatana && !lichRevolverStanceHeld && !quenActive
+                && (mc.options.keyUse.isDown() || yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.isDown())) {
+            if (interruptClientKatanaAttack(mc, false)) {
+                if (!clientQuenGuardHeld) {
+                    clientQuenGuardHeld = true;
+                    PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.QuenGuardStatePayload(true));
+                }
+                yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch localPatch =
+                    yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                        mc.player,
+                        yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+                    );
+                if (localPatch != null) {
+                    var guardSlot = localPatch.getSkill(yesman.epicfight.skill.SkillSlots.GUARD);
+                    if (guardSlot != null && guardSlot.hasSkill()) {
+                        guardSlot.sendCastRequest(localPatch, yesman.epicfight.client.events.engine.ControlEngine.getInstance());
+                    }
+                }
+            }
+        }
         if (quenActive) {
             while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()
                     || mc.options.keyAttack.consumeClick()) {}
@@ -468,6 +536,13 @@ public final class InventoryTabsHandler {
             }
         }
         boolean holdingLich = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
+        if (!holdingLich && wasHoldingLichKatana) {
+            if (LichShadowVfxRenderer.isBackstabLocked()) {
+                LichShadowVfxRenderer.setBackstabState(0, 60, false);
+            }
+            interruptClientKatanaAttack(mc, true);
+        }
+        wasHoldingLichKatana = holdingLich;
         boolean holdingBlock = mc.screen == null
             && holdingLich
             && !lichRevolverStanceHeld
@@ -484,6 +559,7 @@ public final class InventoryTabsHandler {
         if (shouldHoldRevolver != lichRevolverStanceHeld) {
             lichRevolverStanceHeld = shouldHoldRevolver;
             if (shouldHoldRevolver) {
+                interruptClientKatanaAttack(mc, false);
                 while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {}
                 while (mc.options.keyAttack.consumeClick()) {}
                 while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
