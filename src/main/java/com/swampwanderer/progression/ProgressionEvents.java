@@ -41,6 +41,7 @@ import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.VanillaGameEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
@@ -845,19 +846,41 @@ public final class ProgressionEvents {
                     ));
                 }
             }
-            int xp = Math.max(5, (int) Math.round(victim.getMaxHealth() * (victim.getMaxHealth() >= 100.0f ? 1.5 : 0.8)));
-            ItemStack shard = new ItemStack(SwampWandererMod.SOUL_XP_SHARD.get(), 1);
-            SoulXpShardItem.setXpAmount(shard, xp);
-            ItemEntity orb = new ItemEntity(
-                victim.level(),
-                victim.getX(),
-                victim.getY() + 0.4,
-                victim.getZ(),
-                shard
-            );
-            orb.setPickUpDelay(6);
-            event.getDrops().add(orb);
         }
+    }
+
+    @SubscribeEvent
+    public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof Player || event.getEntity().level().isClientSide()) {
+            return;
+        }
+        LivingEntity victim = event.getEntity();
+        ServerPlayer killer = null;
+        if (event.getSource().getEntity() instanceof ServerPlayer sp) {
+            killer = sp;
+        } else if (victim.getKillCredit() instanceof ServerPlayer kp) {
+            killer = kp;
+        }
+        if (killer == null) {
+            return;
+        }
+
+        // Halved RPG XP from all mobs, credited instantly into the progression bar (no item drop)
+        int xp = Math.max(2, (int) Math.round(victim.getMaxHealth() * (victim.getMaxHealth() >= 100.0f ? 0.75 : 0.40)));
+        PlayerProgressionData data = killer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        int gained = data.addRpgXp(xp);
+
+        ServerLevel level = killer.serverLevel();
+        level.playSound(null, killer.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.45f, 1.35f);
+        if (gained > 0) {
+            level.playSound(null, killer.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.15f);
+            killer.displayClientMessage(
+                Component.translatable("message.swampwanderer.rpg_level_up", data.getRpgLevel(), gained)
+                    .withStyle(ChatFormatting.GOLD),
+                true
+            );
+        }
+        ProgressionNetwork.syncTo(killer);
     }
 
     @SubscribeEvent

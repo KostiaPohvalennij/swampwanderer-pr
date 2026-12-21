@@ -507,17 +507,22 @@ public final class LichShadowVfxRenderer {
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
             RenderSystem.setShaderTexture(0, ELDRITCH_CORE_RED);
             BufferBuilder coreBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            float cw = 0.16f * (0.6f + 0.4f * alpha);
+            float cw = 0.22f * (0.65f + 0.35f * alpha);
             addTexturedBeamQuad(coreBuf, pose, s, e, side.scale(cw), 0.0f, vLen, alpha);
             addTexturedBeamQuad(coreBuf, pose, s, e, up.scale(cw), 0.0f, vLen, alpha);
             BufferUploader.drawWithShader(coreBuf.buildOrThrow());
 
+            RenderSystem.blendFunc(
+                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA,
+                com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE
+            );
             RenderSystem.setShaderTexture(0, ELDRITCH_OVERLAY_RED);
             BufferBuilder ovBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            float ow = 0.30f * (0.6f + 0.4f * alpha);
-            addTexturedBeamQuad(ovBuf, pose, s, e, side.scale(ow), scroll, scroll + vLen, alpha * 0.85f);
-            addTexturedBeamQuad(ovBuf, pose, s, e, up.scale(ow), scroll, scroll + vLen, alpha * 0.85f);
+            float ow = 0.42f * (0.65f + 0.35f * alpha);
+            addTexturedBeamQuad(ovBuf, pose, s, e, side.scale(ow), scroll, scroll + vLen, alpha);
+            addTexturedBeamQuad(ovBuf, pose, s, e, up.scale(ow), scroll, scroll + vLen, alpha);
             BufferUploader.drawWithShader(ovBuf.buildOrThrow());
+            RenderSystem.defaultBlendFunc();
         }
     }
 

@@ -7,10 +7,12 @@
     "LocationBarrierCollisionMixin",
     "EnderStepFixMixin",
     "RangedAttributeAccessor",
-    "TrueInvisibilityKeepMixin"
+    "TrueInvisibilityKeepMixin",
+    "ItemStackNoBreakMixin"
   ],
   "client": [
     "InventoryScreenMixin",
+    "CreativeArmorTabMixin",
     "ReforgeSlotGlowMixin",
     "HotbarSlotGlowMixin",
     "InvisibleEquipmentMixin$VanillaArmorMixin",

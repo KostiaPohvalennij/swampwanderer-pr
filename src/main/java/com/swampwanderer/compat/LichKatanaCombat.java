@@ -253,9 +253,10 @@ public final class LichKatanaCombat {
                 SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.45f, 1.6f);
             return;
         }
-        if (charged && !IronsSpellbooksCompat.consumeMana(player, 50.0f)) {
+        var wc = com.swampwanderer.item.WeaponBalanceConfig.get();
+        if (charged && !IronsSpellbooksCompat.consumeMana(player, (float) wc.revolverChargedManaCost)) {
             player.displayClientMessage(
-                net.minecraft.network.chat.Component.literal("Недостатньо мани для зарядженого пострілу (50)!")
+                net.minecraft.network.chat.Component.literal("Недостатньо мани для зарядженого пострілу (" + (int) wc.revolverChargedManaCost + ")!")
                     .withStyle(net.minecraft.ChatFormatting.RED),
                 true
             );
@@ -264,7 +265,7 @@ public final class LichKatanaCombat {
             return;
         }
 
-        tag.putLong(cdTag, now + (charged ? 24L : 8L)); // 0.4s normal, 1.2s charged
+        tag.putLong(cdTag, now + (charged ? wc.revolverChargedCooldownTicks : wc.revolverNormalCooldownTicks));
         setAmmo(player, ammo - cost);
         tag.putInt(TAG_RELOAD_TICKS, 0);
 
@@ -277,7 +278,7 @@ public final class LichKatanaCombat {
         }
         Vec3 muzzle = eye.add(look.scale(0.9)).subtract(right.scale(0.32)).add(0.0, -0.18, 0.0);
 
-        double range = charged ? 28.0 : 36.0;
+        double range = wc.revolverRange;
         Vec3 blockTarget = eye.add(look.scale(range));
         HitResult blockHit = sl.clip(new ClipContext(eye, blockTarget, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         Vec3 endPos = blockHit.getType() == HitResult.Type.MISS ? blockTarget : blockHit.getLocation();
@@ -292,9 +293,9 @@ public final class LichKatanaCombat {
                 AABB inflated = target.getBoundingBox().inflate(0.65);
                 if (inflated.clip(eye, endPos).isPresent() || inflated.contains(eye)) {
                     target.invulnerableTime = 0;
-                    target.hurt(player.damageSources().indirectMagic(player, player), 53.0f);
+                    target.hurt(player.damageSources().indirectMagic(player, player), (float) wc.revolverChargedDamage);
                     target.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        com.swampwanderer.SwampWandererMod.ROOT_STUN, 40, 0, false, true, true
+                        com.swampwanderer.SwampWandererMod.ROOT_STUN, wc.revolverChargedStunTicks, 0, false, true, true
                     ));
                 }
             }
@@ -313,7 +314,7 @@ public final class LichKatanaCombat {
             if (entHit != null && entHit.getEntity() instanceof LivingEntity target) {
                 endPos = entHit.getLocation();
                 target.invulnerableTime = 0;
-                target.hurt(player.damageSources().playerAttack(player), 27.0f);
+                target.hurt(player.damageSources().playerAttack(player), (float) wc.revolverNormalDamage);
                 sl.sendParticles(ParticleTypes.CRIT, endPos.x, endPos.y, endPos.z, 6, 0.12, 0.12, 0.12, 0.1);
             }
             sl.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -346,7 +347,7 @@ public final class LichKatanaCombat {
 
         Vec3 eye = player.getEyePosition();
         Vec3 look = Vec3.directionFromRotation(pitch, yaw).normalize();
-        double maxRange = 36.0;
+        double maxRange = com.swampwanderer.item.WeaponBalanceConfig.get().backstabRange;
 
         List<LivingEntity> candidates = sl.getEntitiesOfClass(
             LivingEntity.class,
@@ -370,7 +371,8 @@ public final class LichKatanaCombat {
         if (tag.contains(TAG_BACKSTAB_EXEC_TICK) || tag.contains(TAG_BACKSTAB_STRIKE_TICK)) {
             return;
         }
-        tag.putLong(TAG_BACKSTAB_CD, now + BACKSTAB_COOLDOWN_TICKS); // 3s cooldown
+        int backstabCd = com.swampwanderer.item.WeaponBalanceConfig.get().backstabCooldownTicks;
+        tag.putLong(TAG_BACKSTAB_CD, now + backstabCd);
         tag.putLong(TAG_BACKSTAB_EXEC_TICK, now + 20L); // 1.0s vanish before reappear & strike
         tag.putUUID(TAG_BACKSTAB_TARGET_UUID, target.getUUID());
         tag.putDouble(TAG_BACKSTAB_LOCK_X, player.getX());
@@ -380,7 +382,7 @@ public final class LichKatanaCombat {
         player.hurtMarked = true;
         PacketDistributor.sendToPlayer(
             player,
-            new ProgressionNetwork.BackstabStatePayload(BACKSTAB_COOLDOWN_TICKS, BACKSTAB_COOLDOWN_TICKS, true)
+            new ProgressionNetwork.BackstabStatePayload(backstabCd, backstabCd, true)
         );
 
         double originX = player.getX();
@@ -456,8 +458,8 @@ public final class LichKatanaCombat {
             patch.setModelYRot(faceYaw, true);
         }
 
-        // 0.5s (10 ticks) PvP reaction delay after reappearing before the slash lands
-        tag.putLong(TAG_BACKSTAB_STRIKE_TICK, sl.getGameTime() + 10L);
+        // Strike immediately on the next tick after teleportation completes (1 tick = 0.05s)
+        tag.putLong(TAG_BACKSTAB_STRIKE_TICK, sl.getGameTime() + 1L);
     }
 
     private static void executeDelayedBackstabStrike(ServerPlayer player) {
@@ -487,7 +489,7 @@ public final class LichKatanaCombat {
         }
 
         target.invulnerableTime = 0;
-        target.hurt(player.damageSources().playerAttack(player), 33.0f);
+        target.hurt(player.damageSources().playerAttack(player), (float) com.swampwanderer.item.WeaponBalanceConfig.get().backstabDamage);
         ProgressionNetwork.sendCritFeedback(player, true, 2.0f);
         sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 14, 0.3, 0.3, 0.3, 0.15);
         sl.playSound(null, target.getX(), target.getY(), target.getZ(),

@@ -58,6 +58,7 @@ public class RenderTwinFangs extends RenderItemBase {
             OpenMatrix4f mainMat = getCorrectionMatrix(entitypatch, InteractionHand.MAIN_HAND, poses);
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, mainMat);
+            com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs").rightHand.apply(poseStack);
             itemRenderer.renderStatic(
                 stack,
                 ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -75,6 +76,7 @@ public class RenderTwinFangs extends RenderItemBase {
             OpenMatrix4f offMat = getCorrectionMatrix(entitypatch, InteractionHand.OFF_HAND, poses);
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, offMat);
+            com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs").leftHand.apply(poseStack);
             itemRenderer.renderStatic(
                 this.offhandFang,
                 ItemDisplayContext.THIRD_PERSON_LEFT_HAND,

@@ -60,7 +60,8 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
 
     private final int tier;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private final ItemAttributeModifiers defaultModifiers;
+    private ItemAttributeModifiers defaultModifiers;
+    private int cachedConfigVersion = -1;
 
     public BlightShroudArmorItem(Holder<ArmorMaterial> material, Type type, int tier) {
         super(
@@ -68,11 +69,12 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
             type,
             new Properties()
                 .stacksTo(1)
-                .durability(type.getDurability(tier == 1 ? 40 : 44))
+                .durability(ArmorBalanceConfig.get().getBlight(tier).durability)
                 .rarity(Rarity.EPIC)
         );
         this.tier = tier;
         this.defaultModifiers = buildModifiers(type, tier);
+        this.cachedConfigVersion = ArmorBalanceConfig.getVersion();
     }
 
     public int getTier() {
@@ -80,13 +82,27 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
     }
 
     @Override
-    public ItemAttributeModifiers getDefaultAttributeModifiers() {
+    public int getMaxDamage(ItemStack stack) {
+        return ArmorBalanceConfig.get().getBlight(this.tier).durability;
+    }
+
+    private ItemAttributeModifiers getLiveModifiers() {
+        int v = ArmorBalanceConfig.getVersion();
+        if (this.cachedConfigVersion != v) {
+            this.defaultModifiers = buildModifiers(this.type, this.tier);
+            this.cachedConfigVersion = v;
+        }
         return this.defaultModifiers;
     }
 
     @Override
+    public ItemAttributeModifiers getDefaultAttributeModifiers() {
+        return getLiveModifiers();
+    }
+
+    @Override
     public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
-        return this.defaultModifiers;
+        return getLiveModifiers();
     }
 
     private static ItemAttributeModifiers buildModifiers(Type type, int tier) {
@@ -99,16 +115,13 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
             default -> 3;
         };
 
-        double[] armorT1 = {4.0, 7.0, 6.0, 5.0};
-        double[] armorT2 = {4.0, 8.0, 7.0, 6.0};
-        double[] toughT1 = {1.0, 2.0, 2.0, 1.0};
-
-        double armor = tier == 1 ? armorT1[idx] : armorT2[idx];
-        double toughness = tier == 1 ? toughT1[idx] : 2.0;
-        double mr = tier == 1 ? 2.5 : 3.0;
-        double hp = tier == 1 ? 5.0 : 6.5;
-        double atkSpeed = tier == 1 ? 0.05 : 0.06;
-        double moveSpeed = tier == 1 ? 0.035 : 0.04;
+        ArmorBalanceConfig.TierStats s = ArmorBalanceConfig.get().getBlight(tier);
+        double armor = ArmorBalanceConfig.splitSlotHalfStep(s.armor, idx);
+        double toughness = ArmorBalanceConfig.splitSlotHalfStep(s.toughness, idx);
+        double mr = s.magicResist / 4.0;
+        double hp = s.maxHealth / 4.0;
+        double atkSpeed = s.attackSpeedPct / 4.0;
+        double moveSpeed = s.moveSpeedPct / 4.0;
 
         ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
         builder.add(

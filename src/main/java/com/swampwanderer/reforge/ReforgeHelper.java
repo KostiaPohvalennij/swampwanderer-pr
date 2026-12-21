@@ -87,7 +87,14 @@ public final class ReforgeHelper {
         if (item instanceof com.swampwanderer.item.ShadowAssassinArmorItem sa) {
             return sa.getTier() == 1 ? ItemRarity.RARE : ItemRarity.EPIC;
         }
-        if (item instanceof com.swampwanderer.item.WayfarerWarriorArmorItem) {
+        if (item instanceof com.swampwanderer.item.ClassGeoArmorItem ca) {
+            return ca.getTier() == 1 ? ItemRarity.RARE : ItemRarity.EPIC;
+        }
+        if (item instanceof com.swampwanderer.item.ElementalMageArmorItem ea) {
+            return ea.getTier() == 1 ? ItemRarity.RARE : ItemRarity.EPIC;
+        }
+        if (item instanceof com.swampwanderer.item.WayfarerWarriorArmorItem
+            || item instanceof com.swampwanderer.item.ApprenticeMageArmorItem) {
             return ItemRarity.UNCOMMON;
         }
         if (item instanceof com.swampwanderer.item.BlightShroudArmorItem bs) {

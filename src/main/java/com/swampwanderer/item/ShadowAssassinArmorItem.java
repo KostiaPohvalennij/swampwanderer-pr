@@ -47,7 +47,8 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
 
     private final int tier;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private final ItemAttributeModifiers defaultModifiers;
+    private ItemAttributeModifiers defaultModifiers;
+    private int cachedConfigVersion = -1;
 
     public ShadowAssassinArmorItem(Holder<ArmorMaterial> material, Type type, int tier) {
         super(
@@ -55,11 +56,12 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
             type,
             new Properties()
                 .stacksTo(1)
-                .durability(type.getDurability(tier == 1 ? 26 : (tier == 2 ? 32 : 38)))
+                .durability(ArmorBalanceConfig.get().getAssassin(tier).durability)
                 .rarity(tier == 1 ? Rarity.RARE : Rarity.EPIC)
         );
         this.tier = tier;
         this.defaultModifiers = buildModifiers(type, tier);
+        this.cachedConfigVersion = ArmorBalanceConfig.getVersion();
     }
 
     public int getTier() {
@@ -67,13 +69,27 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
     }
 
     @Override
-    public ItemAttributeModifiers getDefaultAttributeModifiers() {
+    public int getMaxDamage(ItemStack stack) {
+        return ArmorBalanceConfig.get().getAssassin(this.tier).durability;
+    }
+
+    private ItemAttributeModifiers getLiveModifiers() {
+        int v = ArmorBalanceConfig.getVersion();
+        if (this.cachedConfigVersion != v) {
+            this.defaultModifiers = buildModifiers(this.type, this.tier);
+            this.cachedConfigVersion = v;
+        }
         return this.defaultModifiers;
     }
 
     @Override
+    public ItemAttributeModifiers getDefaultAttributeModifiers() {
+        return getLiveModifiers();
+    }
+
+    @Override
     public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
-        return this.defaultModifiers;
+        return getLiveModifiers();
     }
 
     private static ItemAttributeModifiers buildModifiers(Type type, int tier) {
@@ -86,41 +102,13 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
             default -> 3;
         };
 
-        double[] armorT1 = {2.0, 4.0, 4.0, 2.0};
-        double[] armorT2 = {3.0, 5.0, 4.0, 3.0};
-        double[] armorT3 = {3.0, 6.0, 5.0, 4.0};
-        double[] toughT2 = {0.0, 1.0, 1.0, 0.0};
-
-        double armor = switch (tier) {
-            case 1 -> armorT1[idx];
-            case 2 -> armorT2[idx];
-            default -> armorT3[idx];
-        };
-        double toughness = switch (tier) {
-            case 1 -> 0.0;
-            case 2 -> toughT2[idx];
-            default -> 1.0;
-        };
-        double mr = switch (tier) {
-            case 1 -> 1.0;
-            case 2 -> 1.5;
-            default -> 2.0;
-        };
-        double hp = switch (tier) {
-            case 1 -> 1.5;
-            case 2 -> 2.5;
-            default -> 3.5;
-        };
-        double atkSpeed = switch (tier) {
-            case 1 -> 0.02;
-            case 2 -> 0.03;
-            default -> 0.04;
-        };
-        double moveSpeed = switch (tier) {
-            case 1 -> 0.01;
-            case 2 -> 0.02;
-            default -> 0.03;
-        };
+        ArmorBalanceConfig.TierStats s = ArmorBalanceConfig.get().getAssassin(tier);
+        double armor = ArmorBalanceConfig.splitSlotHalfStep(s.armor, idx);
+        double toughness = ArmorBalanceConfig.splitSlotHalfStep(s.toughness, idx);
+        double mr = s.magicResist / 4.0;
+        double hp = s.maxHealth / 4.0;
+        double atkSpeed = s.attackSpeedPct / 4.0;
+        double moveSpeed = s.moveSpeedPct / 4.0;
 
         ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
         builder.add(

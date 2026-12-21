@@ -741,7 +741,7 @@ public final class EpicFightSkillBridge {
                 }
             }
             CompoundTag args = new CompoundTag();
-            int maxDir = isDoubleTap ? 1 : 3;
+            int maxDir = (isDoubleTap && ROLL_ID.equals(targetId)) ? 1 : 3;
             int dir = clientArgs != null ? Math.max(0, Math.min(maxDir, clientArgs.getInt("direction"))) : 0;
             float yRot = (clientArgs != null && clientArgs.contains("yRot", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
                 ? clientArgs.getFloat("yRot")

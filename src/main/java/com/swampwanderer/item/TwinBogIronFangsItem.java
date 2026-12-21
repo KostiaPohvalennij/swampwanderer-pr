@@ -127,6 +127,40 @@ implements GeoItem {
             .attributes(SwordItem.createAttributes((Tier)BOG_IRON_TIER, (int)5, (float)-2.0f)));
     }
 
+    private net.minecraft.world.item.component.ItemAttributeModifiers cachedModifiers;
+    private int cachedConfigVersion = -1;
+
+    private net.minecraft.world.item.component.ItemAttributeModifiers getLiveModifiers() {
+        int v = WeaponBalanceConfig.getVersion();
+        if (this.cachedModifiers == null || this.cachedConfigVersion != v) {
+            WeaponBalanceConfig wc = WeaponBalanceConfig.get();
+            this.cachedModifiers = net.minecraft.world.item.component.ItemAttributeModifiers.builder()
+                .add(
+                    Attributes.ATTACK_DAMAGE,
+                    new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, Math.max(0.0, wc.twinFangsDamage - 1.0), AttributeModifier.Operation.ADD_VALUE),
+                    net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND
+                )
+                .add(
+                    Attributes.ATTACK_SPEED,
+                    new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, wc.twinFangsAttackSpeed - 4.0, AttributeModifier.Operation.ADD_VALUE),
+                    net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND
+                )
+                .build();
+            this.cachedConfigVersion = v;
+        }
+        return this.cachedModifiers;
+    }
+
+    @Override
+    public net.minecraft.world.item.component.ItemAttributeModifiers getDefaultAttributeModifiers() {
+        return getLiveModifiers();
+    }
+
+    @Override
+    public net.minecraft.world.item.component.ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+        return getLiveModifiers();
+    }
+
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
         return super.supportsEnchantment(stack, enchantment) || enchantment.is(EnchantmentTags.IN_ENCHANTING_TABLE) || enchantment.is(Enchantments.SHARPNESS) || enchantment.is(Enchantments.SMITE) || enchantment.is(Enchantments.BANE_OF_ARTHROPODS) || enchantment.is(Enchantments.FIRE_ASPECT) || enchantment.is(Enchantments.LOOTING) || enchantment.is(Enchantments.SWEEPING_EDGE) || enchantment.is(Enchantments.KNOCKBACK) || enchantment.is(Enchantments.UNBREAKING) || enchantment.is(Enchantments.MENDING) || enchantment.is(Enchantments.VANISHING_CURSE);
     }

@@ -84,6 +84,22 @@ public final class InventoryTabsHandler {
         "key.categories.swampwanderer"
     );
 
+    public static final KeyMapping OPEN_WEAPON_POS_DEV_KEY = new KeyMapping(
+        "key.swampwanderer.weapon_pos_dev",
+        KeyConflictContext.IN_GAME,
+        InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_F7,
+        "key.categories.swampwanderer"
+    );
+
+    public static final KeyMapping OPEN_DEV_CONFIG_KEY = new KeyMapping(
+        "key.swampwanderer.dev_config",
+        KeyConflictContext.IN_GAME,
+        InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_F8,
+        "key.categories.swampwanderer"
+    );
+
     public static final KeyMapping WEAPON_ABILITY_KEY = new KeyMapping(
         "key.swampwanderer.weapon_ability",
         KeyConflictContext.IN_GAME,
@@ -158,6 +174,8 @@ public final class InventoryTabsHandler {
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_PROGRESSION_KEY);
+        event.register(OPEN_WEAPON_POS_DEV_KEY);
+        event.register(OPEN_DEV_CONFIG_KEY);
         event.register(WEAPON_ABILITY_KEY);
         event.register(BACKSTAB_STRIKE_KEY);
         event.register(CAST_BUILTIN_SPELL_KEY);
@@ -248,7 +266,7 @@ public final class InventoryTabsHandler {
         var mainCam = mc.gameRenderer.getMainCamera();
         net.minecraft.world.phys.Vec3 camPos = mainCam.getPosition();
         net.minecraft.world.phys.Vec3 camLook = net.minecraft.world.phys.Vec3.directionFromRotation(fallbackPitch, fallbackYaw).normalize();
-        double range = 42.0;
+        double range = 54.0;
         net.minecraft.world.phys.Vec3 camEnd = camPos.add(camLook.scale(range));
 
         var blockHit = mc.level.clip(new net.minecraft.world.level.ClipContext(
@@ -497,6 +515,12 @@ public final class InventoryTabsHandler {
                         );
                         args.putFloat("yRot", adjusted);
                     }
+                    // WOM PreciseRollSkill bug: for pure left (2) / right (3), it adds +-90 deg to yRot
+                    // even though roll_left/roll_right already move laterally, causing a 180 deg backward roll.
+                    if (ResourceLocation.fromNamespaceAndPath("wom", "precise_roll").equals(targetId)
+                            && (args.getInt("direction") == 2 || args.getInt("direction") == 3)) {
+                        args.putFloat("yRot", getAimYaw(mc));
+                    }
                 }
             }
             PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
@@ -514,6 +538,20 @@ public final class InventoryTabsHandler {
                 mc.setScreen(null);
             } else if (mc.screen == null) {
                 mc.setScreen(new ProgressionScreen(Tab.PASSIVE));
+            }
+        }
+        while (OPEN_WEAPON_POS_DEV_KEY.consumeClick()) {
+            if (mc.screen instanceof WeaponPositionDevScreen) {
+                mc.setScreen(null);
+            } else if (mc.screen == null) {
+                mc.setScreen(new WeaponPositionDevScreen());
+            }
+        }
+        while (OPEN_DEV_CONFIG_KEY.consumeClick()) {
+            if (mc.screen instanceof SwampDevConfigScreen) {
+                mc.setScreen(null);
+            } else if (mc.screen == null) {
+                mc.setScreen(new SwampDevConfigScreen());
             }
         }
         if (mc.screen == null) {

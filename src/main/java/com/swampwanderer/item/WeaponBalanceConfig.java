@@ -1,0 +1,98 @@
+package com.swampwanderer.item;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.neoforged.fml.loading.FMLPaths;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Editable JSON config (config/swampwanderer_weapons.json) for weapon balance numbers.
+ */
+public final class WeaponBalanceConfig {
+    private static final Logger LOGGER = LoggerFactory.getLogger("SwampWandererWeaponConfig");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("swampwanderer_weapons.json");
+
+    private static WeaponBalanceConfig INSTANCE;
+    private static int VERSION = 1;
+
+    public static int getVersion() {
+        return VERSION;
+    }
+
+    // Lich Black Katana
+    public double katanaDamage = 32.0;
+    public double katanaAttackSpeed = 1.6;
+    public double backstabDamage = 33.0;
+    public double backstabRange = 36.0;
+    public int backstabCooldownTicks = 60;
+    public double quenManaPerSecond = 10.0;
+    public double quenDamageManaMultiplier = 2.0;
+
+    // Lich Walker Revolver
+    public double revolverNormalDamage = 27.0;
+    public double revolverChargedDamage = 53.0;
+    public double revolverRange = 50.0;
+    public int revolverMaxAmmo = 6;
+    public int revolverReloadTicks = 40;
+    public int revolverNormalCooldownTicks = 8;
+    public int revolverChargedCooldownTicks = 24;
+    public double revolverChargedManaCost = 50.0;
+    public int revolverChargedStunTicks = 40;
+
+    // Twin Bog-Iron Fangs
+    public double twinFangsDamage = 6.0;
+    public double twinFangsAttackSpeed = 2.0;
+    public double twinFangsComboBonusPerStack = 0.20;
+    public int twinFangsMaxComboStacks = 5;
+    public int twinFangsComboWindowTicks = 60;
+    public double twinFangsArmorShredPct = 0.10;
+
+    public static synchronized WeaponBalanceConfig get() {
+        if (INSTANCE == null) {
+            INSTANCE = loadOrCreate();
+        }
+        return INSTANCE;
+    }
+
+    public static synchronized void save() {
+        if (INSTANCE == null) {
+            INSTANCE = new WeaponBalanceConfig();
+        }
+        try {
+            Files.createDirectories(CONFIG_PATH.getParent());
+            Files.writeString(CONFIG_PATH, GSON.toJson(INSTANCE));
+        } catch (IOException e) {
+            LOGGER.warn("Failed to save weapon balance config at {}", CONFIG_PATH, e);
+        }
+        VERSION++;
+    }
+
+    public static synchronized void resetDefaults() {
+        INSTANCE = new WeaponBalanceConfig();
+        save();
+    }
+
+    private static WeaponBalanceConfig loadOrCreate() {
+        WeaponBalanceConfig cfg = new WeaponBalanceConfig();
+        try {
+            if (Files.exists(CONFIG_PATH)) {
+                String json = Files.readString(CONFIG_PATH);
+                WeaponBalanceConfig loaded = GSON.fromJson(json, WeaponBalanceConfig.class);
+                if (loaded != null) {
+                    cfg = loaded;
+                }
+            }
+            Files.createDirectories(CONFIG_PATH.getParent());
+            Files.writeString(CONFIG_PATH, GSON.toJson(cfg));
+        } catch (IOException e) {
+            LOGGER.warn("Failed to load weapon balance config at {}", CONFIG_PATH, e);
+        }
+        return cfg;
+    }
+}

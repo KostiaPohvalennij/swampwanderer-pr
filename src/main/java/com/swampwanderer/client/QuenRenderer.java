@@ -1,103 +1,167 @@
 package com.swampwanderer.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.swampwanderer.SwampWandererMod;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
 /**
- * Renders a smooth, larger translucent red Quen-style spherical barrier around players with QUEN_SHIELD.
+ * Renders a smooth translucent crimson Quen-style spherical barrier around players with QUEN_SHIELD.
+ * Drawn directly via Tesselator in AFTER_PARTICLES (bypassing Iris's FullyBufferedMultiBufferSource
+ * whose single-RenderType endBatch() is a no-op) so it renders immediately AFTER water and translucent blocks.
  */
-@EventBusSubscriber(modid = SwampWandererMod.MODID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class QuenRenderer {
-    private static final ResourceLocation WHITE_TEX =
-        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/misc/white.png");
-
     private QuenRenderer() {}
 
     @SubscribeEvent
-    public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
-        Player player = event.getEntity();
-        if (player == null || !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
-        PoseStack poseStack = event.getPoseStack();
-        MultiBufferSource buffer = event.getMultiBufferSource();
-        float time = (player.tickCount + event.getPartialTick()) * 0.045f;
-        float pulse = 0.88f + 0.12f * Mth.sin(time * 2.5f);
-        float radius = 1.48f + 0.03f * Mth.sin(time * 2.0f);
-
-        poseStack.pushPose();
-        poseStack.translate(0.0f, player.getBbHeight() * 0.52f, 0.0f);
-
-        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(WHITE_TEX));
-        Matrix4f mat = poseStack.last().pose();
-
-        int stacks = 18;
-        int slices = 28;
-        int alpha = Math.round(72 * pulse);
-        int r = 230;
-        int g = 48;
-        int b = 42;
-
-        for (int i = 0; i < stacks; i++) {
-            float phi0 = (float) Math.PI * ((float) i / stacks - 0.5f);
-            float phi1 = (float) Math.PI * ((float) (i + 1) / stacks - 0.5f);
-            float y0 = radius * Mth.sin(phi0);
-            float r0 = radius * Mth.cos(phi0);
-            float y1 = radius * Mth.sin(phi1);
-            float r1 = radius * Mth.cos(phi1);
-
-            for (int j = 0; j < slices; j++) {
-                float theta0 = (float) (2.0 * Math.PI * j / slices);
-                float theta1 = (float) (2.0 * Math.PI * (j + 1) / slices);
-
-                float x00 = r0 * Mth.cos(theta0);
-                float z00 = r0 * Mth.sin(theta0);
-                float x01 = r0 * Mth.cos(theta1);
-                float z01 = r0 * Mth.sin(theta1);
-                float x10 = r1 * Mth.cos(theta0);
-                float z10 = r1 * Mth.sin(theta0);
-                float x11 = r1 * Mth.cos(theta1);
-                float z11 = r1 * Mth.sin(theta1);
-
-                addVertex(vc, mat, x00, y0, z00, r, g, b, alpha);
-                addVertex(vc, mat, x10, y1, z10, r, g, b, alpha);
-                addVertex(vc, mat, x11, y1, z11, r, g, b, alpha);
-                addVertex(vc, mat, x01, y0, z01, r, g, b, alpha);
-            }
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) {
+            return;
         }
 
-        poseStack.popPose();
+        boolean anyQuen = false;
+        for (Player player : level.players()) {
+            if (player.isAlive() && player.hasEffect(SwampWandererMod.QUEN_SHIELD)
+                && !(player == mc.player && mc.options.getCameraType().isFirstPerson())) {
+                anyQuen = true;
+                break;
+            }
+        }
+        if (!anyQuen) {
+            return;
+        }
+
+        Vec3 camPos = event.getCamera().getPosition();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+        PoseStack poseStack = event.getPoseStack();
+
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableCull();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        boolean hasVerts = false;
+
+        for (Player player : level.players()) {
+            if (!player.isAlive() || !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+                continue;
+            }
+            if (player == mc.player && mc.options.getCameraType().isFirstPerson()) {
+                continue;
+            }
+
+            float time = (player.tickCount + partialTick) * 0.045f;
+            float pulse = 0.88f + 0.12f * Mth.sin(time * 2.5f);
+            float radius = 1.48f + 0.03f * Mth.sin(time * 2.0f);
+
+            Vec3 playerPos = player.getPosition(partialTick);
+            double centerX = playerPos.x;
+            double centerY = playerPos.y + player.getBbHeight() * 0.52;
+            double centerZ = playerPos.z;
+
+            poseStack.pushPose();
+            poseStack.translate(centerX - camPos.x, centerY - camPos.y, centerZ - camPos.z);
+            Matrix4f mat = poseStack.last().pose();
+
+            double cx = camPos.x - centerX;
+            double cy = camPos.y - centerY;
+            double cz = camPos.z - centerZ;
+            double cLen = Math.sqrt(cx * cx + cy * cy + cz * cz);
+            float vx = cLen > 1e-4 ? (float) (cx / cLen) : 0.0f;
+            float vy = cLen > 1e-4 ? (float) (cy / cLen) : 0.0f;
+            float vz = cLen > 1e-4 ? (float) (cz / cLen) : 1.0f;
+
+            int stacks = 18;
+            int slices = 28;
+            int r = 185;
+            int g = 14;
+            int b = 18;
+
+            for (int i = 0; i < stacks; i++) {
+                float phi0 = (float) Math.PI * ((float) i / stacks - 0.5f);
+                float phi1 = (float) Math.PI * ((float) (i + 1) / stacks - 0.5f);
+                float y0 = radius * Mth.sin(phi0);
+                float r0 = radius * Mth.cos(phi0);
+                float y1 = radius * Mth.sin(phi1);
+                float r1 = radius * Mth.cos(phi1);
+
+                for (int j = 0; j < slices; j++) {
+                    float theta0 = (float) (2.0 * Math.PI * j / slices);
+                    float theta1 = (float) (2.0 * Math.PI * (j + 1) / slices);
+
+                    float x00 = r0 * Mth.cos(theta0);
+                    float z00 = r0 * Mth.sin(theta0);
+                    float x01 = r0 * Mth.cos(theta1);
+                    float z01 = r0 * Mth.sin(theta1);
+                    float x10 = r1 * Mth.cos(theta0);
+                    float z10 = r1 * Mth.sin(theta0);
+                    float x11 = r1 * Mth.cos(theta1);
+                    float z11 = r1 * Mth.sin(theta1);
+
+                    addFresnelVertex(buf, mat, x00, y0, z00, vx, vy, vz, r, g, b, pulse);
+                    addFresnelVertex(buf, mat, x10, y1, z10, vx, vy, vz, r, g, b, pulse);
+                    addFresnelVertex(buf, mat, x11, y1, z11, vx, vy, vz, r, g, b, pulse);
+                    addFresnelVertex(buf, mat, x01, y0, z01, vx, vy, vz, r, g, b, pulse);
+                }
+            }
+
+            poseStack.popPose();
+            hasVerts = true;
+        }
+
+        if (hasVerts) {
+            BufferUploader.drawWithShader(buf.buildOrThrow());
+        }
+
+        RenderSystem.depthMask(true);
+        RenderSystem.disableBlend();
     }
 
-    private static void addVertex(
-        VertexConsumer vc,
+    private static void addFresnelVertex(
+        BufferBuilder buf,
         Matrix4f mat,
         float x,
         float y,
         float z,
+        float vx,
+        float vy,
+        float vz,
         int r,
         int g,
         int b,
-        int a
+        float pulse
     ) {
         float invLen = Mth.invSqrt(x * x + y * y + z * z);
-        vc.addVertex(mat, x, y, z)
-            .setColor(r, g, b, a)
-            .setUv(0.5f, 0.5f)
-            .setOverlay(OverlayTexture.NO_OVERLAY)
-            .setLight(0x00F000F0)
-            .setNormal(x * invLen, y * invLen, z * invLen);
+        float nx = x * invLen;
+        float ny = y * invLen;
+        float nz = z * invLen;
+        float ndotv = Math.abs(nx * vx + ny * vy + nz * vz);
+        float rim = (float) Math.pow(1.0f - Mth.clamp(ndotv, 0.0f, 1.0f), 2.1);
+        int a = Mth.clamp(Math.round((14.0f + 92.0f * rim) * pulse), 8, 128);
+        buf.addVertex(mat, x, y, z).setColor(r, g, b, a);
     }
 }

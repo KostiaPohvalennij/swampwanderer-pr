@@ -51,7 +51,10 @@ import com.swampwanderer.entity.SinkingMireZoneEntity;
 import com.swampwanderer.entity.TestDummyEntity;
 import com.swampwanderer.entity.ToxicGlobEntity;
 import com.swampwanderer.entity.VineFangProjectileEntity;
+import com.swampwanderer.item.ApprenticeMageArmorItem;
 import com.swampwanderer.item.BlightShroudArmorItem;
+import com.swampwanderer.item.ClassGeoArmorItem;
+import com.swampwanderer.item.ElementalMageArmorItem;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
 import com.swampwanderer.item.LichBlackKatanaItem;
 import com.swampwanderer.item.LichWalkerRevolverItem;
@@ -178,6 +181,71 @@ public class SwampWandererMod {
             0.0f,
             0.0f
         ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> SANCTUARY_HEALER_MATERIAL = ARMOR_MATERIALS.register("sanctuary_healer",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 3,
+                ArmorItem.Type.CHESTPLATE, 5,
+                ArmorItem.Type.LEGGINGS, 4,
+                ArmorItem.Type.BOOTS, 3
+            ),
+            18,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "priest"))),
+            0.0f,
+            0.0f
+        ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> PLAGUE_ALCHEMIST_MATERIAL = ARMOR_MATERIALS.register("plague_alchemist",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 3,
+                ArmorItem.Type.CHESTPLATE, 5,
+                ArmorItem.Type.LEGGINGS, 4,
+                ArmorItem.Type.BOOTS, 3
+            ),
+            18,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "plagued"))),
+            0.0f,
+            0.0f
+        ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> APPRENTICE_MAGE_MATERIAL = ARMOR_MATERIALS.register("apprentice_mage",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 2,
+                ArmorItem.Type.CHESTPLATE, 3,
+                ArmorItem.Type.LEGGINGS, 2,
+                ArmorItem.Type.BOOTS, 2
+            ),
+            15,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "wandering_magician"))),
+            0.0f,
+            0.0f
+        ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> PYROMANCER_MATERIAL = registerElementalArmorMaterial("pyromancer");
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> ELECTROMANCER_MATERIAL = registerElementalArmorMaterial("electromancer");
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> CRYOMANCER_MATERIAL = registerElementalArmorMaterial("cryomancer");
+
+    private static DeferredHolder<ArmorMaterial, ArmorMaterial> registerElementalArmorMaterial(String name) {
+        return ARMOR_MATERIALS.register(name, () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 2,
+                ArmorItem.Type.CHESTPLATE, 4,
+                ArmorItem.Type.LEGGINGS, 3,
+                ArmorItem.Type.BOOTS, 2
+            ),
+            18,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", name))),
+            0.0f,
+            0.0f
+        ));
+    }
     public static final DeferredHolder<Attribute, Attribute> MAGIC_RESIST = ATTRIBUTES.register("magic_resist",
         () -> new RangedAttribute("attribute.name.swampwanderer.magic_resist", 0.0, 0.0, 250.0).setSyncable(true));
     public static final DeferredHolder<Attribute, Attribute> PROJECTILE_ARMOR = ATTRIBUTES.register("projectile_armor",
@@ -268,6 +336,60 @@ public class SwampWandererMod {
     public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_CHESTPLATE = ITEMS.register("blight_shroud_t2_chestplate", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_T2_MATERIAL, ArmorItem.Type.CHESTPLATE, 2));
     public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_LEGGINGS = ITEMS.register("blight_shroud_t2_leggings", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_T2_MATERIAL, ArmorItem.Type.LEGGINGS, 2));
     public static final DeferredItem<BlightShroudArmorItem> BLIGHT_SHROUD_T2_BOOTS = ITEMS.register("blight_shroud_t2_boots", () -> new BlightShroudArmorItem(BLIGHT_SHROUD_T2_MATERIAL, ArmorItem.Type.BOOTS, 2));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T1_HELMET = ITEMS.register("plague_alchemist_t1_helmet", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.HELMET, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 1));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T1_CHESTPLATE = ITEMS.register("plague_alchemist_t1_chestplate", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.CHESTPLATE, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 1));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T1_LEGGINGS = ITEMS.register("plague_alchemist_t1_leggings", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.LEGGINGS, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 1));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T1_BOOTS = ITEMS.register("plague_alchemist_t1_boots", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.BOOTS, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 1));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T2_HELMET = ITEMS.register("plague_alchemist_t2_helmet", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.HELMET, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 2));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T2_CHESTPLATE = ITEMS.register("plague_alchemist_t2_chestplate", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.CHESTPLATE, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 2));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T2_LEGGINGS = ITEMS.register("plague_alchemist_t2_leggings", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.LEGGINGS, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 2));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T2_BOOTS = ITEMS.register("plague_alchemist_t2_boots", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.BOOTS, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 2));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T3_HELMET = ITEMS.register("plague_alchemist_t3_helmet", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.HELMET, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 3));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T3_CHESTPLATE = ITEMS.register("plague_alchemist_t3_chestplate", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.CHESTPLATE, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 3));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T3_LEGGINGS = ITEMS.register("plague_alchemist_t3_leggings", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.LEGGINGS, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 3));
+    public static final DeferredItem<ClassGeoArmorItem> PLAGUE_ALCHEMIST_T3_BOOTS = ITEMS.register("plague_alchemist_t3_boots", () -> new ClassGeoArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.BOOTS, ClassGeoArmorItem.ArmorRole.ALCHEMIST, 3));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T1_HELMET = ITEMS.register("sanctuary_healer_t1_helmet", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.HELMET, ClassGeoArmorItem.ArmorRole.HEALER, 1));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T1_CHESTPLATE = ITEMS.register("sanctuary_healer_t1_chestplate", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.CHESTPLATE, ClassGeoArmorItem.ArmorRole.HEALER, 1));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T1_LEGGINGS = ITEMS.register("sanctuary_healer_t1_leggings", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.LEGGINGS, ClassGeoArmorItem.ArmorRole.HEALER, 1));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T1_BOOTS = ITEMS.register("sanctuary_healer_t1_boots", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.BOOTS, ClassGeoArmorItem.ArmorRole.HEALER, 1));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T2_HELMET = ITEMS.register("sanctuary_healer_t2_helmet", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.HELMET, ClassGeoArmorItem.ArmorRole.HEALER, 2));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T2_CHESTPLATE = ITEMS.register("sanctuary_healer_t2_chestplate", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.CHESTPLATE, ClassGeoArmorItem.ArmorRole.HEALER, 2));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T2_LEGGINGS = ITEMS.register("sanctuary_healer_t2_leggings", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.LEGGINGS, ClassGeoArmorItem.ArmorRole.HEALER, 2));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T2_BOOTS = ITEMS.register("sanctuary_healer_t2_boots", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.BOOTS, ClassGeoArmorItem.ArmorRole.HEALER, 2));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T3_HELMET = ITEMS.register("sanctuary_healer_t3_helmet", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.HELMET, ClassGeoArmorItem.ArmorRole.HEALER, 3));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T3_CHESTPLATE = ITEMS.register("sanctuary_healer_t3_chestplate", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.CHESTPLATE, ClassGeoArmorItem.ArmorRole.HEALER, 3));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T3_LEGGINGS = ITEMS.register("sanctuary_healer_t3_leggings", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.LEGGINGS, ClassGeoArmorItem.ArmorRole.HEALER, 3));
+    public static final DeferredItem<ClassGeoArmorItem> SANCTUARY_HEALER_T3_BOOTS = ITEMS.register("sanctuary_healer_t3_boots", () -> new ClassGeoArmorItem(SANCTUARY_HEALER_MATERIAL, ArmorItem.Type.BOOTS, ClassGeoArmorItem.ArmorRole.HEALER, 3));
+    public static final DeferredItem<ApprenticeMageArmorItem> APPRENTICE_MAGE_HELMET = ITEMS.register("apprentice_mage_helmet", () -> new ApprenticeMageArmorItem(APPRENTICE_MAGE_MATERIAL, ArmorItem.Type.HELMET));
+    public static final DeferredItem<ApprenticeMageArmorItem> APPRENTICE_MAGE_CHESTPLATE = ITEMS.register("apprentice_mage_chestplate", () -> new ApprenticeMageArmorItem(APPRENTICE_MAGE_MATERIAL, ArmorItem.Type.CHESTPLATE));
+    public static final DeferredItem<ApprenticeMageArmorItem> APPRENTICE_MAGE_LEGGINGS = ITEMS.register("apprentice_mage_leggings", () -> new ApprenticeMageArmorItem(APPRENTICE_MAGE_MATERIAL, ArmorItem.Type.LEGGINGS));
+    public static final DeferredItem<ApprenticeMageArmorItem> APPRENTICE_MAGE_BOOTS = ITEMS.register("apprentice_mage_boots", () -> new ApprenticeMageArmorItem(APPRENTICE_MAGE_MATERIAL, ArmorItem.Type.BOOTS));
+    public static final java.util.List<DeferredItem<ElementalMageArmorItem>> ELEMENTAL_ARMOR_ITEMS = registerElementalArmorSets();
+
+    private static java.util.List<DeferredItem<ElementalMageArmorItem>> registerElementalArmorSets() {
+        java.util.List<DeferredItem<ElementalMageArmorItem>> list = new java.util.ArrayList<>();
+        registerElementalSet(list, "pyromancer", PYROMANCER_MATERIAL, ElementalMageArmorItem.Element.PYROMANCER);
+        registerElementalSet(list, "electromancer", ELECTROMANCER_MATERIAL, ElementalMageArmorItem.Element.ELECTROMANCER);
+        registerElementalSet(list, "cryomancer", CRYOMANCER_MATERIAL, ElementalMageArmorItem.Element.CRYOMANCER);
+        return java.util.List.copyOf(list);
+    }
+
+    private static void registerElementalSet(
+        java.util.List<DeferredItem<ElementalMageArmorItem>> out,
+        String prefix,
+        DeferredHolder<ArmorMaterial, ArmorMaterial> mat,
+        ElementalMageArmorItem.Element element
+    ) {
+        ArmorItem.Type[] types = {ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS};
+        String[] suffixes = {"helmet", "chestplate", "leggings", "boots"};
+        for (int tier = 1; tier <= 3; tier++) {
+            final int t = tier;
+            for (int i = 0; i < types.length; i++) {
+                final ArmorItem.Type type = types[i];
+                out.add(ITEMS.register(prefix + "_t" + t + "_" + suffixes[i], () -> new ElementalMageArmorItem(mat, type, element, t)));
+            }
+        }
+    }
     public static final DeferredItem<DeferredSpawnEggItem> FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG = ITEMS.register("forgotten_swamp_wanderer_spawn_egg", () -> new DeferredSpawnEggItem(FORGOTTEN_SWAMP_WANDERER, 1774608, 7220801, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_1000_SPAWN_EGG = ITEMS.register("test_dummy_1000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_1000, 0x4A7C59, 0xD4AF37, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_2000_SPAWN_EGG = ITEMS.register("test_dummy_2000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_2000, 0x4A6B9E, 0xD4AF37, new Item.Properties()));
@@ -300,6 +422,10 @@ public class SwampWandererMod {
             output.accept(WAYFARER_WARRIOR_CHESTPLATE.get());
             output.accept(WAYFARER_WARRIOR_LEGGINGS.get());
             output.accept(WAYFARER_WARRIOR_BOOTS.get());
+            output.accept(APPRENTICE_MAGE_HELMET.get());
+            output.accept(APPRENTICE_MAGE_CHESTPLATE.get());
+            output.accept(APPRENTICE_MAGE_LEGGINGS.get());
+            output.accept(APPRENTICE_MAGE_BOOTS.get());
             output.accept(SHADOW_ASSASSIN_T1_HELMET.get());
             output.accept(SHADOW_ASSASSIN_T1_CHESTPLATE.get());
             output.accept(SHADOW_ASSASSIN_T1_LEGGINGS.get());
@@ -320,6 +446,31 @@ public class SwampWandererMod {
             output.accept(BLIGHT_SHROUD_T2_CHESTPLATE.get());
             output.accept(BLIGHT_SHROUD_T2_LEGGINGS.get());
             output.accept(BLIGHT_SHROUD_T2_BOOTS.get());
+            output.accept(PLAGUE_ALCHEMIST_T1_HELMET.get());
+            output.accept(PLAGUE_ALCHEMIST_T1_CHESTPLATE.get());
+            output.accept(PLAGUE_ALCHEMIST_T1_LEGGINGS.get());
+            output.accept(PLAGUE_ALCHEMIST_T1_BOOTS.get());
+            output.accept(PLAGUE_ALCHEMIST_T2_HELMET.get());
+            output.accept(PLAGUE_ALCHEMIST_T2_CHESTPLATE.get());
+            output.accept(PLAGUE_ALCHEMIST_T2_LEGGINGS.get());
+            output.accept(PLAGUE_ALCHEMIST_T2_BOOTS.get());
+            output.accept(PLAGUE_ALCHEMIST_T3_HELMET.get());
+            output.accept(PLAGUE_ALCHEMIST_T3_CHESTPLATE.get());
+            output.accept(PLAGUE_ALCHEMIST_T3_LEGGINGS.get());
+            output.accept(PLAGUE_ALCHEMIST_T3_BOOTS.get());
+            output.accept(SANCTUARY_HEALER_T1_HELMET.get());
+            output.accept(SANCTUARY_HEALER_T1_CHESTPLATE.get());
+            output.accept(SANCTUARY_HEALER_T1_LEGGINGS.get());
+            output.accept(SANCTUARY_HEALER_T1_BOOTS.get());
+            output.accept(SANCTUARY_HEALER_T2_HELMET.get());
+            output.accept(SANCTUARY_HEALER_T2_CHESTPLATE.get());
+            output.accept(SANCTUARY_HEALER_T2_LEGGINGS.get());
+            output.accept(SANCTUARY_HEALER_T2_BOOTS.get());
+            output.accept(SANCTUARY_HEALER_T3_HELMET.get());
+            output.accept(SANCTUARY_HEALER_T3_CHESTPLATE.get());
+            output.accept(SANCTUARY_HEALER_T3_LEGGINGS.get());
+            output.accept(SANCTUARY_HEALER_T3_BOOTS.get());
+            ELEMENTAL_ARMOR_ITEMS.forEach(item -> output.accept(item.get()));
             output.accept(SWAMP_ALLOY_INGOT.get());
             output.accept(CURSED_SWAMP_ROOTS.get());
             output.accept(NECROPOLIS_ASH.get());

@@ -45,7 +45,7 @@ public class RenderLichKatanaRevolver extends RenderItemBase {
         OpenMatrix4f mainMat = getCorrectionMatrix(entitypatch, InteractionHand.MAIN_HAND, poses);
         poseStack.pushPose();
         MathUtils.mulStack(poseStack, mainMat);
-        poseStack.translate(0.0f, -1.25f / 16.0f, 0.75f / 16.0f);
+        com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("lich_black_katana").rightHand.apply(poseStack);
         itemRenderer.renderStatic(
             stack,
             ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -62,8 +62,7 @@ public class RenderLichKatanaRevolver extends RenderItemBase {
             OpenMatrix4f offMat = getCorrectionMatrix(entitypatch, InteractionHand.OFF_HAND, poses);
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, offMat);
-            poseStack.translate(0.0f, 2.00f / 16.0f, 2.50f / 16.0f);
-            poseStack.mulPose(Axis.XP.rotationDegrees(5.0f));
+            com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("lich_walker_revolver").leftHand.apply(poseStack);
             itemRenderer.renderStatic(
                 this.offhandRevolver,
                 ItemDisplayContext.THIRD_PERSON_LEFT_HAND,
