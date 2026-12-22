@@ -114,28 +114,23 @@ public class ChimeraYamatoItem extends SwordItem {
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         if (!target.level().isClientSide && target.level() instanceof ServerLevel serverLevel) {
-            int prevInvuln = target.invulnerableTime;
-            target.invulnerableTime = 0;
-            target.hurt(target.damageSources().lightningBolt(), (float) WeaponBalanceConfig.get().chimeraYamatoLightningDamage);
-            target.invulnerableTime = prevInvuln;
-
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 0));
             serverLevel.sendParticles(
                 ParticleTypes.ELECTRIC_SPARK,
                 target.getX(),
                 target.getY() + target.getBbHeight() * 0.55,
                 target.getZ(),
-                8,
-                0.35, 0.45, 0.35,
-                0.18
+                6,
+                0.30, 0.40, 0.30,
+                0.15
             );
             serverLevel.playSound(
                 null,
                 target.getX(), target.getY(), target.getZ(),
                 SoundEvents.TRIDENT_THUNDER.value(),
                 SoundSource.PLAYERS,
-                0.30f,
-                1.9f
+                0.24f,
+                1.95f
             );
         }
         return super.hurtEnemy(stack, target, attacker);
@@ -143,21 +138,15 @@ public class ChimeraYamatoItem extends SwordItem {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
-        if (isSelected && level.isClientSide && entity instanceof LivingEntity holder && (holder.tickCount % 4 == 0)) {
+        if (isSelected && level.isClientSide && entity instanceof LivingEntity holder && (holder.tickCount % 3 == 0)) {
             if (net.neoforged.fml.ModList.get().isLoaded("epicfight") && ClientSheathCheck.isSheathed(holder)) {
                 return;
             }
-            Vec3 look = holder.getLookAngle();
-            Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0));
-            if (right.lengthSqr() > 1.0E-4) {
-                right = right.normalize();
+            int charges = ClientSheathCheck.getCharges();
+            if (charges <= 0) {
+                return;
             }
-            var rng = holder.getRandom();
-            Vec3 pos = holder.getEyePosition()
-                .add(look.scale(0.65 + rng.nextDouble() * 0.85))
-                .add(right.scale(0.28 + (rng.nextDouble() - 0.5) * 0.18))
-                .add(0.0, -0.35 + (rng.nextDouble() - 0.5) * 0.35, 0.0);
-            level.addParticle(ParticleTypes.ELECTRIC_SPARK, pos.x, pos.y, pos.z, 0.0, 0.02, 0.0);
+            // No vanilla ELECTRIC_SPARK star particles — charged blade uses crisp lightning arcs & model texture.
         }
     }
 
@@ -165,6 +154,10 @@ public class ChimeraYamatoItem extends SwordItem {
     private static final class ClientSheathCheck {
         private static boolean isSheathed(LivingEntity holder) {
             return com.swampwanderer.client.RenderChimeraYamato.isLivingSheathed(holder);
+        }
+
+        private static int getCharges() {
+            return com.swampwanderer.client.ChimeraYamatoClientHandler.getClientCharges();
         }
     }
 

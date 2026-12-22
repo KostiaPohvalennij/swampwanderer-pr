@@ -32,6 +32,8 @@ public final class SwampWandererClientEvents {
         event.registerEntityRenderer((EntityType) SwampWandererMod.TEST_DUMMY_1000.get(), TestDummyRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.TEST_DUMMY_2000.get(), TestDummyRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.TEST_DUMMY_3000.get(), TestDummyRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.LIGHTNING_SLASH.get(), LightningSlashRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.JUDGEMENT_CUT.get(), JudgementCutRenderer::new);
         event.registerBlockEntityRenderer(SwampWandererMod.LOCATION_BARRIER_BE.get(), LocationBarrierRenderer::new);
     }
 
@@ -82,6 +84,12 @@ public final class SwampWandererClientEvents {
                 (stack, level, entity, seed) ->
                     net.neoforged.fml.ModList.get().isLoaded("epicfight") && RenderChimeraYamato.RENDERING_SHEATHED
                         ? 1.0f : 0.0f
+            );
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                SwampWandererMod.CHIMERA_YAMATO.get(),
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "charged"),
+                (stack, level, entity, seed) ->
+                    ChimeraYamatoClientHandler.getClientCharges() > 0 ? 1.0f : 0.0f
             );
             if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
                 yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.PATCHED_ITEM.registerEvent(e -> {

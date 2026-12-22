@@ -932,6 +932,89 @@ public final class ProgressionNetwork {
                 }
             }
         );
+        registrar.playToServer(
+            YamatoActionPayload.TYPE,
+            YamatoActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    com.swampwanderer.combat.ChimeraYamatoCombat.handleAction(serverPlayer, payload.action());
+                }
+            })
+        );
+        registrar.playToClient(
+            YamatoStatePayload.TYPE,
+            YamatoStatePayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.ChimeraYamatoClientHandler.handleStatePacket(
+                        payload.charges(),
+                        payload.progress(),
+                        payload.charging()
+                    ));
+                }
+            }
+        );
+        registrar.playToClient(
+            ElectroshockVfxPayload.TYPE,
+            ElectroshockVfxPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.ChimeraYamatoClientHandler.handleElectroshockPacket(
+                        payload.entityId(),
+                        payload.durationTicks()
+                    ));
+                }
+            }
+        );
+    }
+
+    public record ElectroshockVfxPayload(int entityId, int durationTicks) implements CustomPacketPayload {
+        public static final Type<ElectroshockVfxPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "electroshock_vfx"));
+
+        public static final StreamCodec<ByteBuf, ElectroshockVfxPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, ElectroshockVfxPayload::entityId,
+            ByteBufCodecs.VAR_INT, ElectroshockVfxPayload::durationTicks,
+            ElectroshockVfxPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record YamatoActionPayload(byte action) implements CustomPacketPayload {
+        public static final Type<YamatoActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "yamato_action"));
+
+        public static final StreamCodec<ByteBuf, YamatoActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BYTE,
+            YamatoActionPayload::action,
+            YamatoActionPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record YamatoStatePayload(int charges, float progress, boolean charging) implements CustomPacketPayload {
+        public static final Type<YamatoStatePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "yamato_state"));
+
+        public static final StreamCodec<ByteBuf, YamatoStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, YamatoStatePayload::charges,
+            ByteBufCodecs.FLOAT, YamatoStatePayload::progress,
+            ByteBufCodecs.BOOL, YamatoStatePayload::charging,
+            YamatoStatePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     public record GrabActionPayload(byte action) implements CustomPacketPayload {

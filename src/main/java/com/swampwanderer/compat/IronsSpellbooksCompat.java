@@ -142,6 +142,18 @@ public final class IronsSpellbooksCompat {
         }
     }
 
+    public static void spawnZapArc(net.minecraft.server.level.ServerLevel level, double sx, double sy, double sz, double ex, double ey, double ez) {
+        if (level != null && isLoaded()) {
+            Internal.spawnZapArc(level, sx, sy, sz, ex, ey, ez);
+        }
+    }
+
+    public static void spawnSparkParticle(net.minecraft.server.level.ServerLevel level, double x, double y, double z, float r, float g, float b) {
+        if (level != null && isLoaded()) {
+            Internal.spawnSparkParticle(level, x, y, z, r, g, b);
+        }
+    }
+
     public static int getClientMana() {
         if (!isLoaded() || !FMLEnvironment.dist.isClient()) {
             return 0;
@@ -339,7 +351,8 @@ public final class IronsSpellbooksCompat {
         private static void registerHooks() {
             NeoForge.EVENT_BUS.addListener((io.redspace.ironsspellbooks.api.events.ChangeManaEvent event) -> {
                 if (event.getEntity() instanceof ServerPlayer sp
-                        && sp.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)
+                        && (sp.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)
+                            || sp.getPersistentData().getBoolean("swampwanderer_shadow_step_hold"))
                         && event.getNewMana() > event.getOldMana()) {
                     event.setCanceled(true);
                 }
@@ -600,6 +613,20 @@ public final class IronsSpellbooksCompat {
             MagicData magic = MagicData.getPlayerMagicData(player);
             magic.setMana(0.0f);
             PacketDistributor.sendToPlayer(player, new SyncManaPacket(magic));
+        }
+
+        private static void spawnZapArc(net.minecraft.server.level.ServerLevel level, double sx, double sy, double sz, double ex, double ey, double ez) {
+            try {
+                var opt = new io.redspace.ironsspellbooks.particle.ZapParticleOption(new net.minecraft.world.phys.Vec3(ex, ey, ez));
+                level.sendParticles(opt, sx, sy, sz, 1, 0.0, 0.0, 0.0, 0.0);
+            } catch (Throwable ignored) {}
+        }
+
+        private static void spawnSparkParticle(net.minecraft.server.level.ServerLevel level, double x, double y, double z, float r, float g, float b) {
+            try {
+                var opt = new io.redspace.ironsspellbooks.particle.SparkParticleOptions(r, g, b);
+                level.sendParticles(opt, x, y, z, 1, 0.12, 0.12, 0.12, 0.05);
+            } catch (Throwable ignored) {}
         }
 
         private static void unlockEldritchSpells(ServerPlayer player) {
