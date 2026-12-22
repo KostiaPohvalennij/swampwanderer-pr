@@ -79,6 +79,7 @@
   "item.swampwanderer.blight_shroud_t2_leggings": "Пробуджені Поножі Покровів Скверни",
   "item.swampwanderer.blight_shroud_t2_boots": "Пробуджені Черевики Покровів Скверни",
   "effect.swampwanderer.blight_corrosion": "Роз'їдання Скверни",
+  "effect.swampwanderer.electroshock": "Електрошок",
   "item.swampwanderer.lich_black_katana": "Катана та Револьвер Ліча",
   "tooltip.swampwanderer.lich_black_katana.lore": "Чорна катана в правій руці та срібний револьвер у лівій — зброя Повелителя Некрополю.",
   "item.swampwanderer.lich_walker_revolver": "Револьвер Ліча-Блукача",
@@ -402,5 +403,5 @@
   "item.swampwanderer.chimera_yamato": "Ямато Вершника Хімери",
   "item.swampwanderer.chimera_yamato_saya": "Піхви Ямато Вершника Хімери",
   "tooltip.swampwanderer.chimera_yamato.lore": "Дворучне блискавичне одачі (Epic Fight: Учіґатана)",
-  "tooltip.swampwanderer.chimera_yamato.lightning": "Удар: +3.0 блискавичної шкоди та Сповільнення II (1.5 с.)"
+  "tooltip.swampwanderer.chimera_yamato.lightning": "[Утримання M4]: Заряд мани (3×150) · [ЛКМ]: Лезо блискавки (3 шкоди, 3 влуч. → Електрошок 1.5с) · [M5]: Judgement Cut (35 шкоди, 20 бл.)"
 }

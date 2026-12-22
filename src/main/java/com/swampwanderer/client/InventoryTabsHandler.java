@@ -154,6 +154,18 @@ public final class InventoryTabsHandler {
     private static int bagScrollRow = 0;
     private static int curioScrollRow = 0;
     private static long lastDodgeTapMs = 0L;
+    private static int lichStepDistance = 3;
+    private static long pendingLichStepAtMs = 0L;
+    private static net.minecraft.nbt.CompoundTag pendingLichStepArgs = null;
+    private static boolean altUsedForScroll = false;
+    private static boolean wasDodgeDownLich = false;
+    private static long dodgeDownSinceMs = 0L;
+    private static boolean lastSentShadowStepHold = false;
+    private static float lastShadowStepMoveYaw = Float.NaN;
+
+    public static float getShadowStepMoveYaw(float fallback) {
+        return Float.isNaN(lastShadowStepMoveYaw) ? fallback : lastShadowStepMoveYaw;
+    }
     private static Map<ResourceLocation, MagicSpellView> cachedSpellsById = Map.of();
     private static List<ItemStack> cachedCraftables = List.of();
     private static int cachedCraftablesTick = -100;
@@ -433,26 +445,109 @@ public final class InventoryTabsHandler {
             }
             return;
         }
+        boolean dodgeDownNow = yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.isDown();
+        if (holdingLichKatana) {
+            long tickNow = System.currentTimeMillis();
+            if (dodgeDownNow && !wasDodgeDownLich) {
+                dodgeDownSinceMs = tickNow;
+            }
+            if (!dodgeDownNow && wasDodgeDownLich) {
+                // Released Alt: if it was used for scrolling or held >240ms, swallow cleanly without dashing
+                if (altUsedForScroll || (tickNow - dodgeDownSinceMs > 240L)) {
+                    altUsedForScroll = false;
+                    pendingLichStepAtMs = 0L;
+                    pendingLichStepArgs = null;
+                }
+            }
+            // If Alt is held longer than 240ms, cancel any pending single-tap step (player is holding Alt to scroll!)
+            if (dodgeDownNow && pendingLichStepAtMs != 0L && (tickNow - dodgeDownSinceMs > 240L)) {
+                pendingLichStepAtMs = 0L;
+                pendingLichStepArgs = null;
+            }
+
+            // Only fire buffered single-tap step when Alt is NOT being held (so holding Alt + scroll never dashes)
+            if (pendingLichStepAtMs != 0L && !dodgeDownNow && tickNow >= pendingLichStepAtMs && pendingLichStepArgs != null) {
+                net.minecraft.nbt.CompoundTag sendArgs = pendingLichStepArgs;
+                pendingLichStepAtMs = 0L;
+                pendingLichStepArgs = null;
+                PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, sendArgs));
+            }
+
+            var lp = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                mc.player,
+                yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+            );
+            boolean inShadow = false;
+            if (lp != null) {
+                var act = lp.getClientAnimator().baseLayer.animationPlayer.getAnimation();
+                inShadow = act != null && act.registryName() != null && act.registryName().getPath().contains("shadow_step");
+            }
+            if (inShadow && mc.options.keyShift.isDown()) {
+                lastSentShadowStepHold = false;
+                pendingLichStepAtMs = 0L;
+                pendingLichStepArgs = null;
+                net.minecraft.nbt.CompoundTag cancelArgs = new net.minecraft.nbt.CompoundTag();
+                cancelArgs.putBoolean("cancelShadowStep", true);
+                PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, cancelArgs));
+            } else {
+                boolean wantHold = inShadow && dodgeDownNow;
+                if (wantHold != lastSentShadowStepHold) {
+                    lastSentShadowStepHold = wantHold;
+                    net.minecraft.nbt.CompoundTag holdArgs = new net.minecraft.nbt.CompoundTag();
+                    holdArgs.putBoolean("hasShadowStepHold", true);
+                    holdArgs.putBoolean("shadowStepHold", wantHold);
+                    PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, holdArgs));
+                }
+            }
+        } else {
+            altUsedForScroll = false;
+            pendingLichStepAtMs = 0L;
+            pendingLichStepArgs = null;
+            if (lastSentShadowStepHold) {
+                lastSentShadowStepHold = false;
+                net.minecraft.nbt.CompoundTag holdArgs = new net.minecraft.nbt.CompoundTag();
+                holdArgs.putBoolean("hasShadowStepHold", true);
+                holdArgs.putBoolean("shadowStepHold", false);
+                PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, holdArgs));
+            }
+        }
+        boolean justPressedDodge = dodgeDownNow && !wasDodgeDownLich;
+        wasDodgeDownLich = dodgeDownNow;
+
         while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {
+            // On Lich Katana, ignore OS key-repeat events while Alt is already physically held down!
+            if (holdingLichKatana && !justPressedDodge && dodgeDownNow) {
+                continue;
+            }
+            justPressedDodge = false;
             yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch localPatch =
                 yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
                     mc.player,
                     yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
                 );
+            long now = System.currentTimeMillis();
             if (holdingLichKatana && localPatch != null) {
                 var activeAnim = localPatch.getClientAnimator().baseLayer.animationPlayer.getAnimation();
                 if (activeAnim != null && activeAnim.registryName() != null
                     && activeAnim.registryName().getPath().contains("shadow_step")) {
-                    lastDodgeTapMs = 0L;
-                    net.minecraft.nbt.CompoundTag cancelArgs = new net.minecraft.nbt.CompoundTag();
-                    cancelArgs.putBoolean("cancelShadowStep", true);
-                    PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, cancelArgs));
+                    // Never cancel Shadow Step with Alt taps — holding Alt extends it, releasing ends it cleanly
                     continue;
                 }
             }
-            long now = System.currentTimeMillis();
-            boolean isDoubleTap = (now - lastDodgeTapMs) <= 380L;
-            lastDodgeTapMs = isDoubleTap ? 0L : now;
+            boolean isDoubleTap;
+            if (holdingLichKatana) {
+                if (pendingLichStepAtMs != 0L && now <= pendingLichStepAtMs + 60L && !altUsedForScroll) {
+                    isDoubleTap = true;
+                    pendingLichStepAtMs = 0L;
+                    pendingLichStepArgs = null;
+                    lastDodgeTapMs = 0L;
+                } else {
+                    isDoubleTap = false;
+                }
+            } else {
+                isDoubleTap = (now - lastDodgeTapMs) <= 380L;
+                lastDodgeTapMs = isDoubleTap ? 0L : now;
+            }
             if (isDoubleTap) {
                 net.minecraft.client.sounds.SoundManager sm = mc.getSoundManager();
                 for (ResourceLocation soundId : EpicFightSkillBridge.getDodgeSoundIds()) {
@@ -491,7 +586,9 @@ public final class InventoryTabsHandler {
                     gatherSkill = dodgeSlot.getSkill();
                 }
                 if (holdingLichKatana && isDoubleTap) {
-                    // Use shadow_step_forward (dir=0) and aim yRot directly along the chosen 8-way WASD direction
+                    // Vergil-style Shadow Step:
+                    // Forward -> shadow_step_forward (dir=0) facing forward.
+                    // Left/Right/Back -> shadow_step_backward (dir=1) facing opposite the dash (back-first!).
                     float camYaw = getAimYaw(mc);
                     float fwd = mc.player.input.forwardImpulse;
                     float left = mc.player.input.leftImpulse;
@@ -508,8 +605,14 @@ public final class InventoryTabsHandler {
                     } else if (left < -0.1f) {
                         offset = 90.0f;
                     }
-                    args.putInt("direction", 0);
-                    args.putFloat("yRot", net.minecraft.util.Mth.wrapDegrees(camYaw + offset));
+                    float moveYaw = net.minecraft.util.Mth.wrapDegrees(camYaw + offset);
+                    lastShadowStepMoveYaw = moveYaw;
+                    boolean goBackwardAnim = (fwd < -0.1f) || (Math.abs(left) > 0.1f);
+                    float modelYaw = goBackwardAnim ? net.minecraft.util.Mth.wrapDegrees(moveYaw + 180.0f) : moveYaw;
+                    args.putInt("direction", goBackwardAnim ? 1 : 0);
+                    args.putFloat("yRot", modelYaw);
+                    args.putFloat("faceYaw", modelYaw);
+                    args.putFloat("moveYaw", moveYaw);
                 } else if (dodgeSlot != null && gatherSkill != null) {
                     gatherSkill.gatherArguments(
                         dodgeSlot,
@@ -533,8 +636,46 @@ public final class InventoryTabsHandler {
                     }
                 }
             }
-            PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
+            if (holdingLichKatana && !isDoubleTap) {
+                args.putInt("stepDist", lichStepDistance);
+                args.putFloat("faceYaw", getAimYaw(mc));
+                pendingLichStepAtMs = now + 180L;
+                pendingLichStepArgs = args;
+            } else {
+                PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
+            }
         }
+    }
+
+    @SubscribeEvent
+    public static void onMouseScroll(net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) {
+            return;
+        }
+        if (!(mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem)) {
+            return;
+        }
+        if (!yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.isDown()) {
+            return;
+        }
+        double dy = event.getScrollDeltaY();
+        if (dy == 0.0) {
+            return;
+        }
+        // Mark Alt as used for scroll adjustment so releasing Alt never triggers a dash
+        altUsedForScroll = true;
+        pendingLichStepAtMs = 0L;
+        pendingLichStepArgs = null;
+        int next = net.minecraft.util.Mth.clamp(lichStepDistance + (dy > 0 ? 1 : -1), 1, 4);
+        if (next != lichStepDistance) {
+            lichStepDistance = next;
+        }
+        mc.player.displayClientMessage(
+            Component.literal("Ривок: " + lichStepDistance + " бл.").withStyle(ChatFormatting.DARK_PURPLE),
+            true
+        );
+        event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -1735,6 +1876,21 @@ public final class InventoryTabsHandler {
             return;
         }
         GuiGraphics g = event.getGuiGraphics();
+
+        // Minimalist Lich Katana Step Distance indicator: 4 tiny vertical strips bottom-to-top right of revolver cylinder
+        if (mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem) {
+            int sw = mc.getWindow().getGuiScaledWidth();
+            int sh = mc.getWindow().getGuiScaledHeight();
+            // Revolver cylinder is at x = sw/2 - 119, w = 24 (right edge = sw/2 - 95); hotbar starts at sw/2 - 91
+            int bx = sw / 2 - 94;
+            int baseY = sh - 5;
+            int accent = InventoryThemeConfig.accent();
+            for (int i = 0; i < 4; i++) {
+                int py = baseY - i * 5;
+                boolean filled = i < lichStepDistance;
+                g.fill(bx, py - 3, bx + 2, py, filled ? accent : 0x55FFFFFF);
+            }
+        }
 
         if (mc.level != null) {
             long critAge = mc.level.getGameTime() - lastCritGameTime;

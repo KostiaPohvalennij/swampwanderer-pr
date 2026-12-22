@@ -82,6 +82,7 @@
   "item.swampwanderer.blight_shroud_t2_leggings": "Awakened Blight Shroud Leggings",
   "item.swampwanderer.blight_shroud_t2_boots": "Awakened Blight Shroud Boots",
   "effect.swampwanderer.blight_corrosion": "Blight Corrosion",
+  "effect.swampwanderer.electroshock": "Electroshock",
   "item.swampwanderer.lich_black_katana": "Lich's Katana & Revolver",
   "tooltip.swampwanderer.lich_black_katana.lore": "Black Katana in the right hand and ornate Revolver in the left — signature arms of the Necropolis Lord.",
   "item.swampwanderer.lich_walker_revolver": "Lich Walker's Revolver",
@@ -402,5 +403,5 @@
   "item.swampwanderer.chimera_yamato": "Chimera Rider's Yamato",
   "item.swampwanderer.chimera_yamato_saya": "Chimera Rider's Yamato Scabbard",
   "tooltip.swampwanderer.chimera_yamato.lore": "Two-handed lightning odachi (Epic Fight: Uchigatana)",
-  "tooltip.swampwanderer.chimera_yamato.lightning": "On Hit: +3.0 lightning damage & Slowness II (1.5s)"
+  "tooltip.swampwanderer.chimera_yamato.lightning": "[Hold M4]: Infuse mana (3x150) · [LMB]: Lightning Blade (3 dmg, 3 hits → Electroshock 1.5s) · [M5]: Judgement Cut (35 dmg, 20m)"
 }

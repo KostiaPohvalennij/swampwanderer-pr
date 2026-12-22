@@ -785,8 +785,13 @@ public final class EpicFightSkillBridge {
             if (dodgeSlot == null) {
                 return;
             }
+            if (clientArgs != null && clientArgs.getBoolean("hasShadowStepHold")) {
+                player.getPersistentData().putBoolean("swampwanderer_shadow_step_hold", clientArgs.getBoolean("shadowStepHold"));
+                return;
+            }
             boolean cancelRequested = clientArgs != null && clientArgs.getBoolean("cancelShadowStep");
             if (cancelRequested || isPlayingShadowStep(patch)) {
+                player.getPersistentData().putBoolean("swampwanderer_shadow_step_hold", false);
                 var idleAnim = EpicFightCompat.LICH_KATANA_IDLE != null
                     ? EpicFightCompat.LICH_KATANA_IDLE
                     : yesman.epicfight.gameasset.Animations.BIPED_IDLE;
@@ -794,11 +799,7 @@ public final class EpicFightSkillBridge {
                     patch.playAnimationSynchronized(idleAnim, 0.05f);
                 }
                 if (player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
-                    sl.sendParticles(
-                        net.minecraft.core.particles.ParticleTypes.SMOKE,
-                        player.getX(), player.getY() + 0.9, player.getZ(),
-                        12, 0.25, 0.35, 0.25, 0.04
-                    );
+                    spawnDenseShadowCloak(sl, player.getX(), player.getY() + 0.9, player.getZ(), 22, 0.55);
                 }
                 return;
             }
@@ -829,7 +830,14 @@ public final class EpicFightSkillBridge {
                         net.minecraft.sounds.SoundSource.PLAYERS
                     ));
                 }
-                patch.setModelYRot(yRot, true);
+                float faceYaw = (clientArgs != null && clientArgs.contains("faceYaw", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                    ? clientArgs.getFloat("faceYaw")
+                    : player.getYRot();
+                float moveYaw = (clientArgs != null && clientArgs.contains("moveYaw", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                    ? clientArgs.getFloat("moveYaw")
+                    : yRot;
+                patch.setModelYRot(faceYaw, true);
+                player.getPersistentData().putFloat("swampwanderer_shadow_step_yrot", moveYaw);
                 player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 18L);
                 boolean casted = dodgeSlot.requestCasting(patch, args);
                 if (!casted) {
@@ -851,19 +859,25 @@ public final class EpicFightSkillBridge {
                 dodgeSlot.setSkill(stepSkill, true);
                 syncSlot(player, dodgeSlot);
             }
-            patch.setModelYRot(yRot, true);
+            float stepFaceYaw = (clientArgs != null && clientArgs.contains("faceYaw", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                ? clientArgs.getFloat("faceYaw")
+                : player.getYRot();
+            patch.setModelYRot(stepFaceYaw, true);
             boolean casted = dodgeSlot.requestCasting(patch, args);
             if (!casted && !patch.getEntityState().inaction() && patch.hasStamina(stepSkill.getConsumption())) {
                 stepSkill.executeOnServer(dodgeSlot, args);
                 casted = true;
             }
             if (casted) {
+                int stepDist = (clientArgs != null && clientArgs.contains("stepDist", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                    ? net.minecraft.util.Mth.clamp(clientArgs.getInt("stepDist"), 1, 4)
+                    : 3;
                 player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 10L);
-                performBlackSmokeStepTeleport(player, dir, yRot);
+                performBlackSmokeStepTeleport(player, dir, yRot, stepDist);
             }
         }
 
-        private static void performBlackSmokeStepTeleport(ServerPlayer player, int dir, float yRot) {
+        private static void performBlackSmokeStepTeleport(ServerPlayer player, int dir, float yRot, int stepDist) {
             if (!(player.level() instanceof net.minecraft.server.level.ServerLevel sl)) {
                 return;
             }
@@ -876,8 +890,8 @@ public final class EpicFightSkillBridge {
             double rad = Math.toRadians(moveYaw);
             double dx = -Math.sin(rad);
             double dz = Math.cos(rad);
-            double maxDist = 2.4;
-            int steps = 6;
+            double maxDist = (double) stepDist;
+            int steps = Math.max(4, stepDist * 3);
             double stepLen = maxDist / steps;
 
             double targetX = startX;
@@ -904,9 +918,14 @@ public final class EpicFightSkillBridge {
                 )
             );
 
+            // Mark active step duration so ShadowStepAirFix wraps the player in dense moving shadow smoke the whole dash
+            player.getPersistentData().putInt("swampwanderer_lich_step_smoke_ticks", 14);
+            // Dense custom black-smoke + shadow-aura cloak completely enveloping the player at origin and destination
+            spawnDenseShadowCloak(sl, startX, startY + 0.9, startZ, 30, 0.55);
             if (targetX != startX || targetZ != startZ) {
                 player.teleportTo(targetX, targetY, targetZ);
             }
+            spawnDenseShadowCloak(sl, targetX, targetY + 0.9, targetZ, 36, 0.60);
             sl.playSound(
                 null,
                 targetX, targetY, targetZ,
@@ -915,6 +934,22 @@ public final class EpicFightSkillBridge {
                 0.45f,
                 1.55f
             );
+        }
+
+        private static void spawnDenseShadowCloak(net.minecraft.server.level.ServerLevel sl, double cx, double cy, double cz, int count, double radius) {
+            var wisp = com.swampwanderer.SwampWandererMod.BLACK_SMOKE_WISP.get();
+            var aura = com.swampwanderer.SwampWandererMod.SHADOW_AURA.get();
+            // Thick outer shell ring wrapping the entire height of the player
+            for (int i = 0; i < count; i++) {
+                double ang = (Math.PI * 2.0 * i) / count;
+                double px = cx + Math.cos(ang) * radius;
+                double pz = cz + Math.sin(ang) * radius;
+                sl.sendParticles(wisp, px, cy, pz, 2, 0.14, 0.55, 0.14, 0.015);
+                sl.sendParticles(aura, px, cy, pz, 2, 0.16, 0.55, 0.16, 0.01);
+            }
+            // Dense inner core right over the character silhouette so they almost disappear
+            sl.sendParticles(wisp, cx, cy, cz, 18, 0.28, 0.58, 0.28, 0.012);
+            sl.sendParticles(aura, cx, cy, cz, 18, 0.30, 0.60, 0.30, 0.008);
         }
 
         private static String categoryKey(SkillCategory category) {
