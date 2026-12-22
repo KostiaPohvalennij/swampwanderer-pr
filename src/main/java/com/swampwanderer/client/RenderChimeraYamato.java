@@ -2,19 +2,26 @@ package com.swampwanderer.client;
 
 import com.google.gson.JsonElement;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.swampwanderer.item.WeaponTransformConfig;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import yesman.epicfight.api.ex_cap.data.Moveset;
+import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.renderer.patched.item.RenderKatana;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
+import yesman.epicfight.world.capabilities.item.WeaponCapability;
 
 /**
- * Wraps Epic Fight's RenderKatana to expose whether Chimera Yamato is currently sheathed
- * so the item model swaps to chimera_yamato_sheathed (no lightning poking through the saya).
+ * Wraps Epic Fight's RenderKatana to:
+ * 1) expose whether Chimera Yamato is currently sheathed (model swap to hide lightning),
+ * 2) apply live WeaponTransformConfig (F7 dev menu) offsets to the blade only.
  */
 public class RenderChimeraYamato extends RenderKatana {
     public static boolean RENDERING_SHEATHED = false;
@@ -53,7 +60,44 @@ public class RenderChimeraYamato extends RenderKatana {
         boolean prev = RENDERING_SHEATHED;
         RENDERING_SHEATHED = isEntitySheathed(entitypatch, hand);
         try {
-            super.renderItemInHand(stack, entitypatch, hand, poses, buffer, poseStack, packedLight, partialTicks);
+            InteractionHand oppHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+            OpenMatrix4f bladeMat = getCorrectionMatrix(entitypatch, hand, poses);
+            poseStack.pushPose();
+            MathUtils.mulStack(poseStack, bladeMat);
+            WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon("chimera_yamato");
+            (hand == InteractionHand.MAIN_HAND ? pair.rightHand : pair.leftHand).apply(poseStack);
+            itemRenderer.renderStatic(
+                stack,
+                ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                packedLight,
+                OverlayTexture.NO_OVERLAY,
+                poseStack,
+                buffer,
+                null,
+                0
+            );
+            poseStack.popPose();
+
+            CapabilityItem cap = entitypatch.getHoldingItemCapability(hand);
+            if (cap instanceof WeaponCapability wc) {
+                Moveset moveset = wc.getCurrentSet(entitypatch);
+                if (moveset != null && moveset.shouldRenderSheath().test(entitypatch)) {
+                    OpenMatrix4f sheathMat = getCorrectionMatrix(entitypatch, oppHand, poses);
+                    poseStack.pushPose();
+                    MathUtils.mulStack(poseStack, sheathMat);
+                    itemRenderer.renderStatic(
+                        this.getSheathStack(),
+                        ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                        packedLight,
+                        OverlayTexture.NO_OVERLAY,
+                        poseStack,
+                        buffer,
+                        null,
+                        0
+                    );
+                    poseStack.popPose();
+                }
+            }
         } finally {
             RENDERING_SHEATHED = prev;
         }

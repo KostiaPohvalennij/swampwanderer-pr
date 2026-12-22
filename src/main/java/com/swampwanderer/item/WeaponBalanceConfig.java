@@ -53,6 +53,19 @@ public final class WeaponBalanceConfig {
     public int twinFangsComboWindowTicks = 60;
     public double twinFangsArmorShredPct = 0.10;
 
+    // Chimera Rider's Yamato
+    public double chimeraYamatoDamage = 14.0;
+    public double chimeraYamatoAttackSpeed = 1.5;
+    public double chimeraYamatoRange = 0.5;
+    public double chimeraYamatoLightningDamage = 3.0;
+
+    // Bloodsand Bastion
+    public double bloodsandBastionDamage = 13.0;
+    public double bloodsandBastionAttackSpeed = 1.2;
+    public double bloodsandBastionRange = 1.0;
+    public double bloodsandBastionArmor = 2.0;
+    public double bloodsandBastionKnockbackRes = 0.15;
+
     public static synchronized WeaponBalanceConfig get() {
         if (INSTANCE == null) {
             INSTANCE = loadOrCreate();

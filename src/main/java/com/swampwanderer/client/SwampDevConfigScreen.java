@@ -94,6 +94,8 @@ public class SwampDevConfigScreen extends Screen {
         weaponItems.add(new WeaponItem("lich_black_katana", "Катана Ліча", SwampWandererMod.LICH_BLACK_KATANA));
         weaponItems.add(new WeaponItem("lich_walker_revolver", "Револьвер Ліча", SwampWandererMod.LICH_WALKER_REVOLVER));
         weaponItems.add(new WeaponItem("twin_bog_iron_fangs", "Болотні Ікла", SwampWandererMod.TWIN_BOG_IRON_FANGS));
+        weaponItems.add(new WeaponItem("chimera_yamato", "Ямато Хімери", SwampWandererMod.CHIMERA_YAMATO));
+        weaponItems.add(new WeaponItem("bloodsand_bastion", "Бастіон Пісків", SwampWandererMod.BLOODSAND_BASTION));
 
         armorItems.add(new ArmorItemEntry("apprentice_mage", "Учень-Маг (Старт)", () -> ArmorBalanceConfig.get().apprenticeMage,
             SwampWandererMod.APPRENTICE_MAGE_HELMET, SwampWandererMod.APPRENTICE_MAGE_CHESTPLATE,
@@ -273,6 +275,8 @@ public class SwampDevConfigScreen extends Screen {
         String id = weaponItems.get(selectedWeapon).id();
         if ("lich_black_katana".equals(id)) return 7;
         if ("lich_walker_revolver".equals(id)) return 9;
+        if ("chimera_yamato".equals(id)) return 4;
+        if ("bloodsand_bastion".equals(id)) return 5;
         return 6;
     }
 
@@ -298,6 +302,17 @@ public class SwampDevConfigScreen extends Screen {
             y = addNumField("КД зарядж. (т)", x, y, w, minY, maxY, wc.revolverChargedCooldownTicks, v -> wc.revolverChargedCooldownTicks = (int) Math.round(v));
             y = addNumField("Мана зарядж.", x, y, w, minY, maxY, wc.revolverChargedManaCost, v -> wc.revolverChargedManaCost = v);
             addNumField("Стан (тіки)", x, y, w, minY, maxY, wc.revolverChargedStunTicks, v -> wc.revolverChargedStunTicks = (int) Math.round(v));
+        } else if ("chimera_yamato".equals(id)) {
+            y = addNumField("Урон Ямато", x, y, w, minY, maxY, wc.chimeraYamatoDamage, v -> wc.chimeraYamatoDamage = v);
+            y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.chimeraYamatoAttackSpeed, v -> wc.chimeraYamatoAttackSpeed = v);
+            y = addNumField("Дальність", x, y, w, minY, maxY, wc.chimeraYamatoRange, v -> wc.chimeraYamatoRange = v);
+            addNumField("Урон блискавки", x, y, w, minY, maxY, wc.chimeraYamatoLightningDamage, v -> wc.chimeraYamatoLightningDamage = v);
+        } else if ("bloodsand_bastion".equals(id)) {
+            y = addNumField("Урон тризуба", x, y, w, minY, maxY, wc.bloodsandBastionDamage, v -> wc.bloodsandBastionDamage = v);
+            y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.bloodsandBastionAttackSpeed, v -> wc.bloodsandBastionAttackSpeed = v);
+            y = addNumField("Дальність", x, y, w, minY, maxY, wc.bloodsandBastionRange, v -> wc.bloodsandBastionRange = v);
+            y = addNumField("Броня (+)", x, y, w, minY, maxY, wc.bloodsandBastionArmor, v -> wc.bloodsandBastionArmor = v);
+            addNumField("Стійкість відкид.", x, y, w, minY, maxY, wc.bloodsandBastionKnockbackRes, v -> wc.bloodsandBastionKnockbackRes = v);
         } else {
             y = addNumField("Урон ікл", x, y, w, minY, maxY, wc.twinFangsDamage, v -> wc.twinFangsDamage = v);
             y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.twinFangsAttackSpeed, v -> wc.twinFangsAttackSpeed = v);

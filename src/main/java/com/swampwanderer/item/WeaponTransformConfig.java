@@ -86,6 +86,14 @@ public final class WeaponTransformConfig {
             new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f),
             new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
         ));
+        map.put("chimera_yamato", new WeaponPairTransform(
+            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f),
+            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
+        ));
+        map.put("bloodsand_bastion", new WeaponPairTransform(
+            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f),
+            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
+        ));
         return map;
     }
 

@@ -402,5 +402,7 @@
   "item.swampwanderer.chimera_yamato": "Ямато Вершника Хімери",
   "item.swampwanderer.chimera_yamato_saya": "Піхви Ямато Вершника Хімери",
   "tooltip.swampwanderer.chimera_yamato.lore": "Дворучне блискавичне одачі (Epic Fight: Учіґатана)",
-  "tooltip.swampwanderer.chimera_yamato.lightning": "Удар: +3.0 блискавичної шкоди та Сповільнення II (1.5 с.)"
+  "tooltip.swampwanderer.chimera_yamato.lightning": "Удар: +3.0 блискавичної шкоди та Сповільнення II (1.5 с.)",
+  "item.swampwanderer.bloodsand_bastion": "Бастіон Кривавих Пісків",
+  "tooltip.swampwanderer.bloodsand_bastion.lore": "Важкий дворучний гладіаторський тризуб (Epic Fight: Спис)"
 }

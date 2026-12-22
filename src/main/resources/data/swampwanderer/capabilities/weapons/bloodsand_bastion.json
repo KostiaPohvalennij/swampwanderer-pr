@@ -1,0 +1,10 @@
+{
+  "type": "epicfight:spear",
+  "attributes": {
+    "common": {
+      "armor_negation": 20.0,
+      "impact": 2.8,
+      "max_strikes": 3
+    }
+  }
+}

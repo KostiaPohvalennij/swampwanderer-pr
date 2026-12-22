@@ -97,6 +97,10 @@ public final class SwampWandererClientEvents {
                         net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "chimera_yamato"),
                         RenderChimeraYamato::new
                     );
+                    e.addItemRenderer(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "bloodsand_bastion"),
+                        RenderBloodsandBastion::new
+                    );
                 });
             }
         });

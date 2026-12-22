@@ -43,28 +43,46 @@ public class ChimeraYamatoItem extends SwordItem {
         super(Tiers.NETHERITE, new Item.Properties()
             .stacksTo(1)
             .rarity(Rarity.EPIC)
-            .component(DataComponents.UNBREAKABLE, new Unbreakable(true))
-            .attributes(buildAttributes()));
+            .component(DataComponents.UNBREAKABLE, new Unbreakable(true)));
     }
 
-    private static ItemAttributeModifiers buildAttributes() {
-        return ItemAttributeModifiers.builder()
-            .add(
-                Attributes.ATTACK_DAMAGE,
-                new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 13.0, AttributeModifier.Operation.ADD_VALUE),
-                EquipmentSlotGroup.MAINHAND
-            )
-            .add(
-                Attributes.ATTACK_SPEED,
-                new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, -2.5, AttributeModifier.Operation.ADD_VALUE),
-                EquipmentSlotGroup.MAINHAND
-            )
-            .add(
-                Attributes.ENTITY_INTERACTION_RANGE,
-                new AttributeModifier(RANGE_MOD_ID, 0.5, AttributeModifier.Operation.ADD_VALUE),
-                EquipmentSlotGroup.MAINHAND
-            )
-            .build();
+    private ItemAttributeModifiers cachedModifiers;
+    private int cachedConfigVersion = -1;
+
+    private ItemAttributeModifiers getLiveModifiers() {
+        int v = WeaponBalanceConfig.getVersion();
+        if (this.cachedModifiers == null || this.cachedConfigVersion != v) {
+            WeaponBalanceConfig wc = WeaponBalanceConfig.get();
+            this.cachedModifiers = ItemAttributeModifiers.builder()
+                .add(
+                    Attributes.ATTACK_DAMAGE,
+                    new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, Math.max(0.0, wc.chimeraYamatoDamage - 1.0), AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND
+                )
+                .add(
+                    Attributes.ATTACK_SPEED,
+                    new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, wc.chimeraYamatoAttackSpeed - 4.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND
+                )
+                .add(
+                    Attributes.ENTITY_INTERACTION_RANGE,
+                    new AttributeModifier(RANGE_MOD_ID, wc.chimeraYamatoRange, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND
+                )
+                .build();
+            this.cachedConfigVersion = v;
+        }
+        return this.cachedModifiers;
+    }
+
+    @Override
+    public ItemAttributeModifiers getDefaultAttributeModifiers() {
+        return getLiveModifiers();
+    }
+
+    @Override
+    public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+        return getLiveModifiers();
     }
 
     @Override
@@ -98,7 +116,7 @@ public class ChimeraYamatoItem extends SwordItem {
         if (!target.level().isClientSide && target.level() instanceof ServerLevel serverLevel) {
             int prevInvuln = target.invulnerableTime;
             target.invulnerableTime = 0;
-            target.hurt(target.damageSources().lightningBolt(), 3.0f);
+            target.hurt(target.damageSources().lightningBolt(), (float) WeaponBalanceConfig.get().chimeraYamatoLightningDamage);
             target.invulnerableTime = prevInvuln;
 
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1));

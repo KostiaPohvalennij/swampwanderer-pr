@@ -402,5 +402,7 @@
   "item.swampwanderer.chimera_yamato": "Chimera Rider's Yamato",
   "item.swampwanderer.chimera_yamato_saya": "Chimera Rider's Yamato Scabbard",
   "tooltip.swampwanderer.chimera_yamato.lore": "Two-handed lightning odachi (Epic Fight: Uchigatana)",
-  "tooltip.swampwanderer.chimera_yamato.lightning": "On Hit: +3.0 lightning damage & Slowness II (1.5s)"
+  "tooltip.swampwanderer.chimera_yamato.lightning": "On Hit: +3.0 lightning damage & Slowness II (1.5s)",
+  "item.swampwanderer.bloodsand_bastion": "Bloodsand Bastion",
+  "tooltip.swampwanderer.bloodsand_bastion.lore": "Heavy two-handed gladiator trident (Epic Fight: Spear)"
 }
