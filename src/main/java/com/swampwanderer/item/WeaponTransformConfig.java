@@ -83,15 +83,15 @@ public final class WeaponTransformConfig {
             new HandTransform(0.0f, 2.00f / 16.0f, 2.50f / 16.0f, 5.0f, 0.0f, 0.0f, 1.0f)
         ));
         map.put("twin_bog_iron_fangs", new WeaponPairTransform(
-            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f),
-            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
+            new HandTransform(0.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f),
+            new HandTransform(0.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f)
         ));
         map.put("chimera_yamato", new WeaponPairTransform(
             new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f),
             new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
         ));
         map.put("bloodsand_bastion", new WeaponPairTransform(
-            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f),
+            new HandTransform(0.0f, 0.28f, 0.0f, 2.0f, 90.0f, 0.0f, 1.0f),
             new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
         ));
         return map;
