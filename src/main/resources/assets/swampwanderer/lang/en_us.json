@@ -398,5 +398,9 @@
   "item.swampwanderer.grab_gauntlet": "Grab Gauntlet (Damage · Creative)",
   "key.swampwanderer.grab": "Grab Target",
   "item.swampwanderer.grab_gauntlet_no_damage": "Grab Gauntlet (No Damage · Test)",
-  "key.swampwanderer.grab_dev": "Dev: Grab Config"
+  "key.swampwanderer.grab_dev": "Dev: Grab Config",
+  "item.swampwanderer.chimera_yamato": "Chimera Rider's Yamato",
+  "item.swampwanderer.chimera_yamato_saya": "Chimera Rider's Yamato Scabbard",
+  "tooltip.swampwanderer.chimera_yamato.lore": "Two-handed lightning odachi (Epic Fight: Uchigatana)",
+  "tooltip.swampwanderer.chimera_yamato.lightning": "On Hit: +3.0 lightning damage & Slowness II (1.5s)"
 }

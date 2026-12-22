@@ -53,6 +53,7 @@ import com.swampwanderer.entity.ToxicGlobEntity;
 import com.swampwanderer.entity.VineFangProjectileEntity;
 import com.swampwanderer.item.ApprenticeMageArmorItem;
 import com.swampwanderer.item.BlightShroudArmorItem;
+import com.swampwanderer.item.ChimeraYamatoItem;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ElementalMageArmorItem;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
@@ -307,6 +308,8 @@ public class SwampWandererMod {
     public static final DeferredItem<TwinBogIronFangsItem> TWIN_BOG_IRON_FANGS = ITEMS.register("twin_bog_iron_fangs", TwinBogIronFangsItem::new);
     public static final DeferredItem<TwinBogIronFangsOffhandItem> TWIN_BOG_IRON_FANGS_OFFHAND = ITEMS.register("twin_bog_iron_fangs_offhand", TwinBogIronFangsOffhandItem::new);
     public static final DeferredItem<LichBlackKatanaItem> LICH_BLACK_KATANA = ITEMS.register("lich_black_katana", LichBlackKatanaItem::new);
+    public static final DeferredItem<ChimeraYamatoItem> CHIMERA_YAMATO = ITEMS.register("chimera_yamato", ChimeraYamatoItem::new);
+    public static final DeferredItem<Item> CHIMERA_YAMATO_SAYA = ITEMS.register("chimera_yamato_saya", () -> new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<LichWalkerRevolverItem> LICH_WALKER_REVOLVER = ITEMS.register("lich_walker_revolver", LichWalkerRevolverItem::new);
     public static final DeferredItem<ForgottenCrownMaskItem> FORGOTTEN_CROWN_MASK = ITEMS.register("forgotten_crown_mask", ForgottenCrownMaskItem::new);
     public static final DeferredItem<GrabGauntletItem> GRAB_GAUNTLET = ITEMS.register("grab_gauntlet", () -> new GrabGauntletItem(false));
@@ -405,6 +408,7 @@ public class SwampWandererMod {
             output.accept(TWIN_BOG_IRON_FANGS.get());
             output.accept(FORGOTTEN_CROWN_MASK.get());
             output.accept(LICH_BLACK_KATANA.get());
+            output.accept(CHIMERA_YAMATO.get());
             output.accept(GRAB_GAUNTLET.get());
             output.accept(GRAB_GAUNTLET_NO_DAMAGE.get());
         })
@@ -416,6 +420,7 @@ public class SwampWandererMod {
         .displayItems((params, output) -> {
             output.accept(TWIN_BOG_IRON_FANGS.get());
             output.accept(LICH_BLACK_KATANA.get());
+            output.accept(CHIMERA_YAMATO.get());
         })
         .build());
 

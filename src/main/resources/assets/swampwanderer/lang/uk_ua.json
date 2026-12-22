@@ -398,5 +398,9 @@
   "item.swampwanderer.grab_gauntlet": "Рукавичка Захвату (Урон · Креатив)",
   "key.swampwanderer.grab": "Захват ворога",
   "item.swampwanderer.grab_gauntlet_no_damage": "Рукавичка Захвату (Без урону · Тест)",
-  "key.swampwanderer.grab_dev": "Dev: Налаштування захвату"
+  "key.swampwanderer.grab_dev": "Dev: Налаштування захвату",
+  "item.swampwanderer.chimera_yamato": "Ямато Вершника Хімери",
+  "item.swampwanderer.chimera_yamato_saya": "Піхви Ямато Вершника Хімери",
+  "tooltip.swampwanderer.chimera_yamato.lore": "Дворучне блискавичне одачі (Epic Fight: Учіґатана)",
+  "tooltip.swampwanderer.chimera_yamato.lightning": "Удар: +3.0 блискавичної шкоди та Сповільнення II (1.5 с.)"
 }

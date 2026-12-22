@@ -76,6 +76,13 @@ public final class SwampWandererClientEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             CuriosRendererRegistry.register((Item) SwampWandererMod.FORGOTTEN_CROWN_MASK.get(), ForgottenCrownMaskCurioRenderer::new);
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                SwampWandererMod.CHIMERA_YAMATO.get(),
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "sheathed"),
+                (stack, level, entity, seed) ->
+                    net.neoforged.fml.ModList.get().isLoaded("epicfight") && RenderChimeraYamato.RENDERING_SHEATHED
+                        ? 1.0f : 0.0f
+            );
             if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
                 yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.PATCHED_ITEM.registerEvent(e -> {
                     e.addItemRenderer(
@@ -85,6 +92,10 @@ public final class SwampWandererClientEvents {
                     e.addItemRenderer(
                         net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "lich_katana_revolver"),
                         RenderLichKatanaRevolver::new
+                    );
+                    e.addItemRenderer(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "chimera_yamato"),
+                        RenderChimeraYamato::new
                     );
                 });
             }
