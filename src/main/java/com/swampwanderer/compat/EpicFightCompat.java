@@ -72,7 +72,7 @@ public final class EpicFightCompat {
     @SuppressWarnings("removal")
     public static final Function<Item, CapabilityItem.Builder<?>> TWIN_FANGS_PRESET = (item) ->
         WeaponCapability.builder()
-            .category(WeaponCategories.SWORD)
+            .category(WeaponCategories.DAGGER)
             .styleProvider((entityPatch) -> Styles.TWO_HAND)
             .collider(TWIN_FANGS_COLLIDER)
             .hitSound(EpicFightSounds.BLADE_HIT)
@@ -81,17 +81,17 @@ public final class EpicFightCompat {
             .canBePlacedOffhand(true)
             .newStyleCombo(
                 Styles.TWO_HAND,
-                TWIN_FANGS_AUTO1,
-                TWIN_FANGS_AUTO2,
-                TWIN_FANGS_AUTO3,
-                TWIN_FANGS_AUTO4,
-                TWIN_FANGS_DASH,
-                TWIN_FANGS_AIRSLASH
+                Animations.DAGGER_DUAL_AUTO1,
+                Animations.DAGGER_DUAL_AUTO2,
+                Animations.DAGGER_DUAL_AUTO3,
+                Animations.DAGGER_DUAL_AUTO4,
+                Animations.DAGGER_DUAL_DASH,
+                Animations.DAGGER_DUAL_AIR_SLASH
             )
-            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, TWIN_FANGS_IDLE)
-            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.WALK, TWIN_FANGS_WALK)
-            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.RUN, TWIN_FANGS_RUN)
-            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.CHASE, TWIN_FANGS_RUN)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, Animations.BIPED_HOLD_DUAL_WEAPON)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.RUN, Animations.BIPED_RUN_DUAL)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.CHASE, Animations.BIPED_RUN_DUAL)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.BLOCK, Animations.SWORD_DUAL_GUARD)
             .weaponCombinationPredicator((entityPatch) -> true)
             .comboCancel((style) -> false);
 
@@ -145,7 +145,7 @@ public final class EpicFightCompat {
         if (patch != null) {
             boolean holdingFangs = player.getMainHandItem().getItem() instanceof TwinBogIronFangsItem;
             AnimationManager.AnimationAccessor<? extends StaticAnimation> idle =
-                holdingFangs && TWIN_FANGS_IDLE != null ? TWIN_FANGS_IDLE : Animations.BIPED_IDLE;
+                holdingFangs ? Animations.BIPED_HOLD_DUAL_WEAPON : Animations.BIPED_IDLE;
             if (idle != null) {
                 patch.playAnimationSynchronized(idle, 0.10f);
             }

@@ -1,17 +1,3 @@
 {
-  "loader": "neoforge:separate_transforms",
-  "base": {
-    "parent": "swampwanderer:item/twin_bog_iron_fangs_3d"
-  },
-  "perspectives": {
-    "gui": {
-      "parent": "swampwanderer:item/twin_bog_iron_fangs_icon"
-    },
-    "ground": {
-      "parent": "swampwanderer:item/twin_bog_iron_fangs_icon"
-    },
-    "fixed": {
-      "parent": "swampwanderer:item/twin_bog_iron_fangs_icon"
-    }
-  }
+  "parent": "swampwanderer:item/the_pink_thorn"
 }

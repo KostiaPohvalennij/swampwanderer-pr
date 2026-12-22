@@ -38,28 +38,6 @@ public final class SwampWandererClientEvents {
     @SubscribeEvent
     public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
         event.registerItem(new IClientItemExtensions() {
-            private TwinBogIronFangsRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (this.renderer == null) {
-                    this.renderer = new TwinBogIronFangsRenderer();
-                }
-                return this.renderer;
-            }
-        }, new Item[]{(Item) SwampWandererMod.TWIN_BOG_IRON_FANGS.get()});
-        event.registerItem(new IClientItemExtensions() {
-            private TwinBogIronFangsOffhandRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (this.renderer == null) {
-                    this.renderer = new TwinBogIronFangsOffhandRenderer();
-                }
-                return this.renderer;
-            }
-        }, new Item[]{(Item) SwampWandererMod.TWIN_BOG_IRON_FANGS_OFFHAND.get()});
-        event.registerItem(new IClientItemExtensions() {
             private ForgottenCrownMaskRenderer renderer;
 
             @Override
