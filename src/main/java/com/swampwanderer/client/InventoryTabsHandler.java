@@ -335,6 +335,16 @@ public final class InventoryTabsHandler {
         if (mc.player == null || mc.screen != null || !EpicFightSkillBridge.isLoaded()) {
             return;
         }
+        if (GrabClientHandler.isLocalPlayerHolding()) {
+            // Block Alt dodge roll, katana backstab, weapon skills, and combos while holding a grabbed target
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL.consumeClick()) {}
+            while (BACKSTAB_STRIKE_KEY.consumeClick()) {}
+            while (WEAPON_ABILITY_KEY.consumeClick()) {}
+            return;
+        }
         if (lichRevolverStanceHeld) {
             boolean attackPressed = false;
             while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {

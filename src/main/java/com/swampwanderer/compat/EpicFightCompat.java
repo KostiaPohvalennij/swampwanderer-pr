@@ -59,6 +59,10 @@ public final class EpicFightCompat {
     public static AnimationManager.AnimationAccessor<MovementAnimation> LICH_KATANA_RUN;
     public static AnimationManager.AnimationAccessor<StaticAnimation> LICH_KATANA_GUARD;
     public static AnimationManager.AnimationAccessor<StaticAnimation> LICH_REVOLVER_AIMING;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> GRAB_HOLD_RIGHT;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> GRAB_HOLD_LEFT;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> GRAB_PUNCH_RIGHT;
+    public static AnimationManager.AnimationAccessor<StaticAnimation> GRAB_PUNCH_LEFT;
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO1;
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO2;
     public static AnimationManager.AnimationAccessor<ComboAttackAnimation> LICH_KATANA_AUTO3;
@@ -194,6 +198,30 @@ public final class EpicFightCompat {
                 }
             });
         }
+    }
+
+    private static float sampleKeyframes(float[] times, float[] values, float t) {
+        if (t <= times[0]) return values[0];
+        int last = times.length - 1;
+        if (t >= times[last]) return values[last];
+        for (int i = 0; i < last; i++) {
+            if (t <= times[i + 1]) {
+                float span = Math.max(0.0001f, times[i + 1] - times[i]);
+                float frac = (t - times[i]) / span;
+                return net.minecraft.util.Mth.lerp(frac, values[i], values[i + 1]);
+            }
+        }
+        return values[last];
+    }
+
+    private static float grabEaseOut(float t) {
+        float u = 1.0f - net.minecraft.util.Mth.clamp(t, 0.0f, 1.0f);
+        return 1.0f - u * u * u;
+    }
+
+    private static float grabEaseInOut(float t) {
+        t = net.minecraft.util.Mth.clamp(t, 0.0f, 1.0f);
+        return t < 0.5f ? 4.0f * t * t * t : 1.0f - (float) Math.pow(-2.0f * t + 2.0f, 3) * 0.5f;
     }
 
     private static void registerAnimations(AnimationManager.AnimationRegistryEvent event) {
@@ -339,6 +367,22 @@ public final class EpicFightCompat {
                             .mul(new org.joml.Quaternionf().rotateX((float) Math.toRadians(pitch)));
                     }
                 )
+        );
+        GRAB_HOLD_RIGHT = builder.nextAccessor(
+            "biped/skill/grab_hold_right",
+            (accessor) -> new StaticAnimation(0.06f, true, accessor, Armatures.BIPED)
+        );
+        GRAB_HOLD_LEFT = builder.nextAccessor(
+            "biped/skill/grab_hold_left",
+            (accessor) -> new StaticAnimation(0.06f, true, accessor, Armatures.BIPED)
+        );
+        GRAB_PUNCH_RIGHT = builder.nextAccessor(
+            "biped/skill/grab_punch_right",
+            (accessor) -> new StaticAnimation(0.02f, false, accessor, Armatures.BIPED)
+        );
+        GRAB_PUNCH_LEFT = builder.nextAccessor(
+            "biped/skill/grab_punch_left",
+            (accessor) -> new StaticAnimation(0.02f, false, accessor, Armatures.BIPED)
         );
         LICH_KATANA_AUTO1 = builder.nextAccessor(
             "biped/combat/lich_katana_auto1",

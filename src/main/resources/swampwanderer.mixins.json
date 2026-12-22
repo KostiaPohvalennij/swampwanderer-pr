@@ -15,6 +15,8 @@
     "CreativeArmorTabMixin",
     "ReforgeSlotGlowMixin",
     "HotbarSlotGlowMixin",
+    "GrabArmPoseMixin",
+    "GrabCameraMixin",
     "InvisibleEquipmentMixin$VanillaArmorMixin",
     "InvisibleEquipmentMixin$VanillaHandItemMixin",
     "InvisibleEquipmentMixin$EpicFightArmorMixin",

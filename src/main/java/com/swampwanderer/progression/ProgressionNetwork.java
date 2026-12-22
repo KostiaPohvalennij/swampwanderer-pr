@@ -906,6 +906,92 @@ public final class ProgressionNetwork {
                 }
             })
         );
+        registrar.playToServer(
+            GrabActionPayload.TYPE,
+            GrabActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    com.swampwanderer.combat.GrabCombatSystem.handleAction(serverPlayer, payload.action());
+                }
+            })
+        );
+        registrar.playToClient(
+            GrabStatePayload.TYPE,
+            GrabStatePayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.GrabClientHandler.handleStatePacket(
+                        payload.holderId(),
+                        payload.targetId(),
+                        payload.active(),
+                        payload.totalTicksLeft(),
+                        payload.windowTicksLeft(),
+                        payload.punched(),
+                        payload.strikeRightHand()
+                    ));
+                }
+            }
+        );
+    }
+
+    public record GrabActionPayload(byte action) implements CustomPacketPayload {
+        public static final Type<GrabActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "grab_action"));
+
+        public static final StreamCodec<ByteBuf, GrabActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BYTE,
+            GrabActionPayload::action,
+            GrabActionPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record GrabStatePayload(
+        int holderId,
+        int targetId,
+        boolean active,
+        int totalTicksLeft,
+        int windowTicksLeft,
+        boolean punched,
+        boolean strikeRightHand
+    ) implements CustomPacketPayload {
+        public static final Type<GrabStatePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "grab_state"));
+
+        public static final StreamCodec<ByteBuf, GrabStatePayload> STREAM_CODEC = new StreamCodec<>() {
+            @Override
+            public GrabStatePayload decode(ByteBuf buf) {
+                return new GrabStatePayload(
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf)
+                );
+            }
+
+            @Override
+            public void encode(ByteBuf buf, GrabStatePayload p) {
+                ByteBufCodecs.VAR_INT.encode(buf, p.holderId());
+                ByteBufCodecs.VAR_INT.encode(buf, p.targetId());
+                ByteBufCodecs.BOOL.encode(buf, p.active());
+                ByteBufCodecs.VAR_INT.encode(buf, p.totalTicksLeft());
+                ByteBufCodecs.VAR_INT.encode(buf, p.windowTicksLeft());
+                ByteBufCodecs.BOOL.encode(buf, p.punched());
+                ByteBufCodecs.BOOL.encode(buf, p.strikeRightHand());
+            }
+        };
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     public record UpgradeSpecNodePayload(byte target) implements CustomPacketPayload {

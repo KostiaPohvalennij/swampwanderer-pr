@@ -56,6 +56,7 @@ import com.swampwanderer.item.BlightShroudArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ElementalMageArmorItem;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
+import com.swampwanderer.item.GrabGauntletItem;
 import com.swampwanderer.item.LichBlackKatanaItem;
 import com.swampwanderer.item.LichWalkerRevolverItem;
 import com.swampwanderer.item.LocationBarrierWandItem;
@@ -308,6 +309,8 @@ public class SwampWandererMod {
     public static final DeferredItem<LichBlackKatanaItem> LICH_BLACK_KATANA = ITEMS.register("lich_black_katana", LichBlackKatanaItem::new);
     public static final DeferredItem<LichWalkerRevolverItem> LICH_WALKER_REVOLVER = ITEMS.register("lich_walker_revolver", LichWalkerRevolverItem::new);
     public static final DeferredItem<ForgottenCrownMaskItem> FORGOTTEN_CROWN_MASK = ITEMS.register("forgotten_crown_mask", ForgottenCrownMaskItem::new);
+    public static final DeferredItem<GrabGauntletItem> GRAB_GAUNTLET = ITEMS.register("grab_gauntlet", () -> new GrabGauntletItem(false));
+    public static final DeferredItem<GrabGauntletItem> GRAB_GAUNTLET_NO_DAMAGE = ITEMS.register("grab_gauntlet_no_damage", () -> new GrabGauntletItem(true));
     public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_HELMET = ITEMS.register("shadow_assassin_t1_helmet", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.HELMET, 1));
     public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_CHESTPLATE = ITEMS.register("shadow_assassin_t1_chestplate", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.CHESTPLATE, 1));
     public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_LEGGINGS = ITEMS.register("shadow_assassin_t1_leggings", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.LEGGINGS, 1));
@@ -402,6 +405,8 @@ public class SwampWandererMod {
             output.accept(TWIN_BOG_IRON_FANGS.get());
             output.accept(FORGOTTEN_CROWN_MASK.get());
             output.accept(LICH_BLACK_KATANA.get());
+            output.accept(GRAB_GAUNTLET.get());
+            output.accept(GRAB_GAUNTLET_NO_DAMAGE.get());
         })
         .build());
 

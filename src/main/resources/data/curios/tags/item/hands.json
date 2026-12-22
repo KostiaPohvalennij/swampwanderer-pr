@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "swampwanderer:grab_gauntlet",
+    "swampwanderer:grab_gauntlet_no_damage"
+  ]
+}

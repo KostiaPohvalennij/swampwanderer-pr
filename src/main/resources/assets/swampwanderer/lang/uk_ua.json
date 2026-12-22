@@ -394,5 +394,9 @@
   "item.swampwanderer.cryomancer_t3_helmet": "Каптур Кріоманта III",
   "item.swampwanderer.cryomancer_t3_chestplate": "Одіяння Кріоманта III",
   "item.swampwanderer.cryomancer_t3_leggings": "Поножі Кріоманта III",
-  "item.swampwanderer.cryomancer_t3_boots": "Чоботи Кріоманта III"
+  "item.swampwanderer.cryomancer_t3_boots": "Чоботи Кріоманта III",
+  "item.swampwanderer.grab_gauntlet": "Рукавичка Захвату (Урон · Креатив)",
+  "key.swampwanderer.grab": "Захват ворога",
+  "item.swampwanderer.grab_gauntlet_no_damage": "Рукавичка Захвату (Без урону · Тест)",
+  "key.swampwanderer.grab_dev": "Dev: Налаштування захвату"
 }

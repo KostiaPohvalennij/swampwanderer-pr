@@ -394,5 +394,9 @@
   "item.swampwanderer.cryomancer_t3_leggings": "Cryomancer Leggings III",
   "item.swampwanderer.cryomancer_t3_boots": "Cryomancer Boots III",
   "key.swampwanderer.weapon_pos_dev": "Dev: Weapon Hand Positions",
-  "key.swampwanderer.dev_config": "Dev: Mod Config Studio"
+  "key.swampwanderer.dev_config": "Dev: Mod Config Studio",
+  "item.swampwanderer.grab_gauntlet": "Grab Gauntlet (Damage · Creative)",
+  "key.swampwanderer.grab": "Grab Target",
+  "item.swampwanderer.grab_gauntlet_no_damage": "Grab Gauntlet (No Damage · Test)",
+  "key.swampwanderer.grab_dev": "Dev: Grab Config"
 }
