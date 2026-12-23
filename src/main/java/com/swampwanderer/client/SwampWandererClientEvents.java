@@ -109,6 +109,10 @@ public final class SwampWandererClientEvents {
                         net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "bloodsand_bastion"),
                         RenderBloodsandBastion::new
                     );
+                    e.addItemRenderer(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "hive_crook"),
+                        RenderHiveCrook::new
+                    );
                 });
             }
         });

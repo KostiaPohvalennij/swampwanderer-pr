@@ -81,6 +81,7 @@ public class WeaponPositionDevScreen extends Screen {
         weapons.add(new WeaponEntry("twin_bog_iron_fangs", "Болотні Ікла", new ItemStack(SwampWandererMod.TWIN_BOG_IRON_FANGS.get())));
         weapons.add(new WeaponEntry("chimera_yamato", "Ямато Хімери", new ItemStack(SwampWandererMod.CHIMERA_YAMATO.get())));
         weapons.add(new WeaponEntry("bloodsand_bastion", "Бастіон Пісків", new ItemStack(SwampWandererMod.BLOODSAND_BASTION.get())));
+        weapons.add(new WeaponEntry("hive_crook", "Посох Вулика", new ItemStack(SwampWandererMod.HIVE_CROOK.get())));
     }
 
     private boolean isTwinFangsSelected() {
@@ -384,7 +385,7 @@ public class WeaponPositionDevScreen extends Screen {
             } else if ("lich_walker_revolver".equals(id)) {
                 p.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                 p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(SwampWandererMod.LICH_WALKER_REVOLVER.get()));
-            } else if ("chimera_yamato".equals(id) || "bloodsand_bastion".equals(id)) {
+            } else if ("chimera_yamato".equals(id) || "bloodsand_bastion".equals(id) || "hive_crook".equals(id)) {
                 ItemStack preview = weapons.get(selectedWeaponIdx).stack().copy();
                 p.setItemSlot(EquipmentSlot.MAINHAND, editRightHand ? preview : ItemStack.EMPTY);
                 p.setItemSlot(EquipmentSlot.OFFHAND, editRightHand ? ItemStack.EMPTY : preview);

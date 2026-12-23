@@ -405,5 +405,8 @@
   "tooltip.swampwanderer.chimera_yamato.lore": "Дворучне блискавичне одачі (Epic Fight: Учіґатана)",
   "tooltip.swampwanderer.chimera_yamato.lightning": "[Утримання M4]: Заряд мани (3×150) · [ЛКМ]: Лезо блискавки (3 шкоди, 3 влуч. → Електрошок 1.5с) · [M5]: Judgement Cut (35 шкоди, 20 бл.)",
   "item.swampwanderer.bloodsand_bastion": "Бастіон Кривавих Пісків",
-  "tooltip.swampwanderer.bloodsand_bastion.lore": "Важкий дворучний гладіаторський тризуб (Epic Fight: Спис)"
+  "tooltip.swampwanderer.bloodsand_bastion.lore": "Важкий дворучний гладіаторський тризуб (Epic Fight: Спис)",
+  "item.swampwanderer.hive_crook": "Посох Королеви Бджіл",
+  "tooltip.swampwanderer.hive_crook.lore": "Друїдський посох Королеви Бджіл зі світним вуликом-ліхтарем (Iron's Spellbooks: Посох)",
+  "tooltip.swampwanderer.hive_crook.passive": "Пасивно: Медове благословення (Регенерація I при пораненні) · Удар: Бджолина отрута (Отрута II, 3с)"
 }

@@ -2,6 +2,7 @@ package com.swampwanderer.reforge;
 
 import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
+import com.swampwanderer.item.HiveCrookItem;
 import com.swampwanderer.item.TwinBogIronFangsItem;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -53,7 +54,8 @@ public final class ReforgeHelper {
             return ReforgeModifier.TargetCategory.ARMOR;
         }
         if (item instanceof SwordItem || item instanceof AxeItem || item instanceof TridentItem
-            || item instanceof MaceItem || item instanceof TwinBogIronFangsItem) {
+            || item instanceof MaceItem || item instanceof TwinBogIronFangsItem
+            || item instanceof HiveCrookItem) {
             return ReforgeModifier.TargetCategory.WEAPON_OR_TOMB;
         }
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);

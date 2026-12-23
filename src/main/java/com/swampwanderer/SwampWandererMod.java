@@ -59,6 +59,7 @@ import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ElementalMageArmorItem;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
 import com.swampwanderer.item.GrabGauntletItem;
+import com.swampwanderer.item.HiveCrookItem;
 import com.swampwanderer.item.LichBlackKatanaItem;
 import com.swampwanderer.item.LichWalkerRevolverItem;
 import com.swampwanderer.item.LocationBarrierWandItem;
@@ -315,6 +316,7 @@ public class SwampWandererMod {
     public static final DeferredItem<ChimeraYamatoItem> CHIMERA_YAMATO = ITEMS.register("chimera_yamato", ChimeraYamatoItem::new);
     public static final DeferredItem<Item> CHIMERA_YAMATO_SAYA = ITEMS.register("chimera_yamato_saya", () -> new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<BloodsandBastionItem> BLOODSAND_BASTION = ITEMS.register("bloodsand_bastion", BloodsandBastionItem::new);
+    public static final DeferredItem<HiveCrookItem> HIVE_CROOK = ITEMS.register("hive_crook", HiveCrookItem::new);
     public static final DeferredItem<LichWalkerRevolverItem> LICH_WALKER_REVOLVER = ITEMS.register("lich_walker_revolver", LichWalkerRevolverItem::new);
     public static final DeferredItem<ForgottenCrownMaskItem> FORGOTTEN_CROWN_MASK = ITEMS.register("forgotten_crown_mask", ForgottenCrownMaskItem::new);
     public static final DeferredItem<GrabGauntletItem> GRAB_GAUNTLET = ITEMS.register("grab_gauntlet", () -> new GrabGauntletItem(false));
@@ -415,6 +417,7 @@ public class SwampWandererMod {
             output.accept(LICH_BLACK_KATANA.get());
             output.accept(CHIMERA_YAMATO.get());
             output.accept(BLOODSAND_BASTION.get());
+            output.accept(HIVE_CROOK.get());
             output.accept(GRAB_GAUNTLET.get());
             output.accept(GRAB_GAUNTLET_NO_DAMAGE.get());
         })
@@ -428,6 +431,7 @@ public class SwampWandererMod {
             output.accept(LICH_BLACK_KATANA.get());
             output.accept(CHIMERA_YAMATO.get());
             output.accept(BLOODSAND_BASTION.get());
+            output.accept(HIVE_CROOK.get());
         })
         .build());
 

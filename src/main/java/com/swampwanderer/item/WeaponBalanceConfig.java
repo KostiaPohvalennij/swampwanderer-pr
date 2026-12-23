@@ -66,6 +66,15 @@ public final class WeaponBalanceConfig {
     public double bloodsandBastionArmor = 2.0;
     public double bloodsandBastionKnockbackRes = 0.15;
 
+    // The Hive-Crook (Bee Queen Staff)
+    public double hiveCrookDamage = 7.0;
+    public double hiveCrookAttackSpeed = 1.3;
+    public double hiveCrookNatureSpellPower = 0.20;
+    public double hiveCrookSpellPower = 0.10;
+    public double hiveCrookMaxMana = 75.0;
+    public double hiveCrookManaRegen = 0.15;
+    public double hiveCrookCooldownReduction = 0.10;
+
     public static synchronized WeaponBalanceConfig get() {
         if (INSTANCE == null) {
             INSTANCE = loadOrCreate();

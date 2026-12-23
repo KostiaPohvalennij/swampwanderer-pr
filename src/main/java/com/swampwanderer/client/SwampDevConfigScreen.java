@@ -96,6 +96,7 @@ public class SwampDevConfigScreen extends Screen {
         weaponItems.add(new WeaponItem("twin_bog_iron_fangs", "Болотні Ікла", SwampWandererMod.TWIN_BOG_IRON_FANGS));
         weaponItems.add(new WeaponItem("chimera_yamato", "Ямато Хімери", SwampWandererMod.CHIMERA_YAMATO));
         weaponItems.add(new WeaponItem("bloodsand_bastion", "Бастіон Пісків", SwampWandererMod.BLOODSAND_BASTION));
+        weaponItems.add(new WeaponItem("hive_crook", "Посох Вулика", SwampWandererMod.HIVE_CROOK));
 
         armorItems.add(new ArmorItemEntry("apprentice_mage", "Учень-Маг (Старт)", () -> ArmorBalanceConfig.get().apprenticeMage,
             SwampWandererMod.APPRENTICE_MAGE_HELMET, SwampWandererMod.APPRENTICE_MAGE_CHESTPLATE,
@@ -277,6 +278,7 @@ public class SwampDevConfigScreen extends Screen {
         if ("lich_walker_revolver".equals(id)) return 9;
         if ("chimera_yamato".equals(id)) return 4;
         if ("bloodsand_bastion".equals(id)) return 5;
+        if ("hive_crook".equals(id)) return 7;
         return 6;
     }
 
@@ -313,6 +315,14 @@ public class SwampDevConfigScreen extends Screen {
             y = addNumField("Дальність", x, y, w, minY, maxY, wc.bloodsandBastionRange, v -> wc.bloodsandBastionRange = v);
             y = addNumField("Броня (+)", x, y, w, minY, maxY, wc.bloodsandBastionArmor, v -> wc.bloodsandBastionArmor = v);
             addNumField("Стійкість відкид.", x, y, w, minY, maxY, wc.bloodsandBastionKnockbackRes, v -> wc.bloodsandBastionKnockbackRes = v);
+        } else if ("hive_crook".equals(id)) {
+            y = addNumField("Урон посоха", x, y, w, minY, maxY, wc.hiveCrookDamage, v -> wc.hiveCrookDamage = v);
+            y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.hiveCrookAttackSpeed, v -> wc.hiveCrookAttackSpeed = v);
+            y = addNumField("Сила Природи", x, y, w, minY, maxY, wc.hiveCrookNatureSpellPower, v -> wc.hiveCrookNatureSpellPower = v);
+            y = addNumField("Сила Заклять", x, y, w, minY, maxY, wc.hiveCrookSpellPower, v -> wc.hiveCrookSpellPower = v);
+            y = addNumField("Макс. мана (+)", x, y, w, minY, maxY, wc.hiveCrookMaxMana, v -> wc.hiveCrookMaxMana = v);
+            y = addNumField("Реген мани", x, y, w, minY, maxY, wc.hiveCrookManaRegen, v -> wc.hiveCrookManaRegen = v);
+            addNumField("Зменш. КД", x, y, w, minY, maxY, wc.hiveCrookCooldownReduction, v -> wc.hiveCrookCooldownReduction = v);
         } else {
             y = addNumField("Урон ікл", x, y, w, minY, maxY, wc.twinFangsDamage, v -> wc.twinFangsDamage = v);
             y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.twinFangsAttackSpeed, v -> wc.twinFangsAttackSpeed = v);

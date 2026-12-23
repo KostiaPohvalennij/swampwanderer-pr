@@ -94,6 +94,10 @@ public final class WeaponTransformConfig {
             new HandTransform(0.0f, 0.28f, 0.0f, 2.0f, 90.0f, 0.0f, 1.0f),
             new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
         ));
+        map.put("hive_crook", new WeaponPairTransform(
+            new HandTransform(0.0f, 0.06f, 0.10f, -36.0f, 180.0f, 0.0f, 1.0f),
+            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
+        ));
         return map;
     }
 
