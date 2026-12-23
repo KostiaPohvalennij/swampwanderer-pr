@@ -966,6 +966,59 @@ public final class ProgressionNetwork {
                 }
             }
         );
+        registrar.playToServer(
+            BloodsandActionPayload.TYPE,
+            BloodsandActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                    com.swampwanderer.combat.BloodsandBastionCombat.handleAction(serverPlayer, payload.action());
+                }
+            })
+        );
+        registrar.playToClient(
+            BloodsandThrownPayload.TYPE,
+            BloodsandThrownPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.BloodsandBastionClientHandler.handleThrownPacket(
+                        payload.entityId(),
+                        payload.thrown()
+                    ));
+                }
+            }
+        );
+    }
+
+    public record BloodsandThrownPayload(int entityId, boolean thrown) implements CustomPacketPayload {
+        public static final Type<BloodsandThrownPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "bloodsand_thrown"));
+
+        public static final StreamCodec<ByteBuf, BloodsandThrownPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, BloodsandThrownPayload::entityId,
+            ByteBufCodecs.BOOL, BloodsandThrownPayload::thrown,
+            BloodsandThrownPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record BloodsandActionPayload(byte action) implements CustomPacketPayload {
+        public static final Type<BloodsandActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "bloodsand_action"));
+
+        public static final StreamCodec<ByteBuf, BloodsandActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BYTE,
+            BloodsandActionPayload::action,
+            BloodsandActionPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     public record ElectroshockVfxPayload(int entityId, int durationTicks) implements CustomPacketPayload {

@@ -107,6 +107,10 @@ public class WeaponPositionDevScreen extends Screen {
         tabX += 100;
         addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 108, tabH, "Позиції зброї", b -> {}, true));
         tabX += 112;
+        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 118, tabH, "Редактор анімацій", b -> {
+            if (minecraft != null) minecraft.setScreen(new AnimationEditorScreen());
+        }, false));
+        tabX += 122;
         addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 72, tabH, "Закрити", b -> this.onClose(), false));
 
         // Left: Weapon list

@@ -80,6 +80,7 @@
   "item.swampwanderer.blight_shroud_t2_boots": "Пробуджені Черевики Покровів Скверни",
   "effect.swampwanderer.blight_corrosion": "Роз'їдання Скверни",
   "effect.swampwanderer.electroshock": "Електрошок",
+  "effect.swampwanderer.viscous_armor": "В'язка Броня",
   "item.swampwanderer.lich_black_katana": "Катана та Револьвер Ліча",
   "tooltip.swampwanderer.lich_black_katana.lore": "Чорна катана в правій руці та срібний револьвер у лівій — зброя Повелителя Некрополю.",
   "item.swampwanderer.lich_walker_revolver": "Револьвер Ліча-Блукача",
@@ -406,6 +407,7 @@
   "tooltip.swampwanderer.chimera_yamato.lightning": "[Утримання M4]: Заряд мани (3×150) · [ЛКМ]: Лезо блискавки (3 шкоди, 3 влуч. → Електрошок 1.5с) · [M5]: Judgement Cut (35 шкоди, 20 бл.)",
   "item.swampwanderer.bloodsand_bastion": "Бастіон Кривавих Пісків",
   "tooltip.swampwanderer.bloodsand_bastion.lore": "Важкий дворучний гладіаторський тризуб (Epic Fight: Спис)",
+"tooltip.swampwanderer.bloodsand_bastion.abilities": "[M4]: Кидок на слизу (10 шкоди + притяг., боси ×3 = 30) · [Shift+ПКМ]: В'язка Броня (3.5с, -60% шкоди, без відкидання)",
   "item.swampwanderer.hive_crook": "Посох Королеви Бджіл",
   "tooltip.swampwanderer.hive_crook.lore": "Друїдський посох Королеви Бджіл зі світним вуликом-ліхтарем (Iron's Spellbooks: Посох)",
   "tooltip.swampwanderer.hive_crook.passive": "Пасивно: Медове благословення (Регенерація I при пораненні) · Удар: Бджолина отрута (Отрута II, 3с)"

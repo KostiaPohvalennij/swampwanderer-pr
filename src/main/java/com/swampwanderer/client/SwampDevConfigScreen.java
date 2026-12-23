@@ -181,6 +181,10 @@ public class SwampDevConfigScreen extends Screen {
             if (minecraft != null) minecraft.setScreen(new WeaponPositionDevScreen());
         }, false));
         tabX += 112;
+        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 118, tabH, "Редактор анімацій", b -> {
+            if (minecraft != null) minecraft.setScreen(new AnimationEditorScreen());
+        }, false));
+        tabX += 122;
         addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 72, tabH, "Закрити", b -> this.onClose(), false));
 
         // Left: Category toggle (Weapons / Armor)

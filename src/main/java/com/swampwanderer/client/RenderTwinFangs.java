@@ -59,6 +59,7 @@ public class RenderTwinFangs extends RenderItemBase {
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, mainMat);
             com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs").rightHand.apply(poseStack);
+            AnimationEditorRuntime.applyWeaponOverride(poseStack, "twin_bog_iron_fangs", entitypatch);
             itemRenderer.renderStatic(
                 stack,
                 ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,

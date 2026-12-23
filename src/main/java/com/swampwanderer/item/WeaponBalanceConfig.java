@@ -59,8 +59,8 @@ public final class WeaponBalanceConfig {
     public double chimeraYamatoRange = 0.5;
     public double chimeraYamatoLightningDamage = 3.0;
 
-    // Bloodsand Bastion
-    public double bloodsandBastionDamage = 13.0;
+    // Bloodsand Bastion (Тризубець Славути)
+    public double bloodsandBastionDamage = 20.0;
     public double bloodsandBastionAttackSpeed = 1.2;
     public double bloodsandBastionRange = 1.0;
     public double bloodsandBastionArmor = 2.0;

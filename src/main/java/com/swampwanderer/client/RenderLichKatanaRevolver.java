@@ -46,6 +46,7 @@ public class RenderLichKatanaRevolver extends RenderItemBase {
         poseStack.pushPose();
         MathUtils.mulStack(poseStack, mainMat);
         com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("lich_black_katana").rightHand.apply(poseStack);
+        AnimationEditorRuntime.applyWeaponOverride(poseStack, "lich_black_katana", entitypatch);
         itemRenderer.renderStatic(
             stack,
             ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,

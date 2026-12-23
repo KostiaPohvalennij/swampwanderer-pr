@@ -17,6 +17,7 @@
     "HotbarSlotGlowMixin",
     "GrabArmPoseMixin",
     "GrabCameraMixin",
+    "AnimationEditorPoseMixin",
     "InvisibleEquipmentMixin$VanillaArmorMixin",
     "InvisibleEquipmentMixin$VanillaHandItemMixin",
     "InvisibleEquipmentMixin$EpicFightArmorMixin",

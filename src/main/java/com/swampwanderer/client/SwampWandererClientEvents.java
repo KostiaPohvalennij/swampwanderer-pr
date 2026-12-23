@@ -34,6 +34,7 @@ public final class SwampWandererClientEvents {
         event.registerEntityRenderer((EntityType) SwampWandererMod.TEST_DUMMY_3000.get(), TestDummyRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.LIGHTNING_SLASH.get(), LightningSlashRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.JUDGEMENT_CUT.get(), JudgementCutRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.SLIME_TRIDENT.get(), SlimeTridentProjectileRenderer::new);
         event.registerBlockEntityRenderer(SwampWandererMod.LOCATION_BARRIER_BE.get(), LocationBarrierRenderer::new);
     }
 

@@ -6,6 +6,7 @@ import com.swampwanderer.item.WeaponTransformConfig;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.InteractionHand;
+import com.mojang.math.Axis;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import yesman.epicfight.api.utils.math.MathUtils;
@@ -14,7 +15,10 @@ import yesman.epicfight.client.renderer.patched.item.RenderItemBase;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 /**
- * Epic Fight renderer for Bloodsand Bastion that applies live WeaponTransformConfig (F7 dev menu) offsets.
+ * Epic Fight renderer for Bloodsand Bastion:
+ * - Applies live WeaponTransformConfig (F7 dev menu) offsets during normal combat.
+ * - Flips the trident 180 deg along X during aiming and throwing so the 3-prong blade points strictly forward.
+ * - During Viscous Armor, records the live MAIN_HAND bone offset so QuenRenderer plants the trident vertically.
  */
 public class RenderBloodsandBastion extends RenderItemBase {
     public RenderBloodsandBastion(JsonElement jsonElement) {
@@ -32,11 +36,32 @@ public class RenderBloodsandBastion extends RenderItemBase {
         int packedLight,
         float partialTicks
     ) {
+        var original = entitypatch.getOriginal();
+        if (original != null && BloodsandBastionClientHandler.isTridentThrown(original.getId())) {
+            // Hide trident from hand while it is flying out on the slime tether
+            return;
+        }
         OpenMatrix4f mat = getCorrectionMatrix(entitypatch, hand, poses);
         poseStack.pushPose();
         MathUtils.mulStack(poseStack, mat);
+        // When Viscous Armor shield is active, record the live MAIN_HAND bone offset in world space so
+        // QuenRenderer plants the trident strictly upright (90 deg to ground) RIGHT THROUGH the player's hand!
+        if (original != null && original.hasEffect(com.swampwanderer.SwampWandererMod.VISCOUS_ARMOR) && hand == InteractionHand.MAIN_HAND) {
+            try {
+                OpenMatrix4f modelMat = entitypatch.getModelMatrix(partialTicks);
+                OpenMatrix4f worldHandMat = OpenMatrix4f.mul(modelMat, mat, null);
+                // Negate X/Z to account for Epic Fight's 180-deg Y model matrix convention (was behind player's back)
+                QuenRenderer.setHandOffset(original.getId(), -worldHandMat.m30, -worldHandMat.m32);
+            } catch (Throwable ignored) {}
+            return;
+        }
         WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon("bloodsand_bastion");
         (hand == InteractionHand.MAIN_HAND ? pair.rightHand : pair.leftHand).apply(poseStack);
+        // Flip 180 deg during aim & throw so the 3-prong blade points strictly forward instead of the pommel
+        if (original != null && hand == InteractionHand.MAIN_HAND && BloodsandBastionClientHandler.isPlayerAimingOrThrowing(original.getId())) {
+            poseStack.mulPose(Axis.XP.rotationDegrees(180.0f));
+        }
+        AnimationEditorRuntime.applyWeaponOverride(poseStack, "bloodsand_bastion", entitypatch);
         itemRenderer.renderStatic(
             stack,
             hand == InteractionHand.MAIN_HAND ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND,

@@ -7,12 +7,16 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import com.swampwanderer.SwampWandererMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,10 +31,20 @@ import org.joml.Matrix4f;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class QuenRenderer {
+    private static final java.util.Map<Integer, double[]> HAND_OFFSETS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private QuenRenderer() {}
+
+    public static void setHandOffset(int entityId, double ox, double oz) {
+        HAND_OFFSETS.put(entityId, new double[]{ox, oz});
+    }
 
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            renderPlantedTridents(event);
+            return;
+        }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             return;
         }
@@ -42,7 +56,8 @@ public final class QuenRenderer {
 
         boolean anyQuen = false;
         for (Player player : level.players()) {
-            if (player.isAlive() && player.hasEffect(SwampWandererMod.QUEN_SHIELD)
+            if (player.isAlive()
+                && (player.hasEffect(SwampWandererMod.QUEN_SHIELD) || player.hasEffect(SwampWandererMod.VISCOUS_ARMOR))
                 && !(player == mc.player && mc.options.getCameraType().isFirstPerson())) {
                 anyQuen = true;
                 break;
@@ -67,7 +82,9 @@ public final class QuenRenderer {
         boolean hasVerts = false;
 
         for (Player player : level.players()) {
-            if (!player.isAlive() || !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+            boolean hasQuen = player.isAlive() && player.hasEffect(SwampWandererMod.QUEN_SHIELD);
+            boolean hasViscous = player.isAlive() && player.hasEffect(SwampWandererMod.VISCOUS_ARMOR);
+            if (!hasQuen && !hasViscous) {
                 continue;
             }
             if (player == mc.player && mc.options.getCameraType().isFirstPerson()) {
@@ -76,11 +93,12 @@ public final class QuenRenderer {
 
             float time = (player.tickCount + partialTick) * 0.045f;
             float pulse = 0.88f + 0.12f * Mth.sin(time * 2.5f);
-            float radius = 1.48f + 0.03f * Mth.sin(time * 2.0f);
+            float baseRadius = hasViscous ? 2.08f : 1.48f;
+            float radius = baseRadius + 0.03f * Mth.sin(time * 2.0f);
 
             Vec3 playerPos = player.getPosition(partialTick);
             double centerX = playerPos.x;
-            double centerY = playerPos.y + player.getBbHeight() * 0.52;
+            double centerY = playerPos.y + (hasViscous ? 1.15 : player.getBbHeight() * 0.52);
             double centerZ = playerPos.z;
 
             poseStack.pushPose();
@@ -97,9 +115,9 @@ public final class QuenRenderer {
 
             int stacks = 18;
             int slices = 28;
-            int r = 185;
-            int g = 14;
-            int b = 18;
+            int r = hasViscous ? 42 : 185;
+            int g = hasViscous ? 168 : 14;
+            int b = hasViscous ? 255 : 18;
 
             for (int i = 0; i < stacks; i++) {
                 float phi0 = (float) Math.PI * ((float) i / stacks - 0.5f);
@@ -139,6 +157,75 @@ public final class QuenRenderer {
 
         RenderSystem.depthMask(true);
         RenderSystem.disableBlend();
+    }
+
+    /**
+     * Renders Bloodsand Bastion planted STRICTLY UPRIGHT (90 degrees to ground, pommel touching ground)
+     * in world space for any player with Viscous Armor active.
+     */
+    private static void renderPlantedTridents(RenderLevelStageEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) {
+            return;
+        }
+        Vec3 camPos = event.getCamera().getPosition();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+        PoseStack poseStack = event.getPoseStack();
+        var itemRenderer = mc.getItemRenderer();
+        var buffers = mc.renderBuffers().bufferSource();
+        ItemStack stack = null;
+
+        for (Player player : level.players()) {
+            if (!player.isAlive() || !player.hasEffect(SwampWandererMod.VISCOUS_ARMOR)) {
+                continue;
+            }
+            if (!(player.getMainHandItem().getItem() == SwampWandererMod.BLOODSAND_BASTION.get())) {
+                continue;
+            }
+            if (stack == null) {
+                stack = new ItemStack(SwampWandererMod.BLOODSAND_BASTION.get());
+            }
+
+            Vec3 playerPos = player.getPosition(partialTick);
+            float yaw = Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot);
+            // Snap strictly vertical (90 deg to ground) trident X/Z directly into the player's live hand bone
+            double[] handOff = HAND_OFFSETS.get(player.getId());
+            double tx;
+            double tz;
+            if (handOff != null) {
+                tx = playerPos.x + handOff[0];
+                tz = playerPos.z + handOff[1];
+            } else {
+                double rad = Math.toRadians(yaw);
+                double fwdX = -Math.sin(rad);
+                double fwdZ = Math.cos(rad);
+                double rightX = -fwdZ;
+                double rightZ = fwdX;
+                tx = playerPos.x + fwdX * 0.42 + rightX * -0.26;
+                tz = playerPos.z + fwdZ * 0.42 + rightZ * -0.26;
+            }
+            // Model bottom pommel is at y = -13.696 px (-1.356 blocks below model center (8,8,8))
+            double ty = playerPos.y + 1.356;
+
+            int light = mc.getEntityRenderDispatcher().getPackedLightCoords(player, partialTick);
+            poseStack.pushPose();
+            poseStack.translate(tx - camPos.x, ty - camPos.y, tz - camPos.z);
+            // ONLY rotate around Y so the trident stands strictly 90 degrees perpendicular to the ground
+            poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
+            itemRenderer.renderStatic(
+                stack,
+                ItemDisplayContext.NONE,
+                light,
+                OverlayTexture.NO_OVERLAY,
+                poseStack,
+                buffers,
+                level,
+                player.getId()
+            );
+            poseStack.popPose();
+        }
+        buffers.endBatch();
     }
 
     private static void addFresnelVertex(

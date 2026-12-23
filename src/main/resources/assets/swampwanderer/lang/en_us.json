@@ -83,6 +83,7 @@
   "item.swampwanderer.blight_shroud_t2_boots": "Awakened Blight Shroud Boots",
   "effect.swampwanderer.blight_corrosion": "Blight Corrosion",
   "effect.swampwanderer.electroshock": "Electroshock",
+  "effect.swampwanderer.viscous_armor": "Viscous Armor",
   "item.swampwanderer.lich_black_katana": "Lich's Katana & Revolver",
   "tooltip.swampwanderer.lich_black_katana.lore": "Black Katana in the right hand and ornate Revolver in the left — signature arms of the Necropolis Lord.",
   "item.swampwanderer.lich_walker_revolver": "Lich Walker's Revolver",
@@ -406,6 +407,7 @@
   "tooltip.swampwanderer.chimera_yamato.lightning": "[Hold M4]: Infuse mana (3x150) · [LMB]: Lightning Blade (3 dmg, 3 hits → Electroshock 1.5s) · [M5]: Judgement Cut (35 dmg, 20m)",
   "item.swampwanderer.bloodsand_bastion": "Bloodsand Bastion",
   "tooltip.swampwanderer.bloodsand_bastion.lore": "Heavy two-handed gladiator trident (Epic Fight: Spear)",
+"tooltip.swampwanderer.bloodsand_bastion.abilities": "[M4]: Slime Throw (10 dmg + pull, bosses x3 = 30) · [Shift+RMB]: Viscous Armor (3.5s, -60% dmg, no knockback)",
   "item.swampwanderer.hive_crook": "The Hive-Crook",
   "tooltip.swampwanderer.hive_crook.lore": "Bee Queen's druid staff with a glowing honeycomb lantern (Iron's Spellbooks: Staff)",
   "tooltip.swampwanderer.hive_crook.passive": "Passive: Honey Blessing (Regeneration I when injured) · Melee Hit: Bee Venom (Poison II, 3s)"

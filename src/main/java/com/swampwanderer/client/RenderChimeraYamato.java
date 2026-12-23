@@ -66,6 +66,7 @@ public class RenderChimeraYamato extends RenderKatana {
             MathUtils.mulStack(poseStack, bladeMat);
             WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon("chimera_yamato");
             (hand == InteractionHand.MAIN_HAND ? pair.rightHand : pair.leftHand).apply(poseStack);
+            AnimationEditorRuntime.applyWeaponOverride(poseStack, "chimera_yamato", entitypatch);
             itemRenderer.renderStatic(
                 stack,
                 ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
