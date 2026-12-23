@@ -85,23 +85,33 @@ public final class ViewportSilhouetteRenderer {
         return fallback;
     }
 
+    private static final class SilhouetteTypes extends RenderStateShard {
+        private SilhouetteTypes() {
+            super("swamp_vp_sil", () -> {}, () -> {});
+        }
+
+        private static RenderType build(ResourceLocation tex, boolean depthOnly) {
+            return RenderType.create(
+                "swamp_vp_sil_" + (depthOnly ? "d_" : "c_") + Integer.toHexString(tex.hashCode()),
+                DefaultVertexFormat.POSITION_TEX_COLOR,
+                VertexFormat.Mode.QUADS,
+                256,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                    .setShaderState(RENDERTYPE_OUTLINE_SHADER)
+                    .setTextureState(new TextureStateShard(tex, false, false))
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(depthOnly ? DEPTH_WRITE : COLOR_WRITE)
+                    .createCompositeState(false)
+            );
+        }
+    }
+
     private static RenderType getSilhouetteRenderType(ResourceLocation tex, boolean depthOnly) {
         String key = (depthOnly ? "d:" : "c:") + tex;
-        return RENDER_TYPE_CACHE.computeIfAbsent(key, k -> RenderType.create(
-            "swamp_vp_sil_" + (depthOnly ? "d_" : "c_") + Integer.toHexString(tex.hashCode()),
-            DefaultVertexFormat.POSITION_TEX_COLOR,
-            VertexFormat.Mode.QUADS,
-            256,
-            false,
-            false,
-            RenderType.CompositeState.builder()
-                .setShaderState(RenderStateShard.RENDERTYPE_OUTLINE_SHADER)
-                .setTextureState(new RenderStateShard.TextureStateShard(tex, false, false))
-                .setCullState(RenderStateShard.NO_CULL)
-                .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
-                .setWriteMaskState(depthOnly ? RenderStateShard.DEPTH_WRITE : RenderStateShard.COLOR_WRITE)
-                .createCompositeState(false)
-        ));
+        return RENDER_TYPE_CACHE.computeIfAbsent(key, k -> SilhouetteTypes.build(tex, depthOnly));
     }
 
     public static void renderWeaponSilhouette(
