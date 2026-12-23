@@ -47,6 +47,7 @@ public class RenderLichKatanaRevolver extends RenderItemBase {
         MathUtils.mulStack(poseStack, mainMat);
         com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("lich_black_katana").rightHand.apply(poseStack);
         AnimationEditorRuntime.applyWeaponOverride(poseStack, "lich_black_katana", entitypatch);
+        AnimationEditorRuntime.captureViewportWeapon(InteractionHand.MAIN_HAND, stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack);
         itemRenderer.renderStatic(
             stack,
             ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -64,6 +65,8 @@ public class RenderLichKatanaRevolver extends RenderItemBase {
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, offMat);
             com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("lich_walker_revolver").leftHand.apply(poseStack);
+            AnimationEditorRuntime.applyWeaponOverride(poseStack, "lich_black_katana", InteractionHand.OFF_HAND, entitypatch);
+            AnimationEditorRuntime.captureViewportWeapon(InteractionHand.OFF_HAND, this.offhandRevolver, ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack);
             itemRenderer.renderStatic(
                 this.offhandRevolver,
                 ItemDisplayContext.THIRD_PERSON_LEFT_HAND,

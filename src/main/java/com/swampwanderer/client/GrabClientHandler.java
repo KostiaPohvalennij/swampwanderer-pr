@@ -214,7 +214,9 @@ public final class GrabClientHandler {
                     mc.setScreen(new GrabDevScreen());
                 }
                 while (GRAB_KEY.consumeClick()) {
-                    PacketDistributor.sendToServer(new ProgressionNetwork.GrabActionPayload(GrabCombatSystem.ACTION_TOGGLE_GRAB));
+                    if (!BloodsandBastionClientHandler.isLocalPlayerControlsLocked()) {
+                        PacketDistributor.sendToServer(new ProgressionNetwork.GrabActionPayload(GrabCombatSystem.ACTION_TOGGLE_GRAB));
+                    }
                 }
                 if (isLocalPlayerHolding() && net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
                     consumeEpicFightAttackDuringGrab();

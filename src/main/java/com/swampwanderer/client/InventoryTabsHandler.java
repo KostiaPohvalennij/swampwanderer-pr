@@ -357,6 +357,17 @@ public final class InventoryTabsHandler {
             while (WEAPON_ABILITY_KEY.consumeClick()) {}
             return;
         }
+        if (BloodsandBastionClientHandler.isLocalPlayerControlsLocked()) {
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL.consumeClick()) {}
+            while (BACKSTAB_STRIKE_KEY.consumeClick()) {}
+            if (BloodsandBastionClientHandler.isLocalPlayerShielding()) {
+                while (WEAPON_ABILITY_KEY.consumeClick()) {}
+            }
+            return;
+        }
         if (lichRevolverStanceHeld) {
             boolean attackPressed = false;
             while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {

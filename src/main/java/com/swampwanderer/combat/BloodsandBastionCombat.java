@@ -61,6 +61,34 @@ public final class BloodsandBastionCombat {
 
     private BloodsandBastionCombat() {}
 
+    public static boolean isPlayerShielding(net.minecraft.world.entity.player.Player player) {
+        return player != null && HOLDING_VISCOUS.contains(player.getUUID());
+    }
+
+    public static boolean isPlayerAiming(net.minecraft.world.entity.player.Player player) {
+        return player != null && HOLDING_AIM.contains(player.getUUID());
+    }
+
+    public static boolean isPlayerControlsLocked(net.minecraft.world.entity.player.Player player) {
+        return isPlayerShielding(player) || isPlayerAiming(player);
+    }
+
+    private static void stopActiveEpicFightGuardOrHold(ServerPlayer player) {
+        if (player == null || !ModList.get().isLoaded("epicfight")) return;
+        try {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+            if (patch == null) return;
+            if (patch.isHoldingAny()) {
+                patch.resetHolding();
+            }
+            var guardSlot = patch.getSkill(yesman.epicfight.skill.SkillSlots.GUARD);
+            if (guardSlot != null && guardSlot.isActivated()) {
+                guardSlot.deactivate();
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public static boolean isUnpullable(LivingEntity target) {
         if (target == null) return true;
         return target instanceof WitherBoss
@@ -88,21 +116,36 @@ public final class BloodsandBastionCombat {
         }
         switch (action) {
             case ACTION_AIM_START -> {
+                if (HOLDING_VISCOUS.contains(player.getUUID())) {
+                    return;
+                }
                 if (isHolding(player) && !ACTIVE_THROWN_OWNERS.contains(player.getUUID())) {
+                    stopActiveEpicFightGuardOrHold(player);
                     HOLDING_AIM.add(player.getUUID());
                 }
             }
             case ACTION_THROW_RELEASE -> {
+                if (HOLDING_VISCOUS.contains(player.getUUID())) {
+                    return;
+                }
                 HOLDING_AIM.remove(player.getUUID());
                 // javelin_throw_mid.json is 0.583s (~11.7 ticks) -> launch at 2 ticks (~0.48s before anim end)
                 scheduleThrow(player, 2);
             }
             case ACTION_THROW_FAST -> {
+                if (HOLDING_VISCOUS.contains(player.getUUID())) {
+                    return;
+                }
                 HOLDING_AIM.remove(player.getUUID());
                 // Quick tap: launch at 3 ticks (~0.43s before anim end)
                 scheduleThrow(player, 3);
             }
-            case ACTION_VISCOUS_START -> startViscousArmor(player);
+            case ACTION_VISCOUS_START -> {
+                if (HOLDING_AIM.contains(player.getUUID())) {
+                    return;
+                }
+                startViscousArmor(player);
+            }
             case ACTION_VISCOUS_STOP -> stopViscousArmor(player);
             default -> {}
         }
@@ -146,6 +189,7 @@ public final class BloodsandBastionCombat {
             return;
         }
         if (HOLDING_VISCOUS.add(player.getUUID())) {
+            stopActiveEpicFightGuardOrHold(player);
             ServerLevel sl = player.serverLevel();
             sl.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.SLIME_SQUISH, SoundSource.PLAYERS, 1.0f, 0.72f);
@@ -202,23 +246,50 @@ public final class BloodsandBastionCombat {
                 yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?>,
                 Object
             > hitFn = (cap, pp) -> yesman.epicfight.gameasset.Animations.SPEAR_GUARD_HIT;
+            java.util.function.BiFunction<
+                yesman.epicfight.world.capabilities.item.CapabilityItem,
+                yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?>,
+                Object
+            > breakFn = (cap, pp) -> yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED;
 
             boolean changed = false;
-            for (String fieldName : new String[]{"guardMotions", "advancedGuardMotions"}) {
+            for (String fieldName : new String[]{"guardMotions", "advancedGuardMotions", "guardBreakMotions"}) {
                 java.lang.reflect.Field f = yesman.epicfight.skill.guard.GuardSkill.class.getDeclaredField(fieldName);
                 f.setAccessible(true);
                 java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) f.get(skill);
                 if (map != null) {
+                    var fn = "guardBreakMotions".equals(fieldName) ? breakFn : hitFn;
                     for (var cat : categories) {
                         if (!map.containsKey(cat)) {
-                            map.put(cat, hitFn);
+                            map.put(cat, fn);
                             changed = true;
                         }
                     }
                 }
             }
+
+            // Ensure RangedWeaponCapability (TridentCapability) provides LivingMotions.BLOCK -> SPEAR_GUARD
+            var mainCap = patch.getHoldingItemCapability(net.minecraft.world.InteractionHand.MAIN_HAND);
+            if (mainCap instanceof yesman.epicfight.world.capabilities.item.RangedWeaponCapability rangedCap) {
+                java.lang.reflect.Field modField = yesman.epicfight.world.capabilities.item.RangedWeaponCapability.class.getDeclaredField("rangeAnimationModifiers");
+                modField.setAccessible(true);
+                java.util.Map<Object, Object> modMap = (java.util.Map<Object, Object>) modField.get(rangedCap);
+                if (modMap == null || !modMap.containsKey(yesman.epicfight.api.animation.LivingMotions.BLOCK)) {
+                    java.util.Map<Object, Object> mutable = new java.util.HashMap<>(modMap != null ? modMap : java.util.Map.of());
+                    mutable.put(yesman.epicfight.api.animation.LivingMotions.BLOCK, yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
+                    modField.set(rangedCap, mutable);
+                    changed = true;
+                }
+            }
+            if (patch.getAnimator() instanceof yesman.epicfight.api.client.animation.ClientAnimator clientAnim) {
+                if (clientAnim.getCompositeLivingMotion(yesman.epicfight.api.animation.LivingMotions.BLOCK) != yesman.epicfight.gameasset.Animations.SPEAR_GUARD) {
+                    clientAnim.addLivingAnimation(yesman.epicfight.api.animation.LivingMotions.BLOCK, yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
+                    changed = true;
+                }
+            }
+
             if (changed || LOGGED_GUARD_SKILLS.add(skill.getClass())) {
-                LOGGER.info("[BloodsandBastion] Ensured SPEAR guard enabled on {} (changed={})", skill.getClass().getSimpleName(), changed);
+                LOGGER.info("[BloodsandBastion] Ensured SPEAR/TRIDENT guard & BLOCK motion enabled on {} (changed={})", skill.getClass().getSimpleName(), changed);
             }
         } catch (Throwable t) {
             if (LOGGED_GUARD_SKILLS.add(Object.class)) {
@@ -321,6 +392,48 @@ public final class BloodsandBastionCombat {
             HOLDING_VISCOUS.remove(sp.getUUID());
             HOLDING_AIM.remove(sp.getUUID());
             ACTIVE_THROWN_OWNERS.remove(sp.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onAttackEntity(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+        if (!event.getEntity().level().isClientSide && isPlayerControlsLocked(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLeftClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock event) {
+        if (!event.getEntity().level().isClientSide && isPlayerControlsLocked(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickItem(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+        if (!event.getEntity().level().isClientSide && isPlayerControlsLocked(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getEntity().level().isClientSide && isPlayerControlsLocked(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+        if (!event.getEntity().level().isClientSide && isPlayerControlsLocked(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteractSpecific(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteractSpecific event) {
+        if (!event.getEntity().level().isClientSide && isPlayerControlsLocked(event.getEntity())) {
+            event.setCanceled(true);
         }
     }
 

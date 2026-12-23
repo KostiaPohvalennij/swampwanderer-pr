@@ -37,8 +37,9 @@ public class RenderBloodsandBastion extends RenderItemBase {
         float partialTicks
     ) {
         var original = entitypatch.getOriginal();
-        if (original != null && BloodsandBastionClientHandler.isTridentThrown(original.getId())) {
-            // Hide trident from hand while it is flying out on the slime tether
+        if (original != null && (BloodsandBastionClientHandler.isTridentThrown(original.getId())
+                || (AnimationEditorRuntime.isRenderingViewport() && AnimationEditorRuntime.isPreviewTridentLaunched()))) {
+            // Hide trident from hand while it is flying out on the slime tether (in-game OR in 3D Viewport preview!)
             return;
         }
         OpenMatrix4f mat = getCorrectionMatrix(entitypatch, hand, poses);
@@ -57,14 +58,20 @@ public class RenderBloodsandBastion extends RenderItemBase {
         }
         WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon("bloodsand_bastion");
         (hand == InteractionHand.MAIN_HAND ? pair.rightHand : pair.leftHand).apply(poseStack);
-        // Flip 180 deg during aim & throw so the 3-prong blade points strictly forward instead of the pommel
-        if (original != null && hand == InteractionHand.MAIN_HAND && BloodsandBastionClientHandler.isPlayerAimingOrThrowing(original.getId())) {
+        // Flip 180 deg during aim & throw (both live gameplay and 3D Viewport preview) so the 3-prong blade points forward
+        if (original != null && hand == InteractionHand.MAIN_HAND
+                && (BloodsandBastionClientHandler.isPlayerAimingOrThrowing(original.getId())
+                    || (AnimationEditorRuntime.isRenderingViewport() && AnimationEditorRuntime.isPreviewTridentAimOrThrow()))) {
             poseStack.mulPose(Axis.XP.rotationDegrees(180.0f));
         }
-        AnimationEditorRuntime.applyWeaponOverride(poseStack, "bloodsand_bastion", entitypatch);
+        AnimationEditorRuntime.applyWeaponOverride(poseStack, "bloodsand_bastion", hand, entitypatch);
+        ItemDisplayContext displayCtx = hand == InteractionHand.MAIN_HAND
+            ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+            : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+        AnimationEditorRuntime.captureViewportWeapon(hand, stack, displayCtx, poseStack);
         itemRenderer.renderStatic(
             stack,
-            hand == InteractionHand.MAIN_HAND ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND,
+            displayCtx,
             packedLight,
             OverlayTexture.NO_OVERLAY,
             poseStack,

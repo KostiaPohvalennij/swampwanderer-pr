@@ -67,6 +67,8 @@ public class SlimeTridentProjectileRenderer extends EntityRenderer<SlimeTridentP
         poseStack.mulPose(Axis.YP.rotationDegrees(yawDeg));
         // Flip 180 deg relative to +90 - pitch so the 3-prong blade flies FORWARD instead of the pommel!
         poseStack.mulPose(Axis.XP.rotationDegrees(-90.0f - pitchDeg));
+        float flightSec = (entity.tickCount + partialTick) / 20.0f;
+        AnimationEditorRuntime.applyThrownTridentOverride(poseStack, entity.getOwnerEntityId(), flightSec);
         // Use ItemDisplayContext.NONE so the model's raw +Y axis (prongs) isn't rotated -45 deg Z by the "fixed" display preset!
         this.itemRenderer.renderStatic(
             this.tridentStack,

@@ -165,6 +165,18 @@ public final class EpicFightSkillBridge {
             }
         }
 
+        private static boolean isBloodsandControlsLocked(Object entityObj) {
+            if (entityObj instanceof ServerPlayer sp) {
+                return com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(sp);
+            }
+            if (entityObj instanceof net.minecraft.world.entity.player.Player p
+                    && p.level().isClientSide
+                    && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+                return com.swampwanderer.client.BloodsandBastionClientHandler.isLocalPlayerControlsLocked();
+            }
+            return false;
+        }
+
         private static void registerHooks() {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent event) -> {
@@ -190,9 +202,32 @@ public final class EpicFightSkillBridge {
                     }
                 }
             );
+            EpicFightEventHooks.Player.CAST_SKILL.registerEvent(event -> {
+                if (isBloodsandControlsLocked(event.getPlayerPatch().getOriginal())) {
+                    var container = event.getSkillContainer();
+                    var skill = container != null ? container.getSkill() : null;
+                    var cat = skill != null ? skill.getCategory() : null;
+                    if (cat != SkillCategories.PASSIVE && cat != SkillCategories.WEAPON_PASSIVE) {
+                        event.setSkillExecutable(false);
+                        event.setStateExecutable(false);
+                        event.cancel();
+                    }
+                }
+            });
+            EpicFightEventHooks.Player.COMBO_ATTACK.registerEvent(event -> {
+                if (isBloodsandControlsLocked(event.getPlayerPatch().getOriginal())) {
+                    event.cancel();
+                }
+            });
             EpicFightEventHooks.Player.CONSUME_SKILL.registerEvent(event -> {
                 Skill skill = event.getSkill();
                 if (skill == null || skill.getRegistryName() == null) {
+                    return;
+                }
+                if (isBloodsandControlsLocked(event.getEntityPatch().getOriginal())
+                        && skill.getCategory() != SkillCategories.PASSIVE
+                        && skill.getCategory() != SkillCategories.WEAPON_PASSIVE) {
+                    event.cancel();
                     return;
                 }
                 if (skill.getRegistryName().equals(ENDERSTEP_ID)) {

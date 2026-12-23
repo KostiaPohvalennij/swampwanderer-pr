@@ -9,10 +9,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -41,6 +43,106 @@ public final class BloodsandBastionClientHandler {
             return false;
         }
         return aiming || System.currentTimeMillis() < throwAnimUntilMs;
+    }
+
+    public static boolean isPlayerHoldingAim(int entityId) {
+        Minecraft mc = Minecraft.getInstance();
+        return aiming && mc.player != null && mc.player.getId() == entityId;
+    }
+
+    public static boolean isLocalPlayerShielding() {
+        Minecraft mc = Minecraft.getInstance();
+        return holdingViscous && mc.player != null && isHoldingTrident(mc);
+    }
+
+    public static boolean isLocalPlayerAiming() {
+        Minecraft mc = Minecraft.getInstance();
+        return aiming && mc.player != null && isHoldingTrident(mc);
+    }
+
+    public static boolean isLocalPlayerControlsLocked() {
+        return isLocalPlayerShielding() || isLocalPlayerAiming();
+    }
+
+    private static void stopActiveGuardAndHolding(Minecraft mc) {
+        if (mc.player == null || !net.neoforged.fml.ModList.get().isLoaded("epicfight")) return;
+        try {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                mc.player,
+                yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+            );
+            if (patch != null) {
+                if (patch.isHoldingAny()) {
+                    patch.resetHolding();
+                }
+                var guardSlot = patch.getSkill(yesman.epicfight.skill.SkillSlots.GUARD);
+                if (guardSlot != null && guardSlot.isActivated()) {
+                    guardSlot.deactivate();
+                }
+            }
+            yesman.epicfight.client.events.engine.ControlEngine.getInstance().releaseAllServedKeys();
+        } catch (Throwable ignored) {}
+    }
+
+    private static void consumeBlockedInputs(Minecraft mc, boolean shielding) {
+        if (mc.player == null) return;
+        // Block attack, use/block, offhand swap, drop, pick item (NEVER clear Shift during shield or WEAPON_ABILITY_KEY during aim)
+        for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{
+            mc.options.keyAttack,
+            mc.options.keyUse,
+            mc.options.keySwapOffhand,
+            mc.options.keyDrop,
+            mc.options.keyPickItem
+        }) {
+            while (k.consumeClick()) {}
+            k.setDown(false);
+        }
+        while (GrabClientHandler.GRAB_KEY.consumeClick()) {}
+        while (InventoryTabsHandler.BACKSTAB_STRIKE_KEY.consumeClick()) {}
+        if (shielding) {
+            for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{
+                mc.options.keyJump,
+                mc.options.keySprint,
+                InventoryTabsHandler.WEAPON_ABILITY_KEY
+            }) {
+                while (k.consumeClick()) {}
+                k.setDown(false);
+            }
+            mc.player.setSprinting(false);
+        }
+        if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
+            try {
+                for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{
+                    yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK,
+                    yesman.epicfight.client.input.EpicFightKeyMappings.DODGE,
+                    yesman.epicfight.client.input.EpicFightKeyMappings.GUARD,
+                    yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL,
+                    yesman.epicfight.client.input.EpicFightKeyMappings.MOVER_SKILL,
+                    yesman.epicfight.client.input.EpicFightKeyMappings.SWITCH_MODE,
+                    yesman.epicfight.client.input.EpicFightKeyMappings.OPEN_EMOTE_WHEEL
+                }) {
+                    while (k.consumeClick()) {}
+                    yesman.epicfight.client.events.engine.ControlEngine.makeUnpressed(k);
+                }
+                var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                    mc.player,
+                    yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+                );
+                if (patch != null) {
+                    if (patch.isHoldingAny()) {
+                        patch.resetHolding();
+                    }
+                    var guardSlot = patch.getSkill(yesman.epicfight.skill.SkillSlots.GUARD);
+                    if (guardSlot != null && guardSlot.isActivated()) {
+                        guardSlot.deactivate();
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public static float getAimElapsedSec() {
+        return aiming ? Math.max(0.0f, (System.currentTimeMillis() - aimStartMs) / 1000.0f) : 0.0f;
     }
 
     private static void ensureAimMotionHook(Minecraft mc, Object localPatchObj) {
@@ -83,6 +185,47 @@ public final class BloodsandBastionClientHandler {
         } catch (Throwable ignored) {}
     }
 
+    private static void startAimLayer(Minecraft mc) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight") || mc.player == null) return;
+        try {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                mc.player,
+                yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+            );
+            var aimAcc = yesman.epicfight.gameasset.Animations.BIPED_JAVELIN_AIM;
+            if (patch != null && aimAcc != null) {
+                var anim = patch.getClientAnimator();
+                var midLayer = anim.getCompositeLayer(yesman.epicfight.api.client.animation.Layer.Priority.MIDDLE);
+                if (midLayer != null) {
+                    midLayer.resume();
+                }
+                anim.playAnimationAt(
+                    aimAcc,
+                    0.06f,
+                    yesman.epicfight.network.common.AbstractAnimatorControl.Layer.COMPOSITE_LAYER,
+                    yesman.epicfight.network.common.AbstractAnimatorControl.Priority.MIDDLE
+                );
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void stopAimLayer(Minecraft mc) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight") || mc.player == null) return;
+        try {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                mc.player,
+                yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+            );
+            if (patch != null) {
+                var midLayer = patch.getClientAnimator().getCompositeLayer(yesman.epicfight.api.client.animation.Layer.Priority.MIDDLE);
+                if (midLayer != null) {
+                    midLayer.resume();
+                    midLayer.off(patch);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private static void resetClientGuardAnim(Minecraft mc) {
         if (!net.neoforged.fml.ModList.get().isLoaded("epicfight") || mc.player == null) return;
         try {
@@ -96,7 +239,7 @@ public final class BloodsandBastionClientHandler {
                 anim.stopPlaying(yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
             }
             anim.resetCompositeMotion();
-            anim.resetLivingAnimations();
+            anim.resetMotion(true);
         } catch (Throwable ignored) {}
     }
 
@@ -130,6 +273,14 @@ public final class BloodsandBastionClientHandler {
         return InventoryTabsHandler.WEAPON_ABILITY_KEY.isDown();
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onClientTickPre(ClientTickEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.screen == null && isLocalPlayerControlsLocked()) {
+            consumeBlockedInputs(mc, isLocalPlayerShielding());
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -148,7 +299,7 @@ public final class BloodsandBastionClientHandler {
             }
             if (aiming) {
                 aiming = false;
-                resumeAimLayer(mc);
+                stopAimLayer(mc);
             }
             return;
         }
@@ -177,6 +328,8 @@ public final class BloodsandBastionClientHandler {
                 holdingViscous = false;
                 resetClientGuardAnim(mc);
                 PacketDistributor.sendToServer(new ProgressionNetwork.BloodsandActionPayload(BloodsandBastionCombat.ACTION_VISCOUS_STOP));
+            } else {
+                consumeBlockedInputs(mc, true);
             }
             return;
         }
@@ -208,43 +361,76 @@ public final class BloodsandBastionClientHandler {
                             var real = ap.getRealAnimation();
                             var aimAcc = yesman.epicfight.gameasset.Animations.BIPED_JAVELIN_AIM;
                             var aimAnim = aimAcc != null ? aimAcc.get() : null;
-                            boolean isAim = real == aimAcc
+                            boolean isAim = !midLayer.isOff() && (real == aimAcc
                                 || (aimAnim != null && real != null && (
                                     real.get() == aimAnim.lookForward
                                     || real.get() == aimAnim.lookUp
                                     || real.get() == aimAnim.lookDown
                                     || real.get() == aimAnim.lying
-                                ));
-                            if (isAim && aimAnim != null) {
-                                float total = aimAnim.getTotalTime();
-                                float triggerAt = Math.min(0.18f, total * 0.65f);
-                                float holdAt = Math.max(0.10f, total - 0.04f);
-                                if (ap.getElapsedTime() >= triggerAt) {
-                                    ap.setElapsedTime(holdAt, holdAt);
-                                    midLayer.pause();
+                                )));
+                            if (aimAnim != null) {
+                                if (!isAim) {
+                                    midLayer.resume();
+                                    patch.getClientAnimator().playAnimationAt(
+                                        aimAcc,
+                                        0.06f,
+                                        yesman.epicfight.network.common.AbstractAnimatorControl.Layer.COMPOSITE_LAYER,
+                                        yesman.epicfight.network.common.AbstractAnimatorControl.Priority.MIDDLE
+                                    );
+                                } else {
+                                    float total = aimAnim.getTotalTime();
+                                    float triggerAt = Math.min(0.22f, Math.max(0.10f, total - 0.02f));
+                                    float holdAt = Math.max(0.10f, total - 0.005f);
+                                    if (ap.getElapsedTime() >= triggerAt) {
+                                        ap.setElapsedTime(holdAt, holdAt);
+                                        midLayer.pause();
+                                    }
                                 }
                             }
                         }
                     }
                 } catch (Throwable ignored) {}
             }
+            consumeBlockedInputs(mc, false);
             return;
         }
 
         if (rmbDown && shiftDown) {
             holdingViscous = true;
+            stopActiveGuardAndHolding(mc);
+            consumeBlockedInputs(mc, true);
             PacketDistributor.sendToServer(new ProgressionNetwork.BloodsandActionPayload(BloodsandBastionCombat.ACTION_VISCOUS_START));
         } else if (throwKeyDown && !isTridentThrown(mc.player.getId())) {
             aiming = true;
             aimStartMs = System.currentTimeMillis();
+            stopActiveGuardAndHolding(mc);
+            consumeBlockedInputs(mc, false);
+            startAimLayer(mc);
             PacketDistributor.sendToServer(new ProgressionNetwork.BloodsandActionPayload(BloodsandBastionCombat.ACTION_AIM_START));
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onMouseButtonPre(InputEvent.MouseButton.Pre event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || !isHoldingTrident(mc) || GrabClientHandler.isLocalPlayerHolding()) {
+            return;
+        }
+        if (isLocalPlayerAiming()) {
+            var throwKey = InventoryTabsHandler.WEAPON_ABILITY_KEY.getKey();
+            boolean isThrowMouse = throwKey.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE
+                && event.getButton() == throwKey.getValue();
+            if (!isThrowMouse && event.getAction() == GLFW.GLFW_PRESS) {
+                event.setCanceled(true);
+            }
+            return;
+        }
+        if (isLocalPlayerShielding()) {
+            boolean isRmbRelease = event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                && event.getAction() == GLFW.GLFW_RELEASE;
+            if (!isRmbRelease && event.getAction() == GLFW.GLFW_PRESS) {
+                event.setCanceled(true);
+            }
             return;
         }
         // Only intercept Shift + RMB for Viscous Armor; plain RMB passes straight through to Epic Fight block!
@@ -253,7 +439,24 @@ public final class BloodsandBastionClientHandler {
                 && mc.options.keyShift.isDown()) {
             event.setCanceled(true);
             holdingViscous = true;
+            stopActiveGuardAndHolding(mc);
+            consumeBlockedInputs(mc, true);
             PacketDistributor.sendToServer(new ProgressionNetwork.BloodsandActionPayload(BloodsandBastionCombat.ACTION_VISCOUS_START));
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
+        if (isLocalPlayerControlsLocked()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMovementInput(MovementInputUpdateEvent event) {
+        if (isLocalPlayerShielding()) {
+            event.getInput().jumping = false;
         }
     }
 
