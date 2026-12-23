@@ -3,6 +3,17 @@
   "values": [
     "swampwanderer:shadow_assassin_t1_helmet",
     "swampwanderer:shadow_assassin_t2_helmet",
-    "swampwanderer:shadow_assassin_t3_helmet"
+    "swampwanderer:shadow_assassin_t3_helmet",
+    "swampwanderer:stormweaver_helmet",
+    "swampwanderer:high_voltage_paragon_helmet",
+    "swampwanderer:cinderweaver_helmet",
+    "swampwanderer:infernal_paragon_helmet",
+    "swampwanderer:frostweaver_helmet",
+    "swampwanderer:glacial_paragon_helmet",
+    "swampwanderer:dawnweaver_helmet",
+    "swampwanderer:celestial_paragon_helmet",
+    "swampwanderer:venomweaver_helmet",
+    "swampwanderer:plague_paragon_helmet",
+    "swampwanderer:wayfarer_warrior_helmet"
   ]
 }

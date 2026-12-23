@@ -475,6 +475,7 @@ public final class IronsSpellbooksCompat {
                 if (rule.mode() == SkillAvailability.DISABLED) {
                     return;
                 }
+                com.swampwanderer.item.ElementalEndgameArmorItem.triggerEquippedBonus(player);
                 PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
                 int rank = Math.min(data.getMagicRank(spellId), SpecializationType.getEffectiveMagicMaxLevel(data, spellId, rule.maxLevel()));
                 if (rank <= 0 && (rule.mode() == SkillAvailability.ALWAYS_ACTIVE || rule.mode() == SkillAvailability.STARTER_LEARNED)) {

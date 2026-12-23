@@ -102,6 +102,9 @@ public final class ReforgeHelper {
         if (item instanceof com.swampwanderer.item.BlightShroudArmorItem bs) {
             return bs.getTier() == 1 ? ItemRarity.EPIC : ItemRarity.LEGENDARY;
         }
+        if (item instanceof com.swampwanderer.item.ElementalEndgameArmorItem ee) {
+            return ee.getTier().isTier2() ? ItemRarity.LEGENDARY : ItemRarity.EPIC;
+        }
         if ("swampwanderer".equals(id.getNamespace())) {
             return ItemRarity.LEGENDARY;
         }

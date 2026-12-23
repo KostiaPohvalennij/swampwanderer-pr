@@ -1,8 +1,10 @@
 package com.swampwanderer.item;
 
 import com.swampwanderer.SwampWandererMod;
+import io.redspace.ironsspellbooks.entity.armor.GenericCustomArmorRenderer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -20,20 +22,38 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Starter Warrior armor set ("Обладунок Мандрівного Воїна", no upgrade tiers).
- * Uses vanilla iron armor layer visuals until a custom 3D model is ready.
+ * Uses humble travel-worn 3D GeckoLib gambeson & steel model without emissive glow.
  */
-public class WayfarerWarriorArmorItem extends ArmorItem {
+public class WayfarerWarriorArmorItem extends ArmorItem implements GeoItem {
+    private static final ResourceLocation GEO_MODEL =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/wayfarer_warrior.geo.json");
+    private static final ResourceLocation TEXTURE =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/wayfarer_warrior.png");
+    private static final ResourceLocation ANIM =
+        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "animations/wizard_armor_animation.json");
     private static final ResourceLocation EPIC_FIGHT_STAMINA_REGEN =
         ResourceLocation.fromNamespaceAndPath("epicfight", "stamina_regen");
     private static final ResourceLocation SET_STAMINA_REGEN_MOD_ID =
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "wayfarer_warrior_set_stamina_regen");
     private static final double SET_STAMINA_REGEN_BONUS = 0.08;
 
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final ItemAttributeModifiers defaultModifiers;
 
     public WayfarerWarriorArmorItem(Holder<ArmorMaterial> material, Type type) {
@@ -157,5 +177,57 @@ public class WayfarerWarriorArmorItem extends ArmorItem {
             Component.literal("Бонус сету (4/4): +8% швидкості регенерації стаміни")
                 .withStyle(setActive ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY)
         );
+    }
+
+    @Override
+    public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
+        consumer.accept(new GeoRenderProvider() {
+            private GenericCustomArmorRenderer<WayfarerWarriorArmorItem> renderer;
+
+            @Override
+            public <T extends LivingEntity> HumanoidModel<?> getGeoArmorRenderer(
+                T livingEntity,
+                ItemStack itemStack,
+                EquipmentSlot equipmentSlot,
+                HumanoidModel<T> original
+            ) {
+                if (this.renderer == null) {
+                    this.renderer = new GenericCustomArmorRenderer<>(new WayfarerGeoModel());
+                }
+                return this.renderer;
+            }
+        });
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "idle", 0, this::predicate));
+    }
+
+    private PlayState predicate(AnimationState<WayfarerWarriorArmorItem> state) {
+        state.getController().setAnimation(RawAnimation.begin().thenLoop("idle"));
+        return PlayState.CONTINUE;
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.cache;
+    }
+
+    private static final class WayfarerGeoModel extends GeoModel<WayfarerWarriorArmorItem> {
+        @Override
+        public ResourceLocation getModelResource(WayfarerWarriorArmorItem animatable) {
+            return GEO_MODEL;
+        }
+
+        @Override
+        public ResourceLocation getTextureResource(WayfarerWarriorArmorItem animatable) {
+            return TEXTURE;
+        }
+
+        @Override
+        public ResourceLocation getAnimationResource(WayfarerWarriorArmorItem animatable) {
+            return ANIM;
+        }
     }
 }

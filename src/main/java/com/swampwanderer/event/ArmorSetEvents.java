@@ -4,6 +4,8 @@ import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.item.ArmorBalanceConfig;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem.ArmorRole;
+import com.swampwanderer.item.ElementalEndgameArmorItem;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -11,6 +13,7 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 
 /**
@@ -23,9 +26,10 @@ public final class ArmorSetEvents {
     @SubscribeEvent
     public static void onMobEffectApplicable(MobEffectEvent.Applicable event) {
         LivingEntity entity = event.getEntity();
-        // Alchemist T3: immune to own AreaEffectCloud
+        // Alchemist T3 / Venomweaver / Plague Paragon: immune to own AreaEffectCloud
         if (event.getEffectInstance().getEffect().value().getCategory() == MobEffectCategory.HARMFUL
-            && ClassGeoArmorItem.getEquippedSetTier(entity, ArmorRole.ALCHEMIST) >= 3) {
+            && (ClassGeoArmorItem.getEquippedSetTier(entity, ArmorRole.ALCHEMIST) >= 3
+                || ElementalEndgameArmorItem.hasAlchemistCloudImmunity(entity))) {
             boolean inOwnCloud = !entity.level().getEntitiesOfClass(
                 AreaEffectCloud.class,
                 entity.getBoundingBox().inflate(0.5),
@@ -44,13 +48,15 @@ public final class ArmorSetEvents {
             return;
         }
         int alchTier = ClassGeoArmorItem.getEquippedSetTier(entity, ArmorRole.ALCHEMIST);
-        if (alchTier <= 0) {
+        double endgameRed = ElementalEndgameArmorItem.getAlchemistPoisonReduction(entity);
+        if (alchTier <= 0 && endgameRed <= 0.0) {
             return;
         }
         MobEffectInstance inst = event.getEffectInstance();
         var eff = inst.getEffect();
         if (eff == MobEffects.POISON || eff == MobEffects.WITHER || eff == SwampWandererMod.BLIGHT_CORROSION) {
-            double reduction = ArmorBalanceConfig.get().getAlchemist(alchTier).poisonWitherReductionPct;
+            double midRed = alchTier > 0 ? ArmorBalanceConfig.get().getAlchemist(alchTier).poisonWitherReductionPct : 0.0;
+            double reduction = Math.max(midRed, endgameRed);
             if (reduction > 0.0 && inst.getDuration() > 5) {
                 int newDur = Math.max(1, (int) Math.round(inst.getDuration() * (1.0 - reduction)));
                 if (newDur < inst.getDuration()) {
@@ -63,6 +69,15 @@ public final class ArmorSetEvents {
                     entity.getPersistentData().putBoolean("swampwanderer_alch_dur_guard", false);
                 }
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingDamagePost(LivingDamageEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player
+            && event.getNewDamage() > 0.0F
+            && ElementalEndgameArmorItem.getFullTier2Set(player) == ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON) {
+            ElementalEndgameArmorItem.triggerVenomNova(player);
         }
     }
 }

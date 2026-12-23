@@ -3,6 +3,17 @@
   "values": [
     "swampwanderer:shadow_assassin_t1_boots",
     "swampwanderer:shadow_assassin_t2_boots",
-    "swampwanderer:shadow_assassin_t3_boots"
+    "swampwanderer:shadow_assassin_t3_boots",
+    "swampwanderer:stormweaver_boots",
+    "swampwanderer:high_voltage_paragon_boots",
+    "swampwanderer:cinderweaver_boots",
+    "swampwanderer:infernal_paragon_boots",
+    "swampwanderer:frostweaver_boots",
+    "swampwanderer:glacial_paragon_boots",
+    "swampwanderer:dawnweaver_boots",
+    "swampwanderer:celestial_paragon_boots",
+    "swampwanderer:venomweaver_boots",
+    "swampwanderer:plague_paragon_boots",
+    "swampwanderer:wayfarer_warrior_boots"
   ]
 }

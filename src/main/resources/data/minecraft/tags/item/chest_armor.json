@@ -3,6 +3,17 @@
   "values": [
     "swampwanderer:shadow_assassin_t1_chestplate",
     "swampwanderer:shadow_assassin_t2_chestplate",
-    "swampwanderer:shadow_assassin_t3_chestplate"
+    "swampwanderer:shadow_assassin_t3_chestplate",
+    "swampwanderer:stormweaver_chestplate",
+    "swampwanderer:high_voltage_paragon_chestplate",
+    "swampwanderer:cinderweaver_chestplate",
+    "swampwanderer:infernal_paragon_chestplate",
+    "swampwanderer:frostweaver_chestplate",
+    "swampwanderer:glacial_paragon_chestplate",
+    "swampwanderer:dawnweaver_chestplate",
+    "swampwanderer:celestial_paragon_chestplate",
+    "swampwanderer:venomweaver_chestplate",
+    "swampwanderer:plague_paragon_chestplate",
+    "swampwanderer:wayfarer_warrior_chestplate"
   ]
 }
