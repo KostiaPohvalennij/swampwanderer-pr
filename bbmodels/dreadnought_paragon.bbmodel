@@ -103,7 +103,7 @@
         }
       },
       "type": "cube",
-      "uuid": "6211c23f-37fc-4e2f-8d8f-1d8e295eda78"
+      "uuid": "0cbfb713-082a-4512-bd78-3d503fdb4e93"
     },
     {
       "name": "armorHead_1",
@@ -188,7 +188,7 @@
         }
       },
       "type": "cube",
-      "uuid": "b8ebe91f-e2b3-41cb-9efa-558bb9703227"
+      "uuid": "9ea0ecd1-abc5-47a3-909e-e56a31519ace"
     },
     {
       "name": "armorHead_2",
@@ -273,7 +273,7 @@
         }
       },
       "type": "cube",
-      "uuid": "f2b06337-4be4-4163-b9a7-b939757f3fe2"
+      "uuid": "24eb7820-edb1-496e-8c47-74652a937abc"
     },
     {
       "name": "armorHead_3",
@@ -358,7 +358,7 @@
         }
       },
       "type": "cube",
-      "uuid": "333c2721-a0ec-468f-843d-739395744919"
+      "uuid": "7bcb4da0-efda-4d0f-bb08-e649bf443f5d"
     },
     {
       "name": "armorHead_4",
@@ -443,7 +443,7 @@
         }
       },
       "type": "cube",
-      "uuid": "1022c34a-f1eb-4a91-b1ef-09629187060a"
+      "uuid": "9c8601f2-9c8d-4fe0-9461-126d05c789ee"
     },
     {
       "name": "armorHead_5",
@@ -528,7 +528,7 @@
         }
       },
       "type": "cube",
-      "uuid": "e72f69b3-9f90-41e9-aedf-8d7fd161437d"
+      "uuid": "382151b3-ea5d-43d9-a127-dd94bd784093"
     },
     {
       "name": "armorHead_6",
@@ -613,7 +613,7 @@
         }
       },
       "type": "cube",
-      "uuid": "d6f433c7-d997-4db3-ad9d-fa3c63baa484"
+      "uuid": "41960309-2603-4f4f-b38d-f549af362b90"
     },
     {
       "name": "armorHead_7",
@@ -698,7 +698,7 @@
         }
       },
       "type": "cube",
-      "uuid": "85d5a7a6-1a48-4351-bb77-8bf690d38a14"
+      "uuid": "5372e877-f32f-46c1-9ccb-a3e45a5e0eb1"
     },
     {
       "name": "armorHead_8",
@@ -783,7 +783,7 @@
         }
       },
       "type": "cube",
-      "uuid": "3c626802-1035-4eff-abe3-343524974bae"
+      "uuid": "cb999557-7114-4299-85f1-d793de418864"
     },
     {
       "name": "armorHead_9",
@@ -868,7 +868,7 @@
         }
       },
       "type": "cube",
-      "uuid": "71f1b855-01da-410b-ba5c-5e661638e68f"
+      "uuid": "d97acd76-0aaf-495d-a63f-b112d1caaab0"
     },
     {
       "name": "armorHead_10",
@@ -953,7 +953,7 @@
         }
       },
       "type": "cube",
-      "uuid": "25e8ec69-5e07-4753-b9cc-5408c0f8e33d"
+      "uuid": "1b13811f-5c92-4240-9504-2c35cefbaf9f"
     },
     {
       "name": "armorBody_0",
@@ -1038,7 +1038,7 @@
         }
       },
       "type": "cube",
-      "uuid": "a6759b60-2596-4ea4-ac8d-0d01571f0ff8"
+      "uuid": "3bae240b-ae11-4497-8730-b4f53dabdea8"
     },
     {
       "name": "armorBody_1",
@@ -1123,7 +1123,7 @@
         }
       },
       "type": "cube",
-      "uuid": "6922f923-0f21-42eb-973f-658618d0e4ce"
+      "uuid": "33cc8419-07cc-455c-8c18-dfa581754ef8"
     },
     {
       "name": "armorBody_2",
@@ -1208,7 +1208,7 @@
         }
       },
       "type": "cube",
-      "uuid": "b48d503f-ce0f-4058-90c0-066e355850b1"
+      "uuid": "de86c859-30c1-4a25-be8c-39465e681d2e"
     },
     {
       "name": "armorBody_3",
@@ -1293,7 +1293,7 @@
         }
       },
       "type": "cube",
-      "uuid": "78addd60-8707-469e-83d4-182ea4a13069"
+      "uuid": "3e5c0911-1a16-4588-bcf2-cab90a2b1f6d"
     },
     {
       "name": "armorBody_4",
@@ -1378,7 +1378,7 @@
         }
       },
       "type": "cube",
-      "uuid": "91417f3c-ffe4-45d1-8773-365388159b75"
+      "uuid": "60bb84f4-85ce-4168-b64d-27c757f4c509"
     },
     {
       "name": "armorBody_5",
@@ -1463,7 +1463,7 @@
         }
       },
       "type": "cube",
-      "uuid": "19cc155e-04e6-40c7-8e01-23054b8e0aa3"
+      "uuid": "e22a7380-4db1-427a-8f67-7178273d5d14"
     },
     {
       "name": "armorBody_6",
@@ -1548,7 +1548,7 @@
         }
       },
       "type": "cube",
-      "uuid": "30c11bf5-8652-4286-8f1e-061444dbc0f9"
+      "uuid": "d36a5b67-55a5-42e0-b708-d8d188d7e049"
     },
     {
       "name": "armorBody_7",
@@ -1633,7 +1633,7 @@
         }
       },
       "type": "cube",
-      "uuid": "dc9ed3fa-7cc4-47fc-98cb-def5532847d6"
+      "uuid": "c3e884a7-bd16-4558-b730-26e917fffc72"
     },
     {
       "name": "armorBody_8",
@@ -1718,7 +1718,7 @@
         }
       },
       "type": "cube",
-      "uuid": "4996feb2-bbb2-474f-bd8f-0493c35df614"
+      "uuid": "661eda46-bc8b-4f5e-bb02-52995c30bcdc"
     },
     {
       "name": "armorLeggingTorsoLayer_0",
@@ -1803,7 +1803,7 @@
         }
       },
       "type": "cube",
-      "uuid": "3ab89af5-cf85-432e-97dc-9927f3186434"
+      "uuid": "1b4f7192-5045-45d2-b911-8eff1d906091"
     },
     {
       "name": "armorRightArm_0",
@@ -1888,7 +1888,7 @@
         }
       },
       "type": "cube",
-      "uuid": "14be1c04-2459-4703-81dd-b2c58acb17f0"
+      "uuid": "01f4683c-1f40-49b1-99c8-56f515811275"
     },
     {
       "name": "armorRightArm_1",
@@ -1973,7 +1973,7 @@
         }
       },
       "type": "cube",
-      "uuid": "bbbf0e98-7168-4e64-a2e5-bd3225378cd0"
+      "uuid": "69191fd2-a640-42b6-97e6-b37f723342c0"
     },
     {
       "name": "armorRightArm_2",
@@ -2058,7 +2058,7 @@
         }
       },
       "type": "cube",
-      "uuid": "a3245f6a-c1a8-4c23-8cb2-365bf866df6f"
+      "uuid": "e096e736-976a-46fa-8742-07ba84d9fd8b"
     },
     {
       "name": "armorLeftArm_0",
@@ -2143,7 +2143,7 @@
         }
       },
       "type": "cube",
-      "uuid": "a2c4df21-18ee-43cf-a428-cf8daf83490f"
+      "uuid": "bec73140-cc17-481a-bbed-80834d555b32"
     },
     {
       "name": "armorLeftArm_1",
@@ -2228,7 +2228,7 @@
         }
       },
       "type": "cube",
-      "uuid": "1eca693e-aa53-4812-9f73-8cbffa8fe6c1"
+      "uuid": "b3c76628-7b6f-4e4a-8372-93484bf27450"
     },
     {
       "name": "armorLeftArm_2",
@@ -2313,7 +2313,7 @@
         }
       },
       "type": "cube",
-      "uuid": "e64eee9a-9eaf-4cf2-9403-ad2412ee3654"
+      "uuid": "19c7bce8-a16a-4d89-a34e-73532c9c9143"
     },
     {
       "name": "armorLeftLeg_0",
@@ -2398,7 +2398,7 @@
         }
       },
       "type": "cube",
-      "uuid": "d775b72e-1251-4d61-87a8-7ee77014a0cb"
+      "uuid": "60cd02db-7f01-4fd7-98f0-ec195767673a"
     },
     {
       "name": "armorLeftBoot_0",
@@ -2483,7 +2483,7 @@
         }
       },
       "type": "cube",
-      "uuid": "8e49819b-7a56-4537-8b52-84ff092c5f2a"
+      "uuid": "49b8e28f-fda4-4d9b-b38c-cde9f2b2617f"
     },
     {
       "name": "armorLeftBoot_1",
@@ -2568,7 +2568,7 @@
         }
       },
       "type": "cube",
-      "uuid": "0fc2342e-9c6b-49f1-9de2-80ab6a2339d3"
+      "uuid": "57245bd1-cc53-4847-a647-582eeb03c85f"
     },
     {
       "name": "armorRightLeg_0",
@@ -2653,7 +2653,7 @@
         }
       },
       "type": "cube",
-      "uuid": "055d7c7e-6503-4c31-bdcb-858e1dcd5ee3"
+      "uuid": "42c81942-32c6-453c-9654-3533ddfe7b7c"
     },
     {
       "name": "armorRightBoot_0",
@@ -2738,7 +2738,7 @@
         }
       },
       "type": "cube",
-      "uuid": "7eebcc18-b198-4b5c-8fa9-3c028273d808"
+      "uuid": "812a078b-444f-4502-86ca-16e65406ba0a"
     },
     {
       "name": "armorRightBoot_1",
@@ -2823,7 +2823,7 @@
         }
       },
       "type": "cube",
-      "uuid": "125a20cb-8e51-4920-a0cd-d6772b93591d"
+      "uuid": "6a6d59be-1d77-44d9-aaa2-aa32e0278f88"
     }
   ],
   "outliner": [
@@ -2840,7 +2840,7 @@
         0
       ],
       "color": 0,
-      "uuid": "18a599a0-bb30-4e84-9e1b-0b1c66cd4bdd",
+      "uuid": "6bacbd12-c9e2-4819-be10-925f6853ba1f",
       "export": true,
       "mirror_uv": false,
       "isOpen": true,
@@ -2860,24 +2860,24 @@
             0
           ],
           "color": 0,
-          "uuid": "c56b857c-d3a6-44fe-ab21-7be954cc7da2",
+          "uuid": "65492cf4-3045-4f01-b3fa-cb14769fd126",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "6211c23f-37fc-4e2f-8d8f-1d8e295eda78",
-            "b8ebe91f-e2b3-41cb-9efa-558bb9703227",
-            "f2b06337-4be4-4163-b9a7-b939757f3fe2",
-            "333c2721-a0ec-468f-843d-739395744919",
-            "1022c34a-f1eb-4a91-b1ef-09629187060a",
-            "e72f69b3-9f90-41e9-aedf-8d7fd161437d",
-            "d6f433c7-d997-4db3-ad9d-fa3c63baa484",
-            "85d5a7a6-1a48-4351-bb77-8bf690d38a14",
-            "3c626802-1035-4eff-abe3-343524974bae",
-            "71f1b855-01da-410b-ba5c-5e661638e68f",
-            "25e8ec69-5e07-4753-b9cc-5408c0f8e33d"
+            "0cbfb713-082a-4512-bd78-3d503fdb4e93",
+            "9ea0ecd1-abc5-47a3-909e-e56a31519ace",
+            "24eb7820-edb1-496e-8c47-74652a937abc",
+            "7bcb4da0-efda-4d0f-bb08-e649bf443f5d",
+            "9c8601f2-9c8d-4fe0-9461-126d05c789ee",
+            "382151b3-ea5d-43d9-a127-dd94bd784093",
+            "41960309-2603-4f4f-b38d-f549af362b90",
+            "5372e877-f32f-46c1-9ccb-a3e45a5e0eb1",
+            "cb999557-7114-4299-85f1-d793de418864",
+            "d97acd76-0aaf-495d-a63f-b112d1caaab0",
+            "1b13811f-5c92-4240-9504-2c35cefbaf9f"
           ]
         }
       ]
@@ -2895,7 +2895,7 @@
         0
       ],
       "color": 0,
-      "uuid": "20b1a981-13c6-49c8-ad13-0d35ca109877",
+      "uuid": "59e945b3-3fa5-4a46-b717-332900375c0b",
       "export": true,
       "mirror_uv": false,
       "isOpen": true,
@@ -2915,22 +2915,22 @@
             0
           ],
           "color": 0,
-          "uuid": "7b42dfef-9023-407c-8f24-3c4085e57cf0",
+          "uuid": "8f571e27-0dcf-4f52-ab79-3e69df123843",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "a6759b60-2596-4ea4-ac8d-0d01571f0ff8",
-            "6922f923-0f21-42eb-973f-658618d0e4ce",
-            "b48d503f-ce0f-4058-90c0-066e355850b1",
-            "78addd60-8707-469e-83d4-182ea4a13069",
-            "91417f3c-ffe4-45d1-8773-365388159b75",
-            "19cc155e-04e6-40c7-8e01-23054b8e0aa3",
-            "30c11bf5-8652-4286-8f1e-061444dbc0f9",
-            "dc9ed3fa-7cc4-47fc-98cb-def5532847d6",
-            "4996feb2-bbb2-474f-bd8f-0493c35df614"
+            "3bae240b-ae11-4497-8730-b4f53dabdea8",
+            "33cc8419-07cc-455c-8c18-dfa581754ef8",
+            "de86c859-30c1-4a25-be8c-39465e681d2e",
+            "3e5c0911-1a16-4588-bcf2-cab90a2b1f6d",
+            "60bb84f4-85ce-4168-b64d-27c757f4c509",
+            "e22a7380-4db1-427a-8f67-7178273d5d14",
+            "d36a5b67-55a5-42e0-b708-d8d188d7e049",
+            "c3e884a7-bd16-4558-b730-26e917fffc72",
+            "661eda46-bc8b-4f5e-bb02-52995c30bcdc"
           ]
         },
         {
@@ -2946,14 +2946,14 @@
             0
           ],
           "color": 0,
-          "uuid": "f7a9a93e-8450-4ead-b74f-e8b06dbb5cac",
+          "uuid": "22dab8b6-797f-4911-8fde-4e0fa8a071c5",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "3ab89af5-cf85-432e-97dc-9927f3186434"
+            "1b4f7192-5045-45d2-b911-8eff1d906091"
           ]
         }
       ]
@@ -2971,7 +2971,7 @@
         0
       ],
       "color": 0,
-      "uuid": "54d820ca-35f8-49ae-8bd1-9583aa5d2cee",
+      "uuid": "731caea1-b8c2-4b65-bfca-4eadfa46a673",
       "export": true,
       "mirror_uv": false,
       "isOpen": true,
@@ -2991,16 +2991,16 @@
             0
           ],
           "color": 0,
-          "uuid": "54643f59-6a29-44ed-98bd-b885917ecced",
+          "uuid": "68cf7775-da37-4195-abda-5728aaa3c3da",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "14be1c04-2459-4703-81dd-b2c58acb17f0",
-            "bbbf0e98-7168-4e64-a2e5-bd3225378cd0",
-            "a3245f6a-c1a8-4c23-8cb2-365bf866df6f"
+            "01f4683c-1f40-49b1-99c8-56f515811275",
+            "69191fd2-a640-42b6-97e6-b37f723342c0",
+            "e096e736-976a-46fa-8742-07ba84d9fd8b"
           ]
         }
       ]
@@ -3018,7 +3018,7 @@
         0
       ],
       "color": 0,
-      "uuid": "33333502-4f02-4fc1-9d4e-5af17ad1e59f",
+      "uuid": "e03ce3ae-db43-463e-8165-3537bd5d1311",
       "export": true,
       "mirror_uv": false,
       "isOpen": true,
@@ -3038,16 +3038,16 @@
             0
           ],
           "color": 0,
-          "uuid": "563d7e78-3177-43c8-bb55-a157e152b839",
+          "uuid": "f2899158-b141-4d1c-bc14-4042fe2e30f4",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "a2c4df21-18ee-43cf-a428-cf8daf83490f",
-            "1eca693e-aa53-4812-9f73-8cbffa8fe6c1",
-            "e64eee9a-9eaf-4cf2-9403-ad2412ee3654"
+            "bec73140-cc17-481a-bbed-80834d555b32",
+            "b3c76628-7b6f-4e4a-8372-93484bf27450",
+            "19c7bce8-a16a-4d89-a34e-73532c9c9143"
           ]
         }
       ]
@@ -3065,7 +3065,7 @@
         0
       ],
       "color": 0,
-      "uuid": "9b8b803a-981e-49e3-a379-81cb4b90f01c",
+      "uuid": "d1f85e01-8b2b-4799-89b2-ab4c6049617e",
       "export": true,
       "mirror_uv": false,
       "isOpen": true,
@@ -3085,14 +3085,14 @@
             0
           ],
           "color": 0,
-          "uuid": "47fd702c-724b-47cf-bacf-54ac7464b473",
+          "uuid": "4280e8ae-4a43-461a-921c-3c776bf6de69",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "d775b72e-1251-4d61-87a8-7ee77014a0cb"
+            "60cd02db-7f01-4fd7-98f0-ec195767673a"
           ]
         },
         {
@@ -3108,15 +3108,15 @@
             0
           ],
           "color": 0,
-          "uuid": "099212a5-7479-4416-805c-28b192c2e762",
+          "uuid": "1996ca03-e1e5-409e-895e-0709ee18a6ec",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "8e49819b-7a56-4537-8b52-84ff092c5f2a",
-            "0fc2342e-9c6b-49f1-9de2-80ab6a2339d3"
+            "49b8e28f-fda4-4d9b-b38c-cde9f2b2617f",
+            "57245bd1-cc53-4847-a647-582eeb03c85f"
           ]
         }
       ]
@@ -3134,7 +3134,7 @@
         0
       ],
       "color": 0,
-      "uuid": "7af0a644-0a9c-4e75-a1a8-eb6d35284459",
+      "uuid": "cf768ace-b646-4f06-855e-ec2855b3d61c",
       "export": true,
       "mirror_uv": false,
       "isOpen": true,
@@ -3154,14 +3154,14 @@
             0
           ],
           "color": 0,
-          "uuid": "95c20192-6e6f-48b2-87b4-f43bcd2afdcc",
+          "uuid": "a8fdb591-1848-4e2b-a028-08da797bcdf5",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "055d7c7e-6503-4c31-bdcb-858e1dcd5ee3"
+            "42c81942-32c6-453c-9654-3533ddfe7b7c"
           ]
         },
         {
@@ -3177,15 +3177,15 @@
             0
           ],
           "color": 0,
-          "uuid": "af6d47be-f423-4009-b20c-a0d4ae11704e",
+          "uuid": "4ed18dc8-6fa9-4c73-ac57-c72718eadc77",
           "export": true,
           "mirror_uv": false,
           "isOpen": true,
           "locked": false,
           "visibility": true,
           "children": [
-            "7eebcc18-b198-4b5c-8fa9-3c028273d808",
-            "125a20cb-8e51-4920-a0cd-d6772b93591d"
+            "812a078b-444f-4502-86ca-16e65406ba0a",
+            "6a6d59be-1d77-44d9-aaa2-aa32e0278f88"
           ]
         }
       ]
@@ -3212,7 +3212,7 @@
       "frame_interpolate": false,
       "visible": true,
       "saved": true,
-      "uuid": "b17b2f40-c8cb-4639-89b2-dc00a812443c",
+      "uuid": "0d2344b9-932c-4ea2-ac07-5e27b950be3f",
       "source": "data:image/png;base64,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"
     }
   ]

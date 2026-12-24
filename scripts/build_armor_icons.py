@@ -43,22 +43,23 @@ from build_healer_alchemist_warrior_armor import (
     RAMP_WORN_STEEL,
 )
 from build_tank_berserk_armor import (
-    C_ABYSS_CORE,
-    C_ABYSS_HI,
-    C_ART_T1_CORE,
-    C_ART_T1_HI,
+    C_ALCIDES_SCAR_CORE,
+    C_ALCIDES_SCAR_HI,
     C_EMBER_CORE,
     C_EMBER_HI,
     C_EMBER_RED,
     C_SOLAR_CORE,
     C_SOLAR_HI,
-    RAMP_ARTORIAS_BLUE,
-    RAMP_ARTORIAS_STEEL,
+    RAMP_ALCIDES_HAIR,
+    RAMP_ALCIDES_PELT,
+    RAMP_ALCIDES_SHROUD,
+    RAMP_ALCIDES_SKIN,
     RAMP_AURAMITE,
     RAMP_CRIMSON,
     RAMP_IVORY,
     RAMP_LAUREL,
     RAMP_ROMAN_BRONZE,
+    RAMP_SILVER_STEEL,
 )
 
 C_OUTLINE = (14, 15, 20, 255)
@@ -285,43 +286,60 @@ def draw_dante_mask_icon(is_t2: bool):
     return apply_dark_outline(img)
 
 
-def draw_spartan_or_artorias_helm(metal_ramp, trim_ramp, plume_ramp, eye_col=None, is_artorias=False, is_t2=False):
+def draw_alcides_helm_icon(is_t2=False):
+    """Shortened full-face dark shroud down to chin, gold hem, diagonal steel chain, T2 glowing eyes."""
     img = Image.new("RGBA", (16, 16), C_TRANSPARENT)
-    # Crest / Flowing Royal-Blue Artorias Plume
-    if is_artorias:
-        for px, py in ((6, 1), (7, 1), (8, 1), (4, 2), (5, 2), (6, 2), (3, 3), (4, 3), (2, 4), (2, 5)):
-            pset(img, px, py, plume_ramp[0 if py <= 2 else 1])
-        if is_t2:
-            pset(img, 2, 6, C_ABYSS_HI)
-    else:
-        for px in range(5, 10):
-            pset(img, px, 2, plume_ramp[0 if px in (6, 7) else 2])
-            pset(img, px, 3, plume_ramp[1])
-    # Pointed Wolf-Knight or Corinthian Spartan Dome
+    # Flowing dark hair strands peeking along outer edges (x=3, 12, y=6..12)
+    for y in range(6, 13):
+        pset(img, 3, y, RAMP_ALCIDES_HAIR[1 if y <= 9 else 2])
+        pset(img, 12, y, RAMP_ALCIDES_HAIR[2 if y <= 9 else 3])
+    # Full-face dark shroud down to chin
+    for y in range(3, 13):
+        x0 = 5 if y == 3 else 4
+        x1 = 11 if y == 3 else 12
+        for x in range(x0, x1):
+            pset(img, x, y, ramp_shade(RAMP_ALCIDES_SHROUD, (x - 4) / 7.0, (y - 3) / 9.0))
+    # Golden shroud hem along the lower edge (y=12) + T2 chain/gold crest hint
+    for x in range(4, 12):
+        pset(img, x, 12, RAMP_ALCIDES_PELT[1 if x in (6, 7, 8, 9) else 2])
+    # Recessed eye slit + T2 glowing eyes
+    for x in (5, 6, 9, 10):
+        pset(img, x, 7, C_VOID)
+    if is_t2:
+        pset(img, 5, 7, C_EMBER_HI)
+        pset(img, 6, 7, C_EMBER_CORE)
+        pset(img, 9, 7, C_EMBER_CORE)
+        pset(img, 10, 7, C_EMBER_HI)
+    # Diagonal bound steel chain across shroud with crisp dark contrast shadow & right-jaw drop links
+    for cx, cy, ci in ((4, 5, 0), (5, 5, 2), (6, 6, 0), (7, 6, 4), (8, 5, 0), (9, 5, 2), (10, 6, 0), (11, 6, 4)):
+        if cy + 1 < 12 and not (cy + 1 == 7 and cx in (5, 6, 9, 10)):
+            pset(img, cx, cy + 1, C_VOID)
+        pset(img, cx, cy, RAMP_SILVER_STEEL[ci])
+    for cx, cy, ci in ((10, 7, 1), (10, 8, 3), (9, 9, 0), (10, 10, 2)):
+        pset(img, cx, cy, RAMP_SILVER_STEEL[ci])
+    if is_t2:
+        for cx, cy, ci in ((4, 9, 0), (5, 9, 2), (10, 9, 0), (11, 9, 2)):
+            pset(img, cx, cy, RAMP_SILVER_STEEL[ci])
+    return apply_dark_outline(img)
+
+
+def draw_spartan_helm(metal_ramp, trim_ramp, plume_ramp):
+    img = Image.new("RGBA", (16, 16), C_TRANSPARENT)
+    for px in range(5, 10):
+        pset(img, px, 2, plume_ramp[0 if px in (6, 7) else 2])
+        pset(img, px, 3, plume_ramp[1])
     for y in range(4, 13):
-        x0 = 5 if y == 4 or (y == 12 and is_artorias) else 4
-        x1 = 11 if y == 4 or (y == 12 and is_artorias) else 12
+        x0 = 5 if y == 4 else 4
+        x1 = 11 if y == 4 else 12
         for x in range(x0, x1):
             pset(img, x, y, ramp_shade(metal_ramp, (x - 4) / 7.0, (y - 4) / 8.0))
-    if is_artorias:
-        for x, y in ((5, 5), (6, 4), (9, 4), (10, 5), (7, 6), (8, 6), (7, 9), (8, 9)):
-            pset(img, x, y, trim_ramp[0])
-        ec0, ec1 = eye_col
-        pset(img, 5, 7, ec0)
-        pset(img, 6, 7, ec1)
-        pset(img, 9, 7, ec1)
-        pset(img, 10, 7, ec0)
-        for x in (5, 6, 9, 10):
-            pset(img, x, 8, C_VOID)
-    else:
-        # Spartan dark T/Y visor & long nose guard
-        for x in (5, 6, 9, 10):
-            pset(img, x, 7, C_VOID)
-        for y in range(8, 13):
-            pset(img, 7, y, C_VOID if y >= 10 else metal_ramp[0])
-            pset(img, 8, y, C_VOID if y >= 10 else metal_ramp[2])
-        pset(img, 6, 8, C_VOID)
-        pset(img, 9, 8, C_VOID)
+    for x in (5, 6, 9, 10):
+        pset(img, x, 7, C_VOID)
+    for y in range(8, 13):
+        pset(img, 7, y, C_VOID if y >= 10 else metal_ramp[0])
+        pset(img, 8, y, C_VOID if y >= 10 else metal_ramp[2])
+    pset(img, 6, 8, C_VOID)
+    pset(img, 9, 8, C_VOID)
     return apply_dark_outline(img)
 
 
@@ -337,7 +355,7 @@ def draw_sculpted_chest(body_ramp, shoulder_ramp, trim_ramp, skirt_ramp,
         for x in range(x0, 4):
             c_l = ramp_shade(shoulder_ramp, (x - 1) / 3.0, (y - 2) / 7.0)
             c_r = ramp_shade(shoulder_ramp, 1.0 - (x - 1) / 3.0, (y - 2) / 7.0)
-            if y == 2 and chest_style not in ("dante", "gladiator", "artorias"):
+            if y == 2 and chest_style not in ("dante", "gladiator", "alcides"):
                 c_l = trim_ramp[0]
                 c_r = trim_ramp[1]
             pset(img, x, y, c_l)
@@ -421,19 +439,44 @@ def draw_sculpted_chest(body_ramp, shoulder_ramp, trim_ramp, skirt_ramp,
             pset(img, x, 7, body_ramp[3])
         pset(img, 7, 13, C_TRANSPARENT)
         pset(img, 8, 13, C_TRANSPARENT)
-    elif chest_style == "artorias":
-        # Silver filigree chest swirls + royal-blue waist sash + T2 Abyssal left arm & diagonal chest fissure
-        for px, py in ((5, 4), (10, 4), (6, 5), (9, 5), (5, 7), (10, 7)):
-            pset(img, px, py, trim_ramp[0])
+    elif chest_style == "alcides":
+        # Dark-crimson muscular chest with white X-scar, black arm bands, gold-trimmed dark hakama waist
+        for y in (4, 6):
+            for x in (2, 3):
+                pset(img, x, y, RAMP_ALCIDES_SHROUD[4])
+                pset(img, 15 - x, y, RAMP_ALCIDES_SHROUD[4])
+        for y in range(7, 10):
+            for x in (2, 3):
+                pset(img, x, y, RAMP_ALCIDES_SHROUD[2 if y == 7 else 3])
+                pset(img, 15 - x, y, RAMP_ALCIDES_SHROUD[2 if y == 7 else 3])
         if is_t2:
-            for px, py in ((6, 5), (7, 6), (8, 7)):
-                pset(img, px, py, core_col)
-            for y in range(4, 10):
-                pset(img, 13, y, C_ABYSS_HI if y in (6, 8) else RAMP_IRON[4])
-                pset(img, 12, y, C_ABYSS_CORE if y == 7 else RAMP_IRON[3])
-        else:
-            pset(img, 7, 5, core_col)
-            pset(img, 8, 5, core_hi)
+            # Golden Nemean Lion Pelt draped over left shoulder (screen-right)
+            for y in range(2, 6):
+                for x in (11, 12, 13, 14):
+                    if (x <= 13 or y <= 4) and (x >= 12 or y <= 3):
+                        pset(img, x, y, RAMP_ALCIDES_PELT[0 if y == 2 else (1 if y <= 4 else 2)])
+            pset(img, 12, 7, RAMP_SILVER_STEEL[0])
+            pset(img, 13, 7, RAMP_SILVER_STEEL[2])
+        # Prominent pale/glowing X-scar across chest
+        scar_hi = C_ALCIDES_SCAR_CORE if is_t2 else RAMP_IVORY[0]
+        scar_lo = C_ALCIDES_SCAR_HI if is_t2 else RAMP_IVORY[1]
+        for px, py, sc in (
+            (5, 3, scar_lo), (10, 3, scar_lo),
+            (6, 4, scar_hi), (9, 4, scar_hi),
+            (7, 5, scar_hi), (8, 5, scar_hi),
+            (7, 6, scar_hi), (8, 6, scar_lo),
+            (6, 7, scar_hi), (9, 7, scar_hi),
+            (5, 8, scar_lo), (10, 8, scar_lo),
+        ):
+            pset(img, px, py, sc)
+        # Gold-trimmed waist belt + silver hip clasp
+        for x in range(4, 12):
+            pset(img, x, 9, RAMP_ALCIDES_PELT[1 if x in (4, 11) else 2])
+        pset(img, 9, 9, RAMP_SILVER_STEEL[0])
+        pset(img, 10, 9, RAMP_SILVER_STEEL[1])
+        for x in (4, 11):
+            for y in range(10, 14):
+                pset(img, x, y, RAMP_ALCIDES_PELT[2])
     elif chest_style in ("goblin_slayer", "wayfarer"):
         # Diagonal leather baldric strap across chest + fur/metal collar
         for i in range(5):
@@ -678,27 +721,27 @@ def build_all_sets():
         draw_sculpted_boots(RAMP_AURAMITE, RAMP_IRON, RAMP_IRON, glow_col=C_SOLAR_CORE),
     )
 
-    # 15-17. Berserker: Gladiator + Prime Knight Artorias + Abysswalker Artorias
+    # 15-17. Berserker: Gladiator + Alcides T1 (Chain-Bound Shroud) + Alcides T2 (Nemean Lion Pelt)
     add(
         "gladiator",
-        draw_spartan_or_artorias_helm(RAMP_ROMAN_BRONZE, RAMP_ROMAN_BRONZE, RAMP_CRIMSON),
+        draw_spartan_helm(RAMP_ROMAN_BRONZE, RAMP_ROMAN_BRONZE, RAMP_CRIMSON),
         draw_sculpted_chest(RAMP_ROMAN_BRONZE, RAMP_ROMAN_BRONZE, RAMP_ROMAN_BRONZE, RAMP_CRIMSON, chest_style="gladiator"),
         draw_sculpted_legs(RAMP_ROMAN_BRONZE, RAMP_LEATHER, RAMP_CRIMSON),
         draw_sculpted_boots(RAMP_LEATHER, RAMP_ROMAN_BRONZE, RAMP_ROMAN_BRONZE),
     )
     add(
         "bloodsand_champion",
-        draw_spartan_or_artorias_helm(RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE, (C_ART_T1_CORE, C_ART_T1_HI), is_artorias=True),
-        draw_sculpted_chest(RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE, C_ART_T1_CORE, C_ART_T1_HI, "artorias", False),
-        draw_sculpted_legs(RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE),
-        draw_sculpted_boots(RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE),
+        draw_alcides_helm_icon(is_t2=False),
+        draw_sculpted_chest(RAMP_ALCIDES_SKIN, RAMP_ALCIDES_SKIN, RAMP_ALCIDES_PELT, RAMP_ALCIDES_SHROUD, C_ALCIDES_SCAR_CORE, C_ALCIDES_SCAR_HI, "alcides", False),
+        draw_sculpted_legs(RAMP_ALCIDES_SHROUD, RAMP_ALCIDES_PELT, RAMP_ALCIDES_SHROUD),
+        draw_sculpted_boots(RAMP_ALCIDES_SHROUD, RAMP_ALCIDES_PELT, RAMP_SILVER_STEEL),
     )
     add(
         "crimson_paragon",
-        draw_spartan_or_artorias_helm(RAMP_IRON, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE, (C_ABYSS_CORE, C_ABYSS_HI), is_artorias=True, is_t2=True),
-        draw_sculpted_chest(RAMP_IRON, RAMP_IRON, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE, C_ABYSS_CORE, C_ABYSS_HI, "artorias", True),
-        draw_sculpted_legs(RAMP_IRON, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE, glow_col=C_ABYSS_HI),
-        draw_sculpted_boots(RAMP_IRON, RAMP_ARTORIAS_STEEL, RAMP_ARTORIAS_BLUE, glow_col=C_ABYSS_CORE),
+        draw_alcides_helm_icon(is_t2=True),
+        draw_sculpted_chest(RAMP_ALCIDES_SKIN, RAMP_ALCIDES_SKIN, RAMP_ALCIDES_PELT, RAMP_ALCIDES_SHROUD, C_ALCIDES_SCAR_CORE, C_ALCIDES_SCAR_HI, "alcides", True),
+        draw_sculpted_legs(RAMP_ALCIDES_SHROUD, RAMP_ALCIDES_PELT, RAMP_ALCIDES_SHROUD, glow_col=RAMP_ALCIDES_PELT[0]),
+        draw_sculpted_boots(RAMP_ALCIDES_SHROUD, RAMP_ALCIDES_PELT, RAMP_SILVER_STEEL, glow_col=RAMP_SILVER_STEEL[0]),
     )
 
     return sets

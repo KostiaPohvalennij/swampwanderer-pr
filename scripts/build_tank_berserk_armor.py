@@ -120,6 +120,38 @@ C_ABYSS_MID = (94, 32, 176, 255)
 C_RIM_ABYSS_1 = (68, 32, 102, 255)
 C_RIM_ABYSS_2 = (38, 18, 62, 255)
 
+# Alcides (Fate/strange Fake) palettes: dark-crimson muscular skin, dark shroud, Nemean gold pelt
+RAMP_ALCIDES_SKIN = (
+    (184, 59, 53, 255),    # #B83B35
+    (150, 40, 36, 255),    # #962824
+    (115, 27, 25, 255),    # #731B19
+    (82, 17, 17, 255),     # #521111
+    (50, 9, 10, 255),      # #32090A
+)
+RAMP_ALCIDES_SHROUD = (
+    (62, 60, 66, 255),     # #3E3C42
+    (44, 42, 48, 255),     # #2C2A30
+    (31, 29, 35, 255),     # #1F1D23
+    (21, 20, 25, 255),     # #151419
+    (12, 11, 14, 255),     # #0C0B0E
+)
+RAMP_ALCIDES_HAIR = (
+    (45, 37, 34, 255),     # #2D2522
+    (33, 27, 25, 255),     # #211B19
+    (23, 18, 17, 255),     # #171211
+    (16, 12, 11, 255),     # #100C0B
+    (9, 7, 7, 255),        # #090707
+)
+RAMP_ALCIDES_PELT = (
+    (230, 196, 90, 255),   # #E6C45A
+    (201, 157, 54, 255),   # #C99D36
+    (158, 116, 34, 255),   # #9E7422
+    (112, 79, 20, 255),    # #704F14
+    (69, 46, 10, 255),     # #452E0A
+)
+C_ALCIDES_SCAR_CORE = (255, 250, 245, 255)
+C_ALCIDES_SCAR_HI = (232, 210, 215, 255)
+
 # Warm Arena-Ember Berserker emissives + bounce rimlight
 C_EMBER_CORE = (255, 240, 194, 255)  # #FFF0C2 (_e)
 C_EMBER_HI = (255, 106, 43, 255)     # #FF6A2B (_e)
@@ -293,26 +325,40 @@ def paint_muscle_cuirass(sheet: TextureSheet64, rect, metal_ramp, accent_ramp=No
             apply_rimlight(sheet, rect, [(3, 2), (4, 2), (3, 3), (4, 3)], C_RIM_SOLAR_1, C_RIM_SOLAR_2, (RAMP_IVORY[0],))
 
 
-def paint_artorias_visor_face(sheet: TextureSheet64, rect, steel_ramp, eye_col, rim1, rim2):
-    """Pointed wolf-knight Artorias face with intricate silver filigree and narrow recessed visor."""
-    sheet.shade_metal_plate(rect, steel_ramp, rivets=False)
-    sheet.paint_beveled_trim(rect, steel_ramp, horizontal=True, pos=0)
-    # Intricate filigree brow engravings
-    for px, py in ((1, 1), (2, 0), (5, 0), (6, 1), (1, 5), (6, 5), (2, 6), (5, 6)):
-        sheet.set_px(rect, px, py, steel_ramp[0])
-    # Narrow angled dark visor slit with glowing eyes
-    for rx in (1, 2, 5, 6):
-        sheet.set_px(rect, rx, 3, eye_col[0] if rx in (2, 5) else eye_col[1], emissive=True)
-        sheet.set_px(rect, rx, 4, (14, 14, 18, 255))
-    apply_rimlight(sheet, rect, [(1, 3), (2, 3), (5, 3), (6, 3)], rim1, rim2, (steel_ramp[0],))
-    # Steep central wolf-snout ridge + tapered lower jaw
-    for ry in range(1, 8):
-        sheet.set_px(rect, 3, ry, steel_ramp[0 if ry in (2, 3, 5) else 1])
-        sheet.set_px(rect, 4, ry, steel_ramp[1 if ry in (2, 3, 5) else 2])
-    sheet.set_px(rect, 0, 6, steel_ramp[4])
-    sheet.set_px(rect, 7, 6, steel_ramp[4])
-    sheet.set_px(rect, 0, 7, steel_ramp[4])
-    sheet.set_px(rect, 7, 7, steel_ramp[4])
+def paint_alcides_shroud_face(sheet: TextureSheet64, rect, shroud_ramp, pelt_ramp, chain_ramp, is_t2: bool):
+    """High-res 16x16 shortened full-face Alcides shroud mask down to the chin: crisp 2px eye slit, gold hem, zero mouth."""
+    _, _, rw, rh = rect
+    sheet.shade_cloth_panel(rect, shroud_ramp, folds=True, ao_top=True, ao_bottom=True)
+    # Crisp 2px golden shroud border along the lower mask edge
+    sheet.paint_beveled_trim(rect, pelt_ramp, horizontal=True, pos=rh - 1, dark_ends=False)
+    sheet.paint_beveled_trim(rect, pelt_ramp, horizontal=True, pos=rh - 2, start=1, end=rw - 1, dark_ends=False)
+    sheet.set_px(rect, 0, rh - 3, pelt_ramp[2])
+    sheet.set_px(rect, rw - 1, rh - 3, pelt_ramp[2])
+    # Subtle dark cloth diagonal fold across cheek/nose
+    for i in range(4, 12):
+        sheet.set_px(rect, i, min(rh - 3, 2 + i // 2), shroud_ramp[1])
+        sheet.set_px(rect, i, min(rh - 3, 3 + i // 2), shroud_ramp[4])
+    # Enlarged 2px-tall narrowed eye slit across ry=6..7 (dark overhang at ry=5)
+    recess = (9, 7, 9, 255)
+    shadow_skin = (46, 12, 12, 255)
+    sheet.hline(rect, 5, shroud_ramp[4], 2, rw - 2)
+    for rx in range(2, 14):
+        for ry in (6, 7):
+            sheet.set_px(rect, rx, ry, recess)
+    sheet.set_px(rect, 7, 6, shroud_ramp[4])
+    sheet.set_px(rect, 8, 6, shroud_ramp[4])
+    for rx in (6, 9):
+        sheet.set_px(rect, rx, 7, shadow_skin)
+    if is_t2:
+        for ex, sx in ((4, 3), (11, 12)):
+            sheet.set_px(rect, ex, 7, C_EMBER_CORE, emissive=True)
+            sheet.set_px(rect, ex, 6, C_EMBER_HI, emissive=True)
+            sheet.set_px(rect, sx, 7, C_EMBER_HI, emissive=True)
+            sheet.set_px(rect, sx + (2 if ex == 4 else -2), 7, C_EMBER_HI, emissive=True)
+    # Right-jaw vertical shadow + metallic buckle where 3D drop chain meets bottom hem
+    for ry in range(8, 13):
+        sheet.set_px(rect, rw - 2, ry, chain_ramp[0 if ry % 2 == 0 else 3])
+        sheet.set_px(rect, rw - 3, ry, (10, 9, 12, 255))
 
 
 # ==============================================================================
@@ -897,214 +943,333 @@ def build_tank_model(tier_stage: int):
 # ==============================================================================
 # BERSERKER LINE:
 #   gladiator (0, Mid): Spartan Helm + Sculpted Bronze Muscle Cuirass + Manica/Galerus
-#   bloodsand_champion (1, Late T1): Prime Knight Artorias (Engraved Silver Steel + Royal Blue)
-#   crimson_paragon (2, Late T2): Abysswalker Artorias (Abyss-Corrupted Left Arm + Tattered Blue Cape)
+#   bloodsand_champion (1, Late T1): Alcides (Shortened Full-Face Shroud + Chains + Crimson Scarred Chest)
+#   crimson_paragon (2, Late T2): Avenger Alcides (Nemean Golden Lion Pelt Mantle + Double Chains + Glowing Scar & Eyes)
 # ==============================================================================
-def build_artorias_model(is_t2: bool):
-    """Dark Souls Knight Artorias (T1 = Prime Knight, T2 = Abysswalker)."""
+def build_alcides_model(is_t2: bool):
+    """Fate/strange Fake Alcides (T1 = Chain-Bound Shroud, T2 = Nemean Lion Pelt & Emissive Scar/Eyes)."""
     sheet = TextureSheet64()
-    steel = RAMP_IRON if is_t2 else RAMP_ARTORIAS_STEEL
-    filigree = RAMP_ARTORIAS_STEEL
-    blue = RAMP_ARTORIAS_BLUE
-    eye_col = (C_ABYSS_CORE, C_ABYSS_HI) if is_t2 else (C_ART_T1_CORE, C_ART_T1_HI)
-    rim1, rim2 = (C_RIM_ABYSS_1, C_RIM_ABYSS_2) if is_t2 else (C_RIM_ART_1, C_RIM_ART_2)
+    skin = RAMP_ALCIDES_SKIN
+    shroud = RAMP_ALCIDES_SHROUD
+    hair = RAMP_ALCIDES_HAIR
+    pelt = RAMP_ALCIDES_PELT
+    chain = RAMP_SILVER_STEEL
 
-    # 1. Pointed Wolf-Knight Helm with intricate filigree & cascading royal-blue plume
+    # 1. Shortened Full-Face Shroud (16x16 high-res front face for razor-narrow slit) + hair & hollow forged chains
     helm_uvs = sheet.alloc_box(8, 8, 8)
-    for f in ("up", "south", "east", "west"):
-        sheet.shade_metal_plate(helm_uvs[f], steel, rivets=False)
-        sheet.paint_beveled_trim(helm_uvs[f], filigree, horizontal=True, pos=7)
-        sheet.set_px(helm_uvs[f], 2, 2, filigree[0])
-        sheet.set_px(helm_uvs[f], 5, 2, filigree[0])
-        sheet.set_px(helm_uvs[f], 3, 4, filigree[1])
+    sheet.shade_cloth_panel(helm_uvs["up"], shroud, folds=True, ao_top=False, ao_bottom=False)
+    sheet.hline(helm_uvs["up"], 3, chain[1])
+    sheet.hline(helm_uvs["up"], 4, chain[3])
     sheet.fill_face(helm_uvs["down"], C_TRANSPARENT)
-    paint_artorias_visor_face(sheet, helm_uvs["north"], steel, eye_col, rim1, rim2)
+    helm_uvs["north"] = sheet.alloc_rect(16, 16)
+    paint_alcides_shroud_face(sheet, helm_uvs["north"], shroud, pelt, chain, is_t2)
 
-    crown_uvs = alloc_symmetric_box(sheet, 5, 2, 7)
-    for f in crown_uvs.values():
-        sheet.shade_metal_plate(f, steel, rivets=False)
-    sheet.paint_beveled_trim(crown_uvs["north"], filigree, horizontal=True, pos=0)
-    sheet.paint_beveled_trim(crown_uvs["up"], filigree, horizontal=False, pos=2)
+    # Back: upper dark shroud cowl + long dark hair strands down neck
+    hs = helm_uvs["south"]
+    sheet.shade_cloth_panel(hs, hair, folds=True, ao_top=True, ao_bottom=True)
+    for ry in (0, 1, 2):
+        sheet.hline(hs, ry, shroud[1 if ry == 1 else 2])
+    sheet.paint_beveled_trim(hs, pelt, horizontal=True, pos=3, dark_ends=False)
+    for rx in (1, 3, 5, 6):
+        sheet.vline(hs, rx, hair[0 if rx in (1, 5) else 1], 4, 8)
 
-    plume_uvs = alloc_symmetric_box(sheet, 2, 2, 6)
-    for f in plume_uvs.values():
-        sheet.shade_cloth_panel(f, blue, folds=True, ao_top=False, ao_bottom=True)
-    sheet.paint_beveled_trim(plume_uvs["up"], blue, horizontal=False, pos=0)
-    plume_tail_uvs = alloc_symmetric_box(sheet, 2, 5, 2)
-    for f in plume_tail_uvs.values():
-        sheet.shade_cloth_panel(f, blue, folds=True, ao_top=True, ao_bottom=True)
-    if is_t2:
-        sheet.set_px(plume_tail_uvs["north"], 1, 3, C_ABYSS_HI, emissive=True)
-        sheet.set_px(plume_tail_uvs["north"], 0, 4, C_ABYSS_CORE, emissive=True)
+    # Sides: shroud covering front cheek/ear + flowing hair toward back + golden shroud edge
+    for f, shroud_cols in (("east", (4, 5, 6, 7)), ("west", (0, 1, 2, 3))):
+        r = helm_uvs[f]
+        sheet.shade_cloth_panel(r, hair, folds=True, ao_top=True, ao_bottom=True)
+        for ry in range(8):
+            for rx in range(8):
+                if ry <= 2 or rx in shroud_cols:
+                    sheet.set_px(r, rx, ry, shroud[2 if (rx + ry) % 3 else 1])
+            if ry == 7:
+                for rx in shroud_cols:
+                    sheet.set_px(r, rx, 7, pelt[1])
+        sheet.hline(r, 2, chain[0 if f == "east" else 1], 1, 7)
 
-    # 2. Engraved Artorias Cuirass over Dark Chainmail + Royal-Blue Surcoat (Tattered on T2)
+    # 2x UV-density hollow interlocking forged steel chains (oval links with transparent centers)
+    chain_empty = sheet.alloc_rect(1, 1)
+    sheet.fill_face(chain_empty, C_TRANSPARENT)
+
+    chain_fb = sheet.alloc_rect(18, 3)
+    for rx in range(18):
+        m = rx % 4
+        if m == 0:
+            cols = (chain[0], chain[1], chain[2])
+        elif m == 1:
+            cols = (chain[1], C_TRANSPARENT, chain[3])
+        elif m == 2:
+            cols = (chain[2], chain[3], chain[4])
+        else:
+            cols = (C_TRANSPARENT, chain[0], C_TRANSPARENT)
+        for ry, col in enumerate(cols):
+            sheet.set_px(chain_fb, rx, ry, col)
+    head_chain_uvs = {
+        "up": chain_empty, "down": chain_empty,
+        "north": chain_fb, "south": chain_fb, "east": chain_fb, "west": chain_fb,
+    }
+    neck_chain_uvs = head_chain_uvs
+
+    drop_fb = sheet.alloc_rect(3, 12)
+    for ry in range(12):
+        m = ry % 4
+        if m == 0:
+            cols = (chain[0], chain[1], chain[2])
+        elif m == 1:
+            cols = (chain[1], C_TRANSPARENT, chain[3])
+        elif m == 2:
+            cols = (chain[2], chain[3], chain[4])
+        else:
+            cols = (C_TRANSPARENT, chain[0], C_TRANSPARENT)
+        for rx, col in enumerate(cols):
+            sheet.set_px(drop_fb, rx, ry, col)
+    mask_drop_chain_uvs = {
+        "up": chain_empty, "down": chain_empty,
+        "north": drop_fb, "south": drop_fb, "east": drop_fb, "west": drop_fb,
+    }
+
+    hair_lock_uvs = alloc_symmetric_box(sheet, 6, 5, 1)
+    for f in hair_lock_uvs.values():
+        sheet.shade_cloth_panel(f, hair, folds=True, ao_top=True, ao_bottom=True)
+    for rx in (0, 2, 5):
+        sheet.set_px(hair_lock_uvs["north"], rx, 4, C_TRANSPARENT)
+
+    # 2. Muscular Dark-Crimson Torso (16x24 front for smooth muscle gradient + lean X-scar) & Gold-Trimmed Hakama
+    def skin_grad(t: float):
+        t = max(0.0, min(1.0, t)) * 4.0
+        idx = min(3, int(t))
+        frac = t - idx
+        c0, c1 = skin[idx], skin[idx + 1]
+        return tuple(int(c0[i] + (c1[i] - c0[i]) * frac) for i in range(4))
+
     body_uvs = sheet.alloc_box(8, 12, 4)
-    for f in ("north", "south", "east", "west"):
-        paint_chainmail(sheet, body_uvs[f], steel)
-    sheet.fill_face(body_uvs["up"], steel[4])
+    for f in ("east", "west"):
+        r = body_uvs[f]
+        for ry in range(8):
+            for rx in range(4):
+                edge = 0.28 if rx in (0, 3) else 0.0
+                sheet.set_px(r, rx, ry, skin_grad(0.32 + 0.04 * ry + edge))
+        for ry in range(8, 12):
+            sheet.hline(r, ry, shroud[1 if ry == 9 else (4 if ry == 11 else 2)])
+        sheet.paint_beveled_trim(r, pelt, horizontal=True, pos=8, dark_ends=False)
+    sheet.fill_face(body_uvs["up"], skin[4])
     sheet.fill_face(body_uvs["down"], C_TRANSPARENT)
 
-    fn, fs = body_uvs["north"], body_uvs["south"]
-    for r in (fn, fs):
-        sheet.shade_metal_plate(r, steel, rivets=False)
-        sheet.paint_beveled_trim(r, filigree, horizontal=True, pos=0, start=1, end=7)
-        # Silver filigree spiral scrollwork on breastplate & backplate
-        for px, py in ((1, 2), (2, 1), (5, 1), (6, 2), (2, 4), (5, 4), (1, 6), (6, 6)):
-            sheet.set_px(r, px, py, filigree[0])
-        sheet.vline(r, 3, filigree[1], 1, 7)
-        sheet.vline(r, 4, filigree[2], 1, 7)
-    if is_t2:
-        # Glowing Abyssal chest scar & diagonal corrupted fissure
-        for px, py, col in ((2, 3, C_ABYSS_HI), (3, 4, C_ABYSS_CORE), (4, 5, C_ABYSS_HI), (5, 6, C_ABYSS_MID)):
-            sheet.set_px(fn, px, py, col, emissive=True)
-        apply_rimlight(sheet, fn, [(2, 3), (3, 4), (4, 5), (5, 6)], C_RIM_ABYSS_1, C_RIM_ABYSS_2, (filigree[0],))
-        sheet.set_px(fs, 3, 3, C_ABYSS_HI, emissive=True)
-    else:
-        sheet.set_px(fn, 3, 2, C_ART_T1_CORE, emissive=True)
-        sheet.set_px(fn, 4, 2, C_ART_T1_HI, emissive=True)
-        apply_rimlight(sheet, fn, [(3, 2), (4, 2)], C_RIM_ART_1, C_RIM_ART_2, (filigree[0],))
-
-    for f in ("north", "south", "east", "west"):
-        sheet.paint_beveled_trim(body_uvs[f], RAMP_LEATHER, horizontal=True, pos=8, dark_ends=False)
-        sheet.hline(body_uvs[f], 9, RAMP_LEATHER[4])
-    sheet.set_px(fn, 3, 8, filigree[0])
-    sheet.set_px(fn, 4, 8, filigree[1])
-
-    # Royal-blue Artorias surcoat / tattered Abysswalker cloth (coat_uvs 8x13x4)
-    coat_uvs = sheet.alloc_box(8, 13, 4)
-    for f in ("north", "south", "east", "west"):
-        sheet.shade_cloth_panel(coat_uvs[f], blue, folds=True, ao_top=True, ao_bottom=True)
-    cn, cs = coat_uvs["north"], coat_uvs["south"]
-    for ry in range(13):
+    # Sculpted muscular back (traps, shoulder blades, spine crease, lats gradient)
+    fs = body_uvs["south"]
+    for ry in range(8):
         for rx in range(8):
-            if (ry <= 8 and 1 <= rx <= 6) or (ry >= 9 and 2 <= rx <= 5):
-                sheet.set_px(cn, rx, ry, C_TRANSPARENT)
-    for ry in range(0, 9):
-        sheet.set_px(cn, 1, ry, filigree[0])
-        sheet.set_px(cn, 6, ry, filigree[0])
-    if is_t2:
-        # Jagged tattered bottom hem + abyssal stains on T2 Abysswalker
-        for rx, cut_y in ((0, 12), (1, 11), (2, 12), (5, 11), (6, 12), (7, 10)):
-            for ry in range(cut_y, 13):
-                sheet.set_px(cn, rx, ry, C_TRANSPARENT)
-        for rx in (1, 4, 6):
-            sheet.set_px(cn, rx, 10, C_ABYSS_MID, emissive=True)
-        for ry in range(0, 8):
-            for rx in range(1, 7):
-                sheet.set_px(cs, rx, ry, C_TRANSPARENT)
-        for rx, cut_y in ((1, 11), (3, 12), (6, 10)):
-            for ry in range(cut_y, 13):
-                sheet.set_px(cs, rx, ry, C_TRANSPARENT)
-    else:
-        sheet.paint_beveled_trim(cn, filigree, horizontal=True, pos=12, start=0, end=3, dark_ends=False)
-        sheet.paint_beveled_trim(cn, filigree, horizontal=True, pos=12, start=5, end=8, dark_ends=False)
-        for ry in range(0, 8):
-            for rx in range(1, 7):
-                sheet.set_px(cs, rx, ry, C_TRANSPARENT)
-        sheet.paint_beveled_trim(cs, filigree, horizontal=True, pos=12)
-        for f in ("east", "west"):
-            sheet.paint_beveled_trim(coat_uvs[f], filigree, horizontal=True, pos=12)
-    sheet.fill_face(coat_uvs["up"], C_TRANSPARENT)
-    sheet.fill_face(coat_uvs["down"], C_TRANSPARENT)
+            cx = abs(rx - 3.5)
+            spine = 0.36 if cx < 0.8 else (0.12 if 1.2 < cx < 2.6 else 0.28)
+            depth = 0.16 + 0.055 * ry + spine - (0.14 if 1 <= ry <= 3 and 1.2 < cx < 2.8 else 0.0)
+            sheet.set_px(fs, rx, ry, skin_grad(depth))
+    for ry in range(8, 12):
+        sheet.hline(fs, ry, shroud[1 if ry == 9 else (4 if ry == 11 else 2)])
+    sheet.paint_beveled_trim(fs, pelt, horizontal=True, pos=8, dark_ends=False)
 
-    # 3. Arms: Chainmail + Engraved Gauntlets + Ornate Wolf Pauldrons (Left arm Abyss-corrupted on T2)
-    right_arm_uvs = sheet.alloc_box(4, 12, 4)
+    # High-res 16x24 front torso: collarbones, broad rounded pecs, 6-pack abs, oblique gradient, lean white X-scar
+    fn = sheet.alloc_rect(16, 24)
+    body_uvs["north"] = fn
+    for ry in range(16):
+        for rx in range(16):
+            cx = abs(rx - 7.5)
+            nx = cx / 7.5
+            # Smooth vertical & cylindrical base gradient
+            base = 0.26 + 0.24 * (nx ** 1.6) + 0.015 * ry
+            # Collarbone & neck shadow (ry=0..1)
+            if ry <= 1:
+                if cx < 2.0:
+                    base += 0.30
+                elif ry == 1 and 2.2 <= cx <= 5.5:
+                    base -= 0.16
+            # Sculpted pectorals (ry=2..6) + under-pec crease (ry=6..7)
+            elif 2 <= ry <= 6:
+                pec_dx = (cx - 3.6) / 3.2
+                pec_dy = (ry - 3.4) / 2.2
+                pec_dome = max(0.0, 1.0 - (pec_dx * pec_dx + pec_dy * pec_dy))
+                base -= 0.34 * pec_dome
+                if ry == 6 and cx < 6.0:
+                    base += 0.28
+            # Sculpted 6-pack abs (ry=7..14)
+            elif 7 <= ry <= 14:
+                if ry == 7:
+                    base += 0.22
+                elif cx <= 4.3:
+                    ab_dx = (cx - 2.2) / 1.8
+                    block_row = (ry - 8) % 2.4
+                    ab_dy = abs(block_row - 0.8) / 1.1
+                    ab_dome = max(0.0, 1.0 - (ab_dx * ab_dx + ab_dy * ab_dy * 0.7))
+                    base -= 0.30 * ab_dome
+                    if ry in (9, 11, 13):
+                        base += 0.22
+                else:
+                    # Oblique side ribs shading
+                    base += 0.14 + (0.12 if ry % 2 == 0 else -0.04)
+            if ry == 15:
+                base += 0.24
+            # Sternum cleft & linea alba midline shadow
+            if cx < 0.8 and 1 <= ry <= 14:
+                base += 0.34
+            sheet.set_px(fn, rx, ry, skin_grad(base))
+
+    # Full-torso branching Fate/strange Fake Alcides starburst tattoo (3-tone organic depth, rx=1..14, ry=0..15)
+    scar_core = C_ALCIDES_SCAR_CORE if is_t2 else RAMP_IVORY[0]
+    scar_mid = C_ALCIDES_SCAR_HI if is_t2 else (226, 204, 200, 255)
+    scar_soft = (192, 118, 116, 255)
+
+    scar_soft_px = (
+        (7, 0), (8, 0), (6, 2), (9, 2), (5, 3), (10, 3),
+        (1, 2), (14, 2), (0, 3), (15, 3), (1, 5), (14, 5),
+        (3, 8), (12, 8), (2, 10), (13, 10), (0, 13), (15, 13),
+        (3, 14), (12, 14), (7, 12), (9, 13), (11, 15),
+    )
+    scar_mid_px = (
+        (7, 1), (8, 1), (7, 2), (8, 2),
+        (2, 2), (13, 2), (2, 3), (3, 3), (4, 3), (11, 3), (12, 3), (13, 3),
+        (1, 4), (2, 4), (3, 4), (12, 4), (13, 4), (14, 4),
+        (5, 6), (10, 6), (4, 9), (11, 9), (3, 10), (12, 10),
+        (2, 11), (13, 11), (1, 12), (14, 12), (1, 13), (14, 13),
+        (5, 10), (5, 11), (4, 12), (4, 13), (10, 10), (10, 11), (11, 12), (11, 13),
+        (8, 10), (8, 11), (9, 11), (9, 12), (10, 13), (10, 14),
+    )
+    scar_core_px = (
+        (7, 3), (8, 3), (5, 4), (6, 4), (7, 4), (8, 4), (9, 4), (10, 4),
+        (4, 4), (11, 4), (5, 5), (6, 5), (7, 5), (8, 5), (9, 5), (10, 5),
+        (6, 6), (7, 6), (8, 6), (9, 6), (6, 7), (7, 7), (8, 7), (9, 7),
+        (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (10, 8),
+        (7, 9), (8, 9),
+    )
+    for sx, sy in scar_soft_px:
+        sheet.set_px(fn, sx, sy, scar_soft, emissive=False)
+    for sx, sy in scar_mid_px:
+        sheet.set_px(fn, sx, sy, scar_mid, emissive=is_t2)
+    for sx, sy in scar_core_px:
+        sheet.set_px(fn, sx, sy, scar_core, emissive=is_t2)
+
+    # Gold belt & dark pleated hakama waist sash (rows 16..23)
+    for ry in range(18, 24):
+        for rx in range(16):
+            fold = 1 if (rx + ry // 2) % 4 == 1 else (3 if (rx + ry // 2) % 4 == 3 else 2)
+            sheet.set_px(fn, rx, ry, shroud[4 if ry >= 22 else fold])
+    sheet.paint_beveled_trim(fn, pelt, horizontal=True, pos=16, dark_ends=False)
+    sheet.paint_beveled_trim(fn, pelt, horizontal=True, pos=17, start=1, end=15, dark_ends=False)
+    # Silver hip chain clasp on waist sash
+    for rx, ry, ci in ((10, 18, 0), (11, 18, 1), (11, 19, 0), (12, 19, 2), (11, 20, 1), (12, 20, 3)):
+        sheet.set_px(fn, rx, ry, chain[ci], emissive=(not is_t2 and ci == 0))
+
+    # Dedicated 3D angled front/back dark hakama skirt panels with gold vertical trim (GeckoLib rotX sign verified)
+    skirt_uvs = alloc_symmetric_box(sheet, 7, 6, 1)
+    sheet.shade_cloth_panel(skirt_uvs["north"], shroud, folds=True, ao_top=True, ao_bottom=True)
+    sheet.shade_cloth_panel(skirt_uvs["east"], pelt, folds=False, ao_top=False, ao_bottom=False)
+    sheet.fill_face(skirt_uvs["up"], shroud[3])
+    sheet.fill_face(skirt_uvs["down"], pelt[2])
+    sheet.vline(skirt_uvs["north"], 0, pelt[1])
+    sheet.vline(skirt_uvs["north"], 6, pelt[1])
+    sheet.hline(skirt_uvs["north"], 5, pelt[2])
+    sheet.set_px(skirt_uvs["north"], 3, 5, C_TRANSPARENT)
+
+    # 3. Muscular Dark-Crimson Arms (deltoid/bicep gradient shading) + Black Combat Bands & Dark Gauntlets
+    arm_uvs = sheet.alloc_box(4, 12, 4)
     for f in ("north", "south", "east", "west"):
-        r = right_arm_uvs[f]
-        paint_chainmail(sheet, r, steel)
-        for ry in range(7, 12):
-            sheet.hline(r, ry, steel[1 if ry == 8 else (4 if ry == 11 else 2)])
-        sheet.set_px(r, 1, 9, filigree[0])
-    sheet.fill_face(right_arm_uvs["up"], steel[4])
-    sheet.fill_face(right_arm_uvs["down"], steel[4])
+        r = arm_uvs[f]
+        for ry in range(8):
+            for rx in range(4):
+                cyl = 0.28 if rx in (0, 3) else 0.0
+                # Deltoid cap (ry=0..2), crease (ry=3), bicep ridge (ry=4..6), forearm crease (ry=7)
+                if ry <= 2:
+                    m_depth = 0.14 + 0.08 * ry + cyl
+                elif ry == 3:
+                    m_depth = 0.58 + cyl * 0.6
+                elif ry <= 6:
+                    m_depth = 0.20 + 0.07 * (ry - 4) + cyl
+                else:
+                    m_depth = 0.48 + cyl * 0.7
+                if f in ("south", "west"):
+                    m_depth += 0.12
+                sheet.set_px(r, rx, ry, skin_grad(m_depth))
+        sheet.hline(r, 3, shroud[4])
+        sheet.hline(r, 6, shroud[4])
+        for ry in range(8, 12):
+            sheet.hline(r, ry, shroud[1 if ry == 8 else (4 if ry == 11 else 3)])
+        sheet.set_px(r, 1, 8, pelt[1])
+        sheet.set_px(r, 2, 8, pelt[2])
+    sheet.fill_face(arm_uvs["up"], skin[3])
+    sheet.fill_face(arm_uvs["down"], shroud[4])
 
-    if is_t2:
-        left_arm_uvs = sheet.alloc_box(4, 12, 4)
-        for f in ("north", "south", "east", "west"):
-            r = left_arm_uvs[f]
-            paint_chainmail(sheet, r, RAMP_IRON)
-            for ry in range(6, 12):
-                sheet.hline(r, ry, RAMP_IRON[2 if ry % 2 == 0 else 4])
-            sheet.set_px(r, 1, 5, C_ABYSS_HI, emissive=True)
-            sheet.set_px(r, 2, 7, C_ABYSS_CORE, emissive=True)
-            sheet.set_px(r, 1, 9, C_ABYSS_HI, emissive=True)
-        sheet.fill_face(left_arm_uvs["up"], RAMP_IRON[4])
-        sheet.fill_face(left_arm_uvs["down"], RAMP_IRON[4])
-    else:
-        left_arm_uvs = right_arm_uvs
-
-    sh_r_uvs = alloc_symmetric_box(sheet, 4, 4, 4)
-    for f in sh_r_uvs.values():
-        sheet.shade_metal_plate(f, steel, rivets=True)
-        sheet.set_px(f, 1, 1, filigree[0])
-        sheet.set_px(f, 2, 2, filigree[0])
-    sheet.border_rect(sh_r_uvs["up"], filigree[0])
-
-    if is_t2:
-        sh_l_uvs = alloc_symmetric_box(sheet, 4, 4, 4)
-        for f in sh_l_uvs.values():
-            sheet.shade_metal_plate(f, RAMP_IRON, rivets=True)
-            sheet.set_px(f, 1, 1, C_ABYSS_HI, emissive=True)
-            sheet.set_px(f, 2, 2, C_ABYSS_CORE, emissive=True)
-        sheet.border_rect(sh_l_uvs["up"], C_ABYSS_MID)
-    else:
-        sh_l_uvs = sh_r_uvs
-
-    # 4. Slim engraved Wolf-Knight Greaves & Sabatons
+    # 4. Dark Flowing Hakama Trousers with Gold Side Trim & Chain-Strapped Combat Boots
     leg_uvs = sheet.alloc_box(4, 12, 4)
     for f in ("north", "south", "east", "west"):
         r = leg_uvs[f]
-        paint_chainmail(sheet, r, steel)
-        for ry in range(4, 12):
-            sheet.hline(r, ry, steel[1 if ry in (5, 8) else 2])
-        sheet.set_px(r, 1, 6, filigree[0])
-        if is_t2 and f != "south":
-            sheet.set_px(r, 2, 8, C_ABYSS_HI, emissive=True)
-    sheet.fill_face(leg_uvs["up"], steel[4])
-    sheet.fill_face(leg_uvs["down"], steel[4])
+        sheet.shade_cloth_panel(r, shroud, folds=True, ao_top=True, ao_bottom=True)
+        if f in ("east", "west"):
+            sheet.vline(r, 1, pelt[1], 1, 11)
+            sheet.vline(r, 2, pelt[2], 1, 11)
+    sheet.fill_face(leg_uvs["up"], shroud[4])
+    sheet.fill_face(leg_uvs["down"], shroud[4])
 
     boot_uvs = sheet.alloc_box(4, 5, 4)
-    sheet.fill_face(boot_uvs["up"], steel[4])
-    sheet.fill_face(boot_uvs["down"], steel[4])
+    sheet.fill_face(boot_uvs["up"], shroud[4])
+    sheet.fill_face(boot_uvs["down"], shroud[4])
     for f in ("north", "south", "east", "west"):
         r = boot_uvs[f]
-        sheet.shade_metal_plate(r, steel, rivets=True)
-        sheet.paint_beveled_trim(r, filigree, horizontal=True, pos=0)
-        if is_t2 and f == "north":
-            sheet.set_px(r, 1, 2, C_ABYSS_HI, emissive=True)
-            sheet.set_px(r, 2, 2, C_ABYSS_CORE, emissive=True)
+        sheet.shade_cloth_panel(r, shroud, folds=False, ao_top=False, ao_bottom=True)
+        sheet.paint_beveled_trim(r, pelt, horizontal=True, pos=0)
+        sheet.hline(r, 2, chain[1 if f == "north" else 2])
+        sheet.set_px(r, 1, 2, chain[0])
+        sheet.hline(r, 4, shroud[4])
 
     waist_uvs = alloc_symmetric_box(sheet, 8, 5, 4)
-    sheet.shade_cloth_panel(waist_uvs["north"], blue, folds=True, ao_top=True, ao_bottom=True)
-    sheet.shade_cloth_panel(waist_uvs["east"], blue, folds=True, ao_top=True, ao_bottom=True)
+    sheet.shade_cloth_panel(waist_uvs["north"], shroud, folds=True, ao_top=True, ao_bottom=True)
+    sheet.shade_cloth_panel(waist_uvs["east"], shroud, folds=True, ao_top=True, ao_bottom=True)
     sheet.fill_face(waist_uvs["up"], C_TRANSPARENT)
 
     head_cubes = [
         make_geo_cube([-4, 24, -4], [8, 8, 8], helm_uvs, inflate=0.60),
-        make_geo_cube([-2.5, 32.1, -4.4], [5, 1.8, 7.5], crown_uvs),
-        make_geo_cube([-1, 32.8, -1.0], [2, 1.8, 6.0], plume_uvs),
-        make_geo_cube([-1, 28.0, 4.4], [2, 5.2, 1.6], plume_tail_uvs),
+        make_geo_cube([-4.72, 30.55, -4.72], [9.44, 1.25, 9.44], head_chain_uvs),
+        make_geo_cube([-4.65, 23.25, -2.65], [9.3, 1.25, 5.3], neck_chain_uvs),
+        make_geo_cube([3.75, 24.2, -4.55], [0.95, 5.4, 0.95], mask_drop_chain_uvs, rotation=[0, 0, -8], pivot=[4.2, 29.4, -4.1]),
+        make_geo_cube([-3.0, 20.5, 4.1], [6.0, 5.0, 1.2], hair_lock_uvs),
     ]
     body_cubes = [
-        make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
-        make_geo_cube([-4, 10.2, -2], [8, 13.8, 4], coat_uvs, inflate=0.68),
+        make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.50),
+        make_geo_cube([-3.4, 6.2, -3.25], [6.8, 6.2, 0.5], skirt_uvs, rotation=[-14, 0, 0], pivot=[0, 12.2, -3.0]),
+        make_geo_cube([-3.4, 6.2, 2.75], [6.8, 6.2, 0.5], skirt_uvs, rotation=[12, 0, 0], pivot=[0, 12.2, 3.0]),
     ]
+    left_arm_cubes = [make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.40)]
+    right_arm_cubes = [make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.40)]
+
     if is_t2:
-        head_cubes.append(make_geo_cube([-1, 23.0, 4.8], [2, 5.4, 1.4], plume_tail_uvs))
-        # Tattered asymmetric royal-blue Abysswalker cape on back
-        cape_fb = sheet.alloc_rect(8, 13)
-        cape_side = sheet.alloc_rect(1, 13)
-        cape_cap = sheet.alloc_rect(8, 1)
-        sheet.shade_cloth_panel(cape_fb, blue, folds=True, ao_top=True, ao_bottom=True)
-        for rx, cut_y in ((0, 11), (3, 12), (4, 12), (7, 10)):
-            for ry in range(cut_y, 13):
-                sheet.set_px(cape_fb, rx, ry, C_TRANSPARENT)
-        sheet.set_px(cape_fb, 2, 9, C_ABYSS_MID, emissive=True)
-        sheet.set_px(cape_fb, 5, 10, C_ABYSS_HI, emissive=True)
-        sheet.shade_cloth_panel(cape_side, blue, folds=False, ao_top=True, ao_bottom=True)
-        sheet.fill_face(cape_cap, blue[2])
-        cape_uvs = {"up": cape_cap, "down": cape_cap, "north": cape_fb, "south": cape_fb, "east": cape_side, "west": cape_side}
-        body_cubes.append(make_geo_cube([-4.2, 9.5, 2.5], [8.4, 13.0, 1.0], cape_uvs))
+        # Second angled brow chain strictly above the ry=7 eye slit (y=28.0..28.6)
+        head_cubes.append(
+            make_geo_cube([-4.72, 29.35, -4.72], [9.44, 1.15, 9.44], head_chain_uvs, rotation=[0, 0, -4], pivot=[0, 29.9, 0])
+        )
+        pelt_back_uvs = alloc_symmetric_box(sheet, 5, 10, 1)
+        for f in pelt_back_uvs.values():
+            sheet.shade_cloth_panel(f, pelt, folds=True, ao_top=False, ao_bottom=True)
+        sheet.hline(pelt_back_uvs["north"], 0, pelt[0])
+        sheet.hline(pelt_back_uvs["north"], 1, pelt[0])
+        sheet.set_px(pelt_back_uvs["north"], 1, 9, C_TRANSPARENT)
+        sheet.set_px(pelt_back_uvs["north"], 3, 9, C_TRANSPARENT)
+        chain_drop_uvs = alloc_symmetric_box(sheet, 1, 4, 1)
+        for f in chain_drop_uvs.values():
+            for ry in range(4):
+                sheet.set_px(f, 0, ry, chain[0 if ry % 2 == 0 else 3])
+        body_cubes.extend([
+            make_geo_cube([0.2, 13.0, 2.3], [4.6, 10.2, 1.2], pelt_back_uvs, rotation=[0, 0, 12], pivot=[2.5, 22.5, 2.9]),
+            make_geo_cube([3.3, 8.2, -3.1], [1.0, 4.2, 0.8], chain_drop_uvs),
+        ])
+
+        pelt_sh_uvs = alloc_symmetric_box(sheet, 5, 5, 5)
+        for f in pelt_sh_uvs.values():
+            sheet.shade_cloth_panel(f, pelt, folds=True, ao_top=False, ao_bottom=True)
+        sheet.border_rect(pelt_sh_uvs["up"], pelt[0])
+        for f in ("north", "south", "east", "west"):
+            sheet.paint_beveled_trim(pelt_sh_uvs[f], pelt, horizontal=True, pos=0)
+            sheet.set_px(pelt_sh_uvs[f], 0, 4, pelt[3])
+            sheet.set_px(pelt_sh_uvs[f], 4, 4, C_TRANSPARENT)
+        left_arm_cubes.extend([
+            make_geo_cube([3.8, 19.6, -2.5], [5.0, 5.0, 5.0], pelt_sh_uvs),
+            make_geo_cube([3.7, 14.5, -2.3], [4.6, 1.0, 4.6], neck_chain_uvs),
+        ])
 
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
@@ -1115,25 +1280,19 @@ def build_artorias_model(is_t2: bool):
             make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38),
         ]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
-        {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": [
-            make_geo_cube([-8, 12, -2], [4, 12, 4], right_arm_uvs, inflate=0.42),
-            make_geo_cube([-8.5, 20.3, -2.1], [4.2, 4.4, 4.2], sh_r_uvs, inflate=0.60),
-        ]},
+        {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": right_arm_cubes},
         {"name": "bipedLeftArm", "pivot": [5, 22, 0]},
-        {"name": "armorLeftArm", "parent": "bipedLeftArm", "pivot": [5, 22, 0], "cubes": [
-            make_geo_cube([4, 12, -2], [4, 12, 4], left_arm_uvs, inflate=0.42),
-            make_geo_cube([4.3, 20.3, -2.1], [4.2, 4.4, 4.2], sh_l_uvs, inflate=0.60),
-        ]},
+        {"name": "armorLeftArm", "parent": "bipedLeftArm", "pivot": [5, 22, 0], "cubes": left_arm_cubes},
         {"name": "bipedLeftLeg", "pivot": [2, 12, 0]},
         {"name": "armorLeftLeg", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
-            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.36),
         ]},
         {"name": "armorLeftBoot", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
             make_geo_cube([0, 0, -2], [4, 5, 4], boot_uvs, inflate=0.70),
         ]},
         {"name": "bipedRightLeg", "pivot": [-2, 12, 0]},
         {"name": "armorRightLeg", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
-            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.36),
         ]},
         {"name": "armorRightBoot", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
             make_geo_cube([-4, 0, -2], [4, 5, 4], boot_uvs, inflate=0.70),
@@ -1143,9 +1302,9 @@ def build_artorias_model(is_t2: bool):
 
 
 def build_berserker_model(tier_stage: int):
-    """0 = Mid Gladiator (Spartan helm + Bronze Muscle Cuirass with abs), 1/2 = Artorias."""
+    """0 = Mid Gladiator (Spartan helm + Bronze Muscle Cuirass with abs), 1/2 = Alcides (Fate/strange Fake)."""
     if tier_stage >= 1:
-        return build_artorias_model(tier_stage == 2)
+        return build_alcides_model(tier_stage == 2)
 
     sheet = TextureSheet64()
     cloth = RAMP_CRIMSON
