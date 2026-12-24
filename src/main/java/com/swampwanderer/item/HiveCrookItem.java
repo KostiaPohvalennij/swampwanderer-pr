@@ -172,5 +172,9 @@ public class HiveCrookItem extends StaffItem {
             .withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.translatable("tooltip.swampwanderer.hive_crook.passive")
             .withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.literal("M4: Коло заклинань • M5: Каст")
+            .withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.literal("Blessing of Life • Healing Circle • Fortify • Firefly Swarm")
+            .withStyle(ChatFormatting.GREEN));
     }
 }

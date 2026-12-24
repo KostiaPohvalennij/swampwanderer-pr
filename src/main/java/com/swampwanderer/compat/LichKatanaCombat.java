@@ -1,7 +1,13 @@
 package com.swampwanderer.compat;
 
+import com.swampwanderer.SwampWandererMod;
+import com.swampwanderer.combat.WeaponAbilitySystem;
 import com.swampwanderer.item.LichBlackKatanaItem;
 import com.swampwanderer.progression.ProgressionNetwork;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,14 +34,20 @@ import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 import java.util.Comparator;
 import java.util.List;
 
+@EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class LichKatanaCombat {
     public static final int MAX_AMMO = 6;
+    public static final String ABILITY_REVOLVER_NORMAL = "lich_katana:revolver_normal";
+    public static final String ABILITY_REVOLVER_CHARGED = "lich_katana:revolver_charged";
+    public static final String ABILITY_REVOLVER_RELOAD = "lich_katana:revolver_reload";
+    public static final String ABILITY_BACKSTAB = "lich_katana:backstab";
+    public static final String ABILITY_QUEN = "lich_katana:quen";
+    public static final String ABILITY_STEP = "lich_katana:step";
+    public static final String ABILITY_SHADOW_STEP = "lich_katana:shadow_step";
+
     private static final int BACKSTAB_COOLDOWN_TICKS = 60;
     private static final String TAG_AMMO = "swampwanderer_revolver_ammo";
-    private static final String TAG_RELOAD_TICKS = "swampwanderer_revolver_reload_ticks";
-    private static final String TAG_NORMAL_SHOT_CD = "swampwanderer_revolver_normal_cd_tick";
-    private static final String TAG_CHARGED_SHOT_CD = "swampwanderer_revolver_charged_cd_tick";
-    private static final String TAG_BACKSTAB_CD = "swampwanderer_backstab_cd_tick";
+    private static final String TAG_RELOAD_DAMAGE = "swampwanderer_revolver_reload_dmg";
     private static final String TAG_BACKSTAB_EXEC_TICK = "swampwanderer_backstab_exec_tick";
     private static final String TAG_BACKSTAB_STRIKE_TICK = "swampwanderer_backstab_strike_tick";
     private static final String TAG_BACKSTAB_TARGET_UUID = "swampwanderer_backstab_target_uuid";
@@ -102,10 +114,10 @@ public final class LichKatanaCombat {
             tag.remove(TAG_BACKSTAB_LOCK_Y);
             tag.remove(TAG_BACKSTAB_LOCK_Z);
             player.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);
-            long rem = Math.max(0L, tag.getLong(TAG_BACKSTAB_CD) - player.level().getGameTime());
+            int rem = WeaponAbilitySystem.getRemainingCooldownTicks(player, ABILITY_BACKSTAB);
             PacketDistributor.sendToPlayer(
                 player,
-                new ProgressionNetwork.BackstabStatePayload((int) rem, BACKSTAB_COOLDOWN_TICKS, false)
+                new ProgressionNetwork.BackstabStatePayload(rem, BACKSTAB_COOLDOWN_TICKS, false)
             );
         }
         tag.putBoolean("swampwanderer_revolver_stance", false);
@@ -147,10 +159,83 @@ public final class LichKatanaCombat {
         return Mth.clamp(tag.getInt(TAG_AMMO), 0, MAX_AMMO);
     }
 
+    public static float getReloadProgress(ServerPlayer player) {
+        if (getAmmo(player) > 0) {
+            return 0.0f;
+        }
+        float required = (float) Math.max(1.0, com.swampwanderer.item.WeaponBalanceConfig.get().revolverReloadDamage);
+        return Mth.clamp(player.getPersistentData().getFloat(TAG_RELOAD_DAMAGE) / required, 0.0f, 1.0f);
+    }
+
+    public static void syncAmmo(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, new ProgressionNetwork.RevolverAmmoSyncPayload(getAmmo(player), getReloadProgress(player)));
+    }
+
     public static void setAmmo(ServerPlayer player, int ammo) {
         int clamped = Mth.clamp(ammo, 0, MAX_AMMO);
-        player.getPersistentData().putInt(TAG_AMMO, clamped);
-        PacketDistributor.sendToPlayer(player, new ProgressionNetwork.RevolverAmmoSyncPayload(clamped));
+        var tag = player.getPersistentData();
+        tag.putInt(TAG_AMMO, clamped);
+        tag.putFloat(TAG_RELOAD_DAMAGE, 0.0f);
+        syncAmmo(player);
+    }
+
+    private static void reloadRevolver(ServerPlayer player) {
+        player.getPersistentData().putFloat(TAG_RELOAD_DAMAGE, 0.0f);
+        setAmmo(player, MAX_AMMO);
+        if (player.getMainHandItem().getItem() instanceof LichBlackKatanaItem) {
+            player.level().playSound(
+                null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.IRON_DOOR_CLOSE, SoundSource.PLAYERS, 0.4f, 1.75f
+            );
+            player.level().playSound(
+                null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.25f, 1.8f
+            );
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingDamagePost(LivingDamageEvent.Post event) {
+        if (event.getEntity().level().isClientSide()
+                || !(event.getSource().getEntity() instanceof ServerPlayer player)
+                || event.getEntity() == player
+                || event.getNewDamage() <= 0.0f) {
+            return;
+        }
+        if (!(player.getMainHandItem().getItem() instanceof LichBlackKatanaItem) || getAmmo(player) > 0) {
+            return;
+        }
+        float countedDmg = WeaponAbilitySystem.computeReloadDamage(
+            player, ABILITY_REVOLVER_RELOAD, event.getSource(), event.getNewDamage()
+        );
+        if (countedDmg <= 0.0f) {
+            return;
+        }
+        var tag = player.getPersistentData();
+        float total = tag.getFloat(TAG_RELOAD_DAMAGE) + countedDmg;
+        float required = (float) Math.max(1.0, com.swampwanderer.item.WeaponBalanceConfig.get().revolverReloadDamage);
+        if (total >= required) {
+            reloadRevolver(player);
+        } else {
+            tag.putFloat(TAG_RELOAD_DAMAGE, total);
+            syncAmmo(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide()
+                || !(event.getSource().getEntity() instanceof ServerPlayer player)
+                || event.getEntity() == player) {
+            return;
+        }
+        if (!(player.getMainHandItem().getItem() instanceof LichBlackKatanaItem) || getAmmo(player) > 0) {
+            return;
+        }
+        if (!WeaponAbilitySystem.canTriggerReloadOnKill(player, ABILITY_REVOLVER_RELOAD, event.getSource())) {
+            return;
+        }
+        reloadRevolver(player);
     }
 
     public static void tickPlayer(ServerPlayer player) {
@@ -172,7 +257,7 @@ public final class LichKatanaCombat {
                 player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
             } else if (player.tickCount % 2 == 0) {
                 // 10 mana per second (1.0 mana every 2 ticks)
-                if (!IronsSpellbooksCompat.consumeMana(player, 1.0f)) {
+                if (!WeaponAbilitySystem.tryConsumeMana(player, ABILITY_QUEN, 1.0f)) {
                     player.removeEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
                     player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
                     EpicFightSkillBridge.playGuardBreak(player);
@@ -201,8 +286,7 @@ public final class LichKatanaCombat {
         if (tag.contains(TAG_BACKSTAB_STRIKE_TICK) && now >= tag.getLong(TAG_BACKSTAB_STRIKE_TICK)) {
             executeDelayedBackstabStrike(player);
         }
-        long cdUntil = tag.getLong(TAG_BACKSTAB_CD);
-        int remainingCd = (int) Math.max(0L, cdUntil - now);
+        int remainingCd = WeaponAbilitySystem.getRemainingCooldownTicks(player, ABILITY_BACKSTAB);
         if (locked || remainingCd > 0 || player.tickCount % 20 == 0) {
             PacketDistributor.sendToPlayer(
                 player,
@@ -210,25 +294,7 @@ public final class LichKatanaCombat {
             );
         }
         if (player.tickCount == 1 || (player.tickCount % 40 == 0 && player.getMainHandItem().getItem() instanceof LichBlackKatanaItem)) {
-            PacketDistributor.sendToPlayer(player, new ProgressionNetwork.RevolverAmmoSyncPayload(getAmmo(player)));
-        }
-        int ammo = getAmmo(player);
-        if (ammo >= MAX_AMMO) {
-            tag.putInt(TAG_RELOAD_TICKS, 0);
-            return;
-        }
-        int reloadTicks = tag.getInt(TAG_RELOAD_TICKS) + 1;
-        if (reloadTicks >= 40) {
-            tag.putInt(TAG_RELOAD_TICKS, 0);
-            setAmmo(player, MAX_AMMO);
-            if (player.getMainHandItem().getItem() instanceof LichBlackKatanaItem) {
-                player.level().playSound(
-                    null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.IRON_DOOR_CLOSE, SoundSource.PLAYERS, 0.35f, 1.75f
-                );
-            }
-        } else {
-            tag.putInt(TAG_RELOAD_TICKS, reloadTicks);
+            syncAmmo(player);
         }
     }
 
@@ -240,10 +306,8 @@ public final class LichKatanaCombat {
         if (!(player.level() instanceof ServerLevel sl)) {
             return;
         }
-        var tag = player.getPersistentData();
-        long now = sl.getGameTime();
-        String cdTag = charged ? TAG_CHARGED_SHOT_CD : TAG_NORMAL_SHOT_CD;
-        if (now < tag.getLong(cdTag)) {
+        String abilityId = charged ? ABILITY_REVOLVER_CHARGED : ABILITY_REVOLVER_NORMAL;
+        if (WeaponAbilitySystem.isOnCooldown(player, abilityId)) {
             return;
         }
         int ammo = getAmmo(player);
@@ -254,20 +318,25 @@ public final class LichKatanaCombat {
             return;
         }
         var wc = com.swampwanderer.item.WeaponBalanceConfig.get();
-        if (charged && !IronsSpellbooksCompat.consumeMana(player, (float) wc.revolverChargedManaCost)) {
-            player.displayClientMessage(
-                net.minecraft.network.chat.Component.literal("Недостатньо мани для зарядженого пострілу (" + (int) wc.revolverChargedManaCost + ")!")
-                    .withStyle(net.minecraft.ChatFormatting.RED),
-                true
-            );
-            sl.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.45f, 1.4f);
-            return;
+        if (charged) {
+            float maxMana = IronsSpellbooksCompat.getMaxMana(player);
+            double pct = Mth.clamp(wc.revolverChargedManaPct, 0.0, 1.0);
+            float manaCost = (float) Math.max(1.0, Math.round(maxMana * pct));
+            if (!WeaponAbilitySystem.tryConsumeMana(player, abilityId, manaCost)) {
+                player.displayClientMessage(
+                    net.minecraft.network.chat.Component.literal(
+                        "Недостатньо мани для зарядженого пострілу (" + Math.round(manaCost) + " / " + Math.round(pct * 100.0) + "%)!"
+                    ).withStyle(net.minecraft.ChatFormatting.RED),
+                    true
+                );
+                sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.45f, 1.4f);
+                return;
+            }
         }
 
-        tag.putLong(cdTag, now + (charged ? wc.revolverChargedCooldownTicks : wc.revolverNormalCooldownTicks));
+        WeaponAbilitySystem.startCooldown(player, abilityId, charged ? wc.revolverChargedCooldownTicks : wc.revolverNormalCooldownTicks);
         setAmmo(player, ammo - cost);
-        tag.putInt(TAG_RELOAD_TICKS, 0);
 
         Vec3 look = Vec3.directionFromRotation(pitch, yaw).normalize();
         Vec3 eye = player.getEyePosition();
@@ -293,10 +362,17 @@ public final class LichKatanaCombat {
                 AABB inflated = target.getBoundingBox().inflate(0.65);
                 if (inflated.clip(eye, endPos).isPresent() || inflated.contains(eye)) {
                     target.invulnerableTime = 0;
-                    target.hurt(player.damageSources().indirectMagic(player, player), (float) wc.revolverChargedDamage);
-                    target.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        com.swampwanderer.SwampWandererMod.ROOT_STUN, wc.revolverChargedStunTicks, 0, false, true, true
-                    ));
+                    WeaponAbilitySystem.dealDamage(
+                        player, target, abilityId,
+                        player.damageSources().indirectMagic(player, player),
+                        (float) wc.revolverChargedDamage
+                    );
+                    WeaponAbilitySystem.applyEffect(
+                        player, target, abilityId,
+                        new net.minecraft.world.effect.MobEffectInstance(
+                            com.swampwanderer.SwampWandererMod.ROOT_STUN, wc.revolverChargedStunTicks, 0, false, true, true
+                        )
+                    );
                 }
             }
             SoundEvent blastSound = BuiltInRegistries.SOUND_EVENT.get(ELDRITCH_BLAST_SOUND);
@@ -314,7 +390,11 @@ public final class LichKatanaCombat {
             if (entHit != null && entHit.getEntity() instanceof LivingEntity target) {
                 endPos = entHit.getLocation();
                 target.invulnerableTime = 0;
-                target.hurt(player.damageSources().playerAttack(player), (float) wc.revolverNormalDamage);
+                WeaponAbilitySystem.dealDamage(
+                    player, target, abilityId,
+                    player.damageSources().playerAttack(player),
+                    (float) wc.revolverNormalDamage
+                );
                 sl.sendParticles(ParticleTypes.CRIT, endPos.x, endPos.y, endPos.z, 6, 0.12, 0.12, 0.12, 0.1);
             }
             sl.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -340,8 +420,7 @@ public final class LichKatanaCombat {
             return;
         }
         long now = sl.getGameTime();
-        long cdUntil = player.getPersistentData().getLong(TAG_BACKSTAB_CD);
-        if (now < cdUntil) {
+        if (WeaponAbilitySystem.isOnCooldown(player, ABILITY_BACKSTAB)) {
             return;
         }
 
@@ -372,7 +451,7 @@ public final class LichKatanaCombat {
             return;
         }
         int backstabCd = com.swampwanderer.item.WeaponBalanceConfig.get().backstabCooldownTicks;
-        tag.putLong(TAG_BACKSTAB_CD, now + backstabCd);
+        WeaponAbilitySystem.startCooldown(player, ABILITY_BACKSTAB, backstabCd);
         tag.putLong(TAG_BACKSTAB_EXEC_TICK, now + 20L); // 1.0s vanish before reappear & strike
         tag.putUUID(TAG_BACKSTAB_TARGET_UUID, target.getUUID());
         tag.putDouble(TAG_BACKSTAB_LOCK_X, player.getX());
@@ -409,10 +488,10 @@ public final class LichKatanaCombat {
         tag.remove(TAG_BACKSTAB_LOCK_X);
         tag.remove(TAG_BACKSTAB_LOCK_Y);
         tag.remove(TAG_BACKSTAB_LOCK_Z);
-        long rem = Math.max(0L, tag.getLong(TAG_BACKSTAB_CD) - player.level().getGameTime());
+        int rem = WeaponAbilitySystem.getRemainingCooldownTicks(player, ABILITY_BACKSTAB);
         PacketDistributor.sendToPlayer(
             player,
-            new ProgressionNetwork.BackstabStatePayload((int) rem, BACKSTAB_COOLDOWN_TICKS, false)
+            new ProgressionNetwork.BackstabStatePayload(rem, BACKSTAB_COOLDOWN_TICKS, false)
         );
         if (!tag.hasUUID(TAG_BACKSTAB_TARGET_UUID) || !(player.level() instanceof ServerLevel sl)) {
             tag.remove(TAG_BACKSTAB_TARGET_UUID);
@@ -489,7 +568,11 @@ public final class LichKatanaCombat {
         }
 
         target.invulnerableTime = 0;
-        target.hurt(player.damageSources().playerAttack(player), (float) com.swampwanderer.item.WeaponBalanceConfig.get().backstabDamage);
+        WeaponAbilitySystem.dealDamage(
+            player, target, ABILITY_BACKSTAB,
+            player.damageSources().playerAttack(player),
+            (float) com.swampwanderer.item.WeaponBalanceConfig.get().backstabDamage
+        );
         ProgressionNetwork.sendCritFeedback(player, true, 2.0f);
         sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 14, 0.3, 0.3, 0.3, 0.15);
         sl.playSound(null, target.getX(), target.getY(), target.getZ(),

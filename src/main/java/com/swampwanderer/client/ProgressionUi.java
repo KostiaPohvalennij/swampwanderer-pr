@@ -15,8 +15,8 @@ public final class ProgressionUi {
         int bottom = top + height;
 
         // Soft outer drop shadow for depth
-        g.fill(left - 2, top - 2, right + 2, bottom + 2, 0x44000000);
-        g.fill(left - 1, top - 1, right + 1, bottom + 1, 0xFF050507);
+        g.fill(left - 2, top - 2, right + 2, bottom + 2, InventoryThemeConfig.shadow(0x44));
+        g.fill(left - 1, top - 1, right + 1, bottom + 1, InventoryThemeConfig.outlineDark());
 
         // Subtle vertical gradient inside panel body
         g.fillGradient(left, top, right, bottom, InventoryThemeConfig.panelTop(), InventoryThemeConfig.panelBottom());
@@ -24,8 +24,8 @@ public final class ProgressionUi {
         // 3D inner bevel (soft top/left highlight, deep bottom/right shadow)
         g.fill(left + 1, top + 1, right - 1, top + 2, InventoryThemeConfig.accentSoft(0x22));
         g.fill(left + 1, top + 1, left + 2, bottom - 1, InventoryThemeConfig.accentSoft(0x1A));
-        g.fill(left + 1, bottom - 2, right - 1, bottom - 1, 0x88000000);
-        g.fill(right - 2, top + 1, right - 1, bottom - 1, 0x88000000);
+        g.fill(left + 1, bottom - 2, right - 1, bottom - 1, InventoryThemeConfig.shadow(0x88));
+        g.fill(right - 2, top + 1, right - 1, bottom - 1, InventoryThemeConfig.shadow(0x88));
 
         // Theme outer border + ornate accent corner brackets
         int goldBorder = InventoryThemeConfig.border();
@@ -45,10 +45,11 @@ public final class ProgressionUi {
         g.fill(right - 1, bottom - 5, right, bottom, goldCorner);
 
         // Corner diamond accent pixels
-        g.fill(left + 2, top + 2, left + 3, top + 3, 0x88FFEBA8);
-        g.fill(right - 3, top + 2, right - 2, top + 3, 0x88FFEBA8);
-        g.fill(left + 2, bottom - 3, left + 3, bottom - 2, 0x88FFEBA8);
-        g.fill(right - 3, bottom - 3, right - 2, bottom - 2, 0x88FFEBA8);
+        int sparkle = InventoryThemeConfig.cornerSparkle();
+        g.fill(left + 2, top + 2, left + 3, top + 3, sparkle);
+        g.fill(right - 3, top + 2, right - 2, top + 3, sparkle);
+        g.fill(left + 2, bottom - 3, left + 3, bottom - 2, sparkle);
+        g.fill(right - 3, bottom - 3, right - 2, bottom - 2, sparkle);
     }
 
     public static void drawPanelFrame(GuiGraphics g, int left, int top, int width, int height) {
@@ -59,7 +60,7 @@ public final class ProgressionUi {
         g.fillGradient(left + 1, top + 1, right - 1, top + 24, InventoryThemeConfig.headerTop(), InventoryThemeConfig.headerBottom());
         g.fill(left + 1, top + 1, right - 1, top + 2, InventoryThemeConfig.accentSoft(0x26));
         g.fill(left + 1, top + 24, right - 1, top + 25, InventoryThemeConfig.border());
-        g.fill(left + 1, top + 25, right - 1, top + 26, 0x77000000);
+        g.fill(left + 1, top + 25, right - 1, top + 26, InventoryThemeConfig.shadow(0x77));
     }
 
     public static void drawRecessedSlot(GuiGraphics g, int sx, int sy, int size, int borderColor) {
@@ -67,13 +68,14 @@ public final class ProgressionUi {
         g.fillGradient(sx + 1, sy + 1, sx + size - 1, sy + size - 1, InventoryThemeConfig.slotBg(), InventoryThemeConfig.panelBottom());
 
         // Inner top & left shadow + subtle bottom & right warm catch-light
-        g.fill(sx + 1, sy + 1, sx + size - 1, sy + 2, 0xCC010102);
-        g.fill(sx + 1, sy + 1, sx + 2, sy + size - 1, 0xCC010102);
-        g.fill(sx + 2, sy + size - 2, sx + size - 1, sy + size - 1, InventoryThemeConfig.accentSoft(0x28));
-        g.fill(sx + size - 2, sy + 2, sx + size - 1, sy + size - 1, InventoryThemeConfig.accentSoft(0x28));
+        int innerShadow = InventoryThemeConfig.slotInnerShadow();
+        g.fill(sx + 1, sy + 1, sx + size - 1, sy + 2, innerShadow);
+        g.fill(sx + 1, sy + 1, sx + 2, sy + size - 1, innerShadow);
+        g.fill(sx + 2, sy + size - 2, sx + size - 1, sy + size - 1, InventoryThemeConfig.accentSoft(0x24));
+        g.fill(sx + size - 2, sy + 2, sx + size - 1, sy + size - 1, InventoryThemeConfig.accentSoft(0x24));
 
         // Outer border + subtle accent corner pixels
-        int corner = InventoryThemeConfig.accent();
+        int corner = InventoryThemeConfig.accentSoft(0xCC);
         g.fill(sx, sy, sx + size, sy + 1, borderColor);
         g.fill(sx, sy + size - 1, sx + size, sy + size, borderColor);
         g.fill(sx, sy, sx + 1, sy + size, borderColor);
@@ -95,19 +97,52 @@ public final class ProgressionUi {
         g.fillGradient(railW + 1, topBarH + 1, width - railW - 1, height, InventoryThemeConfig.panelBottom(), InventoryThemeConfig.slotBg());
 
         // Soft drop shadow beneath the top bar and beside the rails
-        g.fill(railW + 1, topBarH + 1, width - railW - 1, topBarH + 4, 0x55000000);
-        g.fill(railW + 1, topBarH + 1, railW + 3, height, 0x44000000);
-        g.fill(width - railW - 3, topBarH + 1, width - railW - 1, height, 0x44000000);
+        g.fill(railW + 1, topBarH + 1, width - railW - 1, topBarH + 4, InventoryThemeConfig.shadow(0x55));
+        g.fill(railW + 1, topBarH + 1, railW + 3, height, InventoryThemeConfig.shadow(0x44));
+        g.fill(width - railW - 3, topBarH + 1, width - railW - 1, height, InventoryThemeConfig.shadow(0x44));
     }
 
     public static void drawFtbPencilIcon(GuiGraphics g, int x, int y, boolean active) {
-        int body = active ? 0xFFF2C264 : 0xFFE6E8EE;
-        int tip = active ? 0xFFFFE59A : 0xFFB0B4C0;
+        int body = active ? InventoryThemeConfig.accent() : InventoryThemeConfig.textBright();
+        int tip = active ? InventoryThemeConfig.textBright() : InventoryThemeConfig.textDim();
         for (int i = 0; i < 6; i++) {
             g.fill(x + 2 + i, y + 7 - i, x + 4 + i, y + 9 - i, body);
         }
         g.fill(x + 1, y + 8, x + 3, y + 10, tip);
-        g.fill(x + 7, y + 1, x + 10, y + 3, 0xFFE07A7A);
+        g.fill(x + 7, y + 1, x + 10, y + 3, InventoryThemeConfig.statusNegative());
+    }
+
+    public static void drawLockIcon(GuiGraphics g, int cx, int cy, int color) {
+        int x = cx - 4;
+        int y = cy - 5;
+        // Shackle
+        g.fill(x + 2, y, x + 6, y + 1, color);
+        g.fill(x + 1, y + 1, x + 2, y + 4, color);
+        g.fill(x + 6, y + 1, x + 7, y + 4, color);
+        // Body
+        g.fill(x, y + 4, x + 8, y + 10, color);
+        // Keyhole cutout
+        int hole = InventoryThemeConfig.slotBg();
+        g.fill(x + 3, y + 6, x + 5, y + 8, hole);
+        g.fill(x + 3, y + 8, x + 4, y + 9, hole);
+    }
+
+    public static void drawScrollbar(
+        GuiGraphics g, int x, int y, int w, int h, int scroll, int maxScroll, int visible, int total, boolean hovered
+    ) {
+        if (h <= 4 || w <= 0) {
+            return;
+        }
+        g.fill(x, y, x + w, y + h, InventoryThemeConfig.scrollbarTrack());
+        g.renderOutline(x, y, w, h, InventoryThemeConfig.borderDim());
+        if (maxScroll <= 0 || total <= 0) {
+            return;
+        }
+        int innerH = Math.max(4, h - 2);
+        int thumbH = Math.max(12, Math.min(innerH, Math.round((visible / (float) total) * innerH)));
+        int thumbY = y + 1 + Math.round((scroll / (float) maxScroll) * (innerH - thumbH));
+        g.fill(x + 1, thumbY, x + w - 1, thumbY + thumbH, InventoryThemeConfig.scrollbarThumb(hovered));
+        g.fill(x + 1, thumbY, x + w - 1, thumbY + 1, InventoryThemeConfig.accentSoft(0x88));
     }
 
     public static void drawConnectionLine(
@@ -143,16 +178,19 @@ public final class ProgressionUi {
     public static void drawFtbCheckmark(GuiGraphics g, int rightX, int topY) {
         int bx = rightX - 7;
         int by = topY - 1;
-        g.fill(bx, by, bx + 8, by + 8, 0xFF1F472B);
-        g.fill(bx, by, bx + 8, by + 1, 0xFF5CE072);
-        g.fill(bx, by + 7, bx + 8, by + 8, 0xFF5CE072);
-        g.fill(bx, by, bx + 1, by + 8, 0xFF5CE072);
-        g.fill(bx + 7, by, bx + 8, by + 8, 0xFF5CE072);
+        int bg = InventoryThemeConfig.statusPositiveBg();
+        int border = InventoryThemeConfig.statusPositive();
+        int check = InventoryThemeConfig.brighten(border, 38);
+        g.fill(bx, by, bx + 8, by + 8, bg);
+        g.fill(bx, by, bx + 8, by + 1, border);
+        g.fill(bx, by + 7, bx + 8, by + 8, border);
+        g.fill(bx, by, bx + 1, by + 8, border);
+        g.fill(bx + 7, by, bx + 8, by + 8, border);
         // Pixel checkmark
-        g.fill(bx + 2, by + 4, bx + 3, by + 6, 0xFF98FFAA);
-        g.fill(bx + 3, by + 5, bx + 4, by + 7, 0xFF98FFAA);
-        g.fill(bx + 4, by + 3, bx + 5, by + 6, 0xFF98FFAA);
-        g.fill(bx + 5, by + 2, bx + 6, by + 4, 0xFF98FFAA);
+        g.fill(bx + 2, by + 4, bx + 3, by + 6, check);
+        g.fill(bx + 3, by + 5, bx + 4, by + 7, check);
+        g.fill(bx + 4, by + 3, bx + 5, by + 6, check);
+        g.fill(bx + 5, by + 2, bx + 6, by + 4, check);
     }
 
     public static void drawMiniButton(
@@ -169,14 +207,14 @@ public final class ProgressionUi {
         int activeFill
     ) {
         boolean hovered = active && contains(x, y, w, h, mouseX, mouseY);
-        int fill = !active ? 0xFF202127 : (hovered ? brighten(activeFill, 0x16) : activeFill);
-        int border = !active ? 0xFF353740 : (hovered ? 0xFFD9C077 : 0xFF565968);
+        int fill = !active ? InventoryThemeConfig.disabledBgTop() : (hovered ? InventoryThemeConfig.brighten(activeFill, 0x16) : activeFill);
+        int border = !active ? InventoryThemeConfig.disabledBorder() : (hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.border());
         g.fill(x, y, x + w, y + h, fill);
         g.fill(x, y, x + w, y + 1, border);
         g.fill(x, y + h - 1, x + w, y + h, border);
         g.fill(x, y, x + 1, y + h, border);
         g.fill(x + w - 1, y, x + w, y + h, border);
-        g.drawCenteredString(font, text, x + w / 2, y + (h - 8) / 2, active ? 0xFFF2F4F8 : 0xFF707480);
+        g.drawCenteredString(font, text, x + w / 2, y + (h - 8) / 2, active ? InventoryThemeConfig.textBright() : InventoryThemeConfig.disabledText());
     }
 
     public static void drawThemedWidgetButton(
@@ -190,17 +228,17 @@ public final class ProgressionUi {
         boolean active,
         boolean hovered
     ) {
-        int bgTop = active ? InventoryThemeConfig.buttonTop(false, hovered) : 0xFF17181E;
-        int bgBottom = active ? InventoryThemeConfig.buttonBottom(false, hovered) : 0xFF111216;
-        int border = !active ? 0xFF33353E : (hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.border());
+        int bgTop = active ? InventoryThemeConfig.buttonTop(hovered, hovered) : InventoryThemeConfig.disabledBgTop();
+        int bgBottom = active ? InventoryThemeConfig.buttonBottom(false, hovered) : InventoryThemeConfig.disabledBgBottom();
+        int border = !active ? InventoryThemeConfig.disabledBorder() : (hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.border());
 
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x55000000);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, InventoryThemeConfig.shadow(0x77));
         g.fillGradient(x, y, x + w, y + h, bgTop, bgBottom);
 
-        g.fill(x + 1, y + 1, x + w - 1, y + 2, active ? InventoryThemeConfig.accentSoft(0x2E) : 0x16FFFFFF);
-        g.fill(x + 1, y + 1, x + 2, y + h - 1, active ? InventoryThemeConfig.accentSoft(0x1E) : 0x10FFFFFF);
-        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x88000000);
-        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, 0x88000000);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, active ? InventoryThemeConfig.accentSoft(hovered ? 0x55 : 0x33) : InventoryThemeConfig.borderSoft(0x22));
+        g.fill(x + 1, y + 1, x + 2, y + h - 1, active ? InventoryThemeConfig.accentSoft(0x24) : InventoryThemeConfig.borderSoft(0x18));
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, InventoryThemeConfig.shadow(0x99));
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, InventoryThemeConfig.shadow(0x99));
 
         g.fill(x, y, x + w, y + 1, border);
         g.fill(x, y + h - 1, x + w, y + h, border);
@@ -211,19 +249,11 @@ public final class ProgressionUi {
             g.fill(x + 2, y + 2, x + w - 2, y + 3, hovered ? InventoryThemeConfig.accent() : InventoryThemeConfig.accentSoft(0x66));
         }
 
-        int textColor = !active ? 0xFF6B6F7B : (hovered ? InventoryThemeConfig.text() : InventoryThemeConfig.textDim());
+        int textColor = !active ? InventoryThemeConfig.disabledText() : (hovered ? InventoryThemeConfig.textBright() : InventoryThemeConfig.text());
         g.drawCenteredString(font, message, x + w / 2, y + (h - 8) / 2 + 1, textColor);
     }
 
     public static boolean contains(int x, int y, int w, int h, double px, double py) {
         return px >= x && px <= x + w && py >= y && py <= y + h;
-    }
-
-    private static int brighten(int argb, int delta) {
-        int a = (argb >>> 24) & 0xFF;
-        int r = Math.min(255, ((argb >>> 16) & 0xFF) + delta);
-        int g = Math.min(255, ((argb >>> 8) & 0xFF) + delta);
-        int b = Math.min(255, (argb & 0xFF) + delta);
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 }

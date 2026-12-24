@@ -73,14 +73,14 @@ public class InventoryTabWidget extends AbstractButton {
         int border = selected ? InventoryThemeConfig.accent() : InventoryThemeConfig.border();
 
         // Outer drop shadow for button depth
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x55000000);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, InventoryThemeConfig.shadow(0x55));
         g.fillGradient(x, y, x + w, y + h, bgTop, bgBottom);
 
         // 3D raised bevel
         g.fill(x + 1, y + 1, x + w - 1, y + 2, InventoryThemeConfig.accentSoft(0x2E));
         g.fill(x + 1, y + 1, x + 2, y + h - 1, InventoryThemeConfig.accentSoft(0x1E));
-        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x88000000);
-        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, 0x88000000);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, InventoryThemeConfig.shadow(0x88));
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, InventoryThemeConfig.shadow(0x88));
 
         g.fill(x, y, x + w, y + 1, border);
         g.fill(x, y, x + 1, y + h, border);
@@ -89,7 +89,7 @@ public class InventoryTabWidget extends AbstractButton {
             g.fill(x, y + h - 1, x + w, y + h, border);
         }
         g.fill(x + 2, y + 2, x + w - 2, y + 4, selected ? InventoryThemeConfig.accent() : InventoryThemeConfig.accentSoft(0x77));
-        g.fill(x + 2, y + 4, x + w - 2, y + 5, 0x55000000);
+        g.fill(x + 2, y + 4, x + w - 2, y + 5, InventoryThemeConfig.shadow(0x55));
 
         Font font = Minecraft.getInstance().font;
         int textColor = selected ? InventoryThemeConfig.text() : (hovered ? InventoryThemeConfig.text() : InventoryThemeConfig.textDim());

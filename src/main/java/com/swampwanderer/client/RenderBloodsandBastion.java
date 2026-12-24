@@ -9,6 +9,8 @@ import net.minecraft.world.InteractionHand;
 import com.mojang.math.Axis;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.renderer.patched.item.RenderItemBase;
@@ -21,6 +23,8 @@ import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
  * - During Viscous Armor, records the live MAIN_HAND bone offset so QuenRenderer plants the trident vertically.
  */
 public class RenderBloodsandBastion extends RenderItemBase {
+    private static final Logger LOGGER = LoggerFactory.getLogger(RenderBloodsandBastion.class);
+    private static boolean loggedHandOffsetError = false;
     public RenderBloodsandBastion(JsonElement jsonElement) {
         super(jsonElement);
     }
@@ -37,9 +41,8 @@ public class RenderBloodsandBastion extends RenderItemBase {
         float partialTicks
     ) {
         var original = entitypatch.getOriginal();
-        if (original != null && (BloodsandBastionClientHandler.isTridentThrown(original.getId())
-                || (AnimationEditorRuntime.isRenderingViewport() && AnimationEditorRuntime.isPreviewTridentLaunched()))) {
-            // Hide trident from hand while it is flying out on the slime tether (in-game OR in 3D Viewport preview!)
+        if (original != null && BloodsandBastionClientHandler.isTridentThrown(original.getId())) {
+            // Hide trident from hand while it is flying out on the slime tether
             return;
         }
         OpenMatrix4f mat = getCorrectionMatrix(entitypatch, hand, poses);
@@ -53,22 +56,25 @@ public class RenderBloodsandBastion extends RenderItemBase {
                 OpenMatrix4f worldHandMat = OpenMatrix4f.mul(modelMat, mat, null);
                 // Negate X/Z to account for Epic Fight's 180-deg Y model matrix convention (was behind player's back)
                 QuenRenderer.setHandOffset(original.getId(), -worldHandMat.m30, -worldHandMat.m32);
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Per-frame render guard: log once
+                if (!loggedHandOffsetError) {
+                    loggedHandOffsetError = true;
+                    LOGGER.warn("[RenderBloodsandBastion] Failed to compute world hand matrix offset for Viscous Armor trident", t);
+                }
+            }
             return;
         }
         WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon("bloodsand_bastion");
         (hand == InteractionHand.MAIN_HAND ? pair.rightHand : pair.leftHand).apply(poseStack);
-        // Flip 180 deg during aim & throw (both live gameplay and 3D Viewport preview) so the 3-prong blade points forward
+        // Flip 180 deg during aim & throw so the 3-prong blade points forward
         if (original != null && hand == InteractionHand.MAIN_HAND
-                && (BloodsandBastionClientHandler.isPlayerAimingOrThrowing(original.getId())
-                    || (AnimationEditorRuntime.isRenderingViewport() && AnimationEditorRuntime.isPreviewTridentAimOrThrow()))) {
+                && BloodsandBastionClientHandler.isPlayerAimingOrThrowing(original.getId())) {
             poseStack.mulPose(Axis.XP.rotationDegrees(180.0f));
         }
-        AnimationEditorRuntime.applyWeaponOverride(poseStack, "bloodsand_bastion", hand, entitypatch);
         ItemDisplayContext displayCtx = hand == InteractionHand.MAIN_HAND
             ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
             : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
-        AnimationEditorRuntime.captureViewportWeapon(hand, stack, displayCtx, poseStack);
         itemRenderer.renderStatic(
             stack,
             displayCtx,

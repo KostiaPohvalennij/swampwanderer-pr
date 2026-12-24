@@ -59,8 +59,6 @@ public class RenderTwinFangs extends RenderItemBase {
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, mainMat);
             com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs").rightHand.apply(poseStack);
-            AnimationEditorRuntime.applyWeaponOverride(poseStack, "twin_bog_iron_fangs", entitypatch);
-            AnimationEditorRuntime.captureViewportWeapon(InteractionHand.MAIN_HAND, stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack);
             itemRenderer.renderStatic(
                 stack,
                 ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -79,8 +77,6 @@ public class RenderTwinFangs extends RenderItemBase {
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, offMat);
             com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs").leftHand.apply(poseStack);
-            AnimationEditorRuntime.applyWeaponOverride(poseStack, "twin_bog_iron_fangs", InteractionHand.OFF_HAND, entitypatch);
-            AnimationEditorRuntime.captureViewportWeapon(InteractionHand.OFF_HAND, this.offhandFang, ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack);
             itemRenderer.renderStatic(
                 this.offhandFang,
                 ItemDisplayContext.THIRD_PERSON_LEFT_HAND,

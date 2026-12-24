@@ -30,6 +30,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client-side handler & HUD for Chimera Rider's Yamato (Катана Дімки):
@@ -41,6 +43,8 @@ import org.joml.Matrix4f;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class ChimeraYamatoClientHandler {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ChimeraYamatoClientHandler.class);
+    private static boolean loggedEpicFightSwingError = false;
     private static int clientCharges = 0;
     private static float clientProgress = 0.0f;
     private static boolean clientCharging = false;
@@ -177,7 +181,12 @@ public final class ChimeraYamatoClientHandler {
                 ));
             }
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge: fall back to vanilla swing detection if EF internals differ
+            if (!loggedEpicFightSwingError) {
+                loggedEpicFightSwingError = true;
+                LOGGER.warn("[ChimeraYamatoClient] Failed to inspect Epic Fight swing animation, falling back to vanilla swing", t);
+            }
             return false;
         }
     }

@@ -181,10 +181,6 @@ public class SwampDevConfigScreen extends Screen {
             if (minecraft != null) minecraft.setScreen(new WeaponPositionDevScreen());
         }, false));
         tabX += 112;
-        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 118, tabH, "Редактор анімацій", b -> {
-            if (minecraft != null) minecraft.setScreen(new AnimationEditorScreen());
-        }, false));
-        tabX += 122;
         addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 72, tabH, "Закрити", b -> this.onClose(), false));
 
         // Left: Category toggle (Weapons / Armor)
@@ -303,10 +299,10 @@ public class SwampDevConfigScreen extends Screen {
             y = addNumField("Урон зарядж.", x, y, w, minY, maxY, wc.revolverChargedDamage, v -> wc.revolverChargedDamage = v);
             y = addNumField("Дистанція", x, y, w, minY, maxY, wc.revolverRange, v -> wc.revolverRange = v);
             y = addNumField("Патронів", x, y, w, minY, maxY, wc.revolverMaxAmmo, v -> wc.revolverMaxAmmo = (int) Math.round(v));
-            y = addNumField("Перезар. (тіки)", x, y, w, minY, maxY, wc.revolverReloadTicks, v -> wc.revolverReloadTicks = (int) Math.round(v));
+            y = addNumField("Перезар. (урон)", x, y, w, minY, maxY, wc.revolverReloadDamage, v -> wc.revolverReloadDamage = v);
             y = addNumField("КД звич. (т)", x, y, w, minY, maxY, wc.revolverNormalCooldownTicks, v -> wc.revolverNormalCooldownTicks = (int) Math.round(v));
             y = addNumField("КД зарядж. (т)", x, y, w, minY, maxY, wc.revolverChargedCooldownTicks, v -> wc.revolverChargedCooldownTicks = (int) Math.round(v));
-            y = addNumField("Мана зарядж.", x, y, w, minY, maxY, wc.revolverChargedManaCost, v -> wc.revolverChargedManaCost = v);
+            y = addNumField("Мана зарядж. %", x, y, w, minY, maxY, wc.revolverChargedManaPct * 100.0, v -> wc.revolverChargedManaPct = net.minecraft.util.Mth.clamp(v / 100.0, 0.0, 1.0));
             addNumField("Стан (тіки)", x, y, w, minY, maxY, wc.revolverChargedStunTicks, v -> wc.revolverChargedStunTicks = (int) Math.round(v));
         } else if ("chimera_yamato".equals(id)) {
             y = addNumField("Урон Ямато", x, y, w, minY, maxY, wc.chimeraYamatoDamage, v -> wc.chimeraYamatoDamage = v);

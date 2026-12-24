@@ -86,7 +86,10 @@ public final class BloodsandBastionCombat {
             if (guardSlot != null && guardSlot.isActivated()) {
                 guardSlot.deactivate();
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastion] Failed to stop active Epic Fight guard/holding for {}", player.getScoreboardName(), t);
+        }
     }
 
     public static boolean isUnpullable(LivingEntity target) {
@@ -217,11 +220,15 @@ public final class BloodsandBastionCombat {
             if (yesman.epicfight.gameasset.Animations.SPEAR_GUARD != null) {
                 patch.getAnimator().stopPlaying(yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastion] Failed to stop Epic Fight SPEAR_GUARD animation for {}", player.getScoreboardName(), t);
+        }
     }
 
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("BloodsandBastion");
     private static final java.util.Set<Class<?>> LOGGED_GUARD_SKILLS = ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<String> LOGGED_ERRORS = ConcurrentHashMap.newKeySet();
 
     /**
      * Epic Fight 21.17.3.1 omits WeaponCategories.SPEAR from GuardSkill.guardMotions by default
@@ -308,7 +315,10 @@ public final class BloodsandBastionCombat {
             if (anim != null) {
                 patch.playAnimationSynchronized(anim, aim ? 0.06f : 0.02f);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastion] Failed to play Epic Fight javelin {} animation for {}", aim ? "aim" : "throw", player.getScoreboardName(), t);
+        }
     }
 
     private static void playGuardAnim(ServerPlayer player) {
@@ -320,7 +330,10 @@ public final class BloodsandBastionCombat {
             if (yesman.epicfight.gameasset.Animations.SPEAR_GUARD != null) {
                 patch.playAnimationSynchronized(yesman.epicfight.gameasset.Animations.SPEAR_GUARD, 0.06f);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastion] Failed to play Epic Fight SPEAR_GUARD animation for {}", player.getScoreboardName(), t);
+        }
     }
 
     @SubscribeEvent
@@ -332,7 +345,12 @@ public final class BloodsandBastionCombat {
                 if (patch != null) {
                     ensureSpearGuardEnabled(patch);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight bridge; per-tick log-once
+                if (LOGGED_ERRORS.add("playerTickGuard")) {
+                    LOGGER.warn("[BloodsandBastion] Failed to ensure Epic Fight spear guard on player tick", t);
+                }
+            }
         }
     }
 
@@ -355,7 +373,12 @@ public final class BloodsandBastionCombat {
                     if (patch != null) {
                         ensureSpearGuardEnabled(patch);
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable t) {
+                    // Optional Epic Fight bridge; per-tick log-once
+                    if (LOGGED_ERRORS.add("serverTickAimGuard")) {
+                        LOGGER.warn("[BloodsandBastion] Failed to ensure Epic Fight spear guard while aiming on server tick", t);
+                    }
+                }
             }
         }
         for (UUID id : new java.util.ArrayList<>(PENDING_THROW_TICKS.keySet())) {

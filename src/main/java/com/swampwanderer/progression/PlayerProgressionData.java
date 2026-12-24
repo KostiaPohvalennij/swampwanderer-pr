@@ -71,13 +71,7 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private int selectedSpellSlot = 0;
     private float quenShieldHp = 0.0f;
     private int quenCooldownTicks = 0;
-    private String selectedBaseClass = "";
-    private String selectedMageSubclass = "";
-    private String selectedWarriorSubclass = "";
-    private final EnumMap<SpecializationType.BaseClass, Integer> baseClassRanks = new EnumMap<>(SpecializationType.BaseClass.class);
-    private final EnumMap<SpecializationType.Subclass, Integer> subclassRanks = new EnumMap<>(SpecializationType.Subclass.class);
-    private String selectedBridgeSubclass = "";
-    private int bridgeRank = 0;
+    private final com.swampwanderer.classes.PlayerClassData classData = new com.swampwanderer.classes.PlayerClassData();
     private final NonNullList<ItemStack> extraBag = NonNullList.withSize(EXTRA_BAG_SIZE, ItemStack.EMPTY);
 
     public PlayerProgressionData() {
@@ -119,20 +113,30 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     }
 
     /**
-     * Adds custom mob-kill RPG XP, leveling up and granting +1 unified skill point per level gained.
+     * Adds custom mob-kill RPG XP, leveling up up to ClassConfig.maxRpgLevel and granting skillPointsPerLevel.
      * @return number of levels gained
      */
     public int addRpgXp(int amount) {
         if (amount <= 0) {
             return 0;
         }
+        com.swampwanderer.classes.ClassConfig cfg = com.swampwanderer.classes.ClassConfigManager.get();
+        int maxLevel = Math.max(1, cfg.maxRpgLevel);
+        if (this.rpgLevel >= maxLevel) {
+            this.rpgLevel = maxLevel;
+            this.rpgXp = 0;
+            return 0;
+        }
         this.rpgXp += amount;
         int gained = 0;
-        while (this.rpgXp >= xpForNextLevel(this.rpgLevel)) {
+        while (this.rpgLevel < maxLevel && this.rpgXp >= xpForNextLevel(this.rpgLevel)) {
             this.rpgXp -= xpForNextLevel(this.rpgLevel);
             this.rpgLevel++;
-            this.skillPoints++;
+            this.skillPoints += Math.max(0, cfg.skillPointsPerLevel);
             gained++;
+        }
+        if (this.rpgLevel >= maxLevel) {
+            this.rpgXp = 0;
         }
         return gained;
     }
@@ -320,135 +324,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         this.selectedSpellSlot = Math.max(0, slot);
     }
 
-    public SpecializationType.BaseClass getBaseClass() {
-        return SpecializationType.BaseClass.byId(this.selectedBaseClass);
-    }
-
-    public void setBaseClass(SpecializationType.BaseClass baseClass) {
-        this.selectedBaseClass = baseClass == null ? "" : baseClass.id();
-        if (baseClass != null) {
-            this.baseClassRanks.putIfAbsent(baseClass, 0);
-        }
-    }
-
-    public SpecializationType.Subclass getMageSubclass() {
-        return SpecializationType.Subclass.byId(this.selectedMageSubclass);
-    }
-
-    public SpecializationType.Subclass getWarriorSubclass() {
-        return SpecializationType.Subclass.byId(this.selectedWarriorSubclass);
-    }
-
-    public SpecializationType.Subclass getActiveMageSubclass() {
-        SpecializationType.Subclass m = getMageSubclass();
-        SpecializationType.BaseClass b = getBaseClass();
-        return (m != null && (b == null || SpecializationType.isCompatible(b, m))) ? m : null;
-    }
-
-    public SpecializationType.Subclass getActiveWarriorSubclass() {
-        SpecializationType.Subclass w = getWarriorSubclass();
-        SpecializationType.BaseClass b = getBaseClass();
-        return (w != null && (b == null || SpecializationType.isCompatible(b, w))) ? w : null;
-    }
-
-    public boolean isSubclassActive(SpecializationType.Subclass sub) {
-        return sub != null && (sub == getActiveMageSubclass() || sub == getActiveWarriorSubclass());
-    }
-
-    public SpecializationType.Subclass getSubclass() {
-        SpecializationType.Subclass w = getActiveWarriorSubclass();
-        return w != null ? w : getActiveMageSubclass();
-    }
-
-    public void setSubclass(SpecializationType.Subclass subclass) {
-        if (subclass == null) {
-            this.selectedMageSubclass = "";
-            this.selectedWarriorSubclass = "";
-            return;
-        }
-        if (subclass.isMageGroup()) {
-            this.selectedMageSubclass = subclass.id();
-        } else {
-            this.selectedWarriorSubclass = subclass.id();
-        }
-        this.subclassRanks.putIfAbsent(subclass, 0);
-    }
-
-    public void toggleSubclass(SpecializationType.Subclass subclass) {
-        if (subclass == null) return;
-        if (subclass.isMageGroup()) {
-            if (subclass.id().equals(this.selectedMageSubclass)) {
-                this.selectedMageSubclass = "";
-            } else {
-                this.selectedMageSubclass = subclass.id();
-                this.subclassRanks.putIfAbsent(subclass, 0);
-            }
-        } else {
-            if (subclass.id().equals(this.selectedWarriorSubclass)) {
-                this.selectedWarriorSubclass = "";
-            } else {
-                this.selectedWarriorSubclass = subclass.id();
-                this.subclassRanks.putIfAbsent(subclass, 0);
-            }
-        }
-    }
-
-    public int getBaseClassRank() {
-        SpecializationType.BaseClass b = getBaseClass();
-        return b != null ? getBaseClassRank(b) : 0;
-    }
-
-    public int getBaseClassRank(SpecializationType.BaseClass baseClass) {
-        if (baseClass == null) return 0;
-        return Math.max(0, Math.min(baseClass.maxRank(), baseClassRanks.getOrDefault(baseClass, 0)));
-    }
-
-    public void setBaseClassRank(int rank) {
-        setBaseClassRank(getBaseClass(), rank);
-    }
-
-    public void setBaseClassRank(SpecializationType.BaseClass baseClass, int rank) {
-        if (baseClass == null) return;
-        baseClassRanks.put(baseClass, Math.max(0, Math.min(baseClass.maxRank(), rank)));
-    }
-
-    public int getSubclassRank() {
-        SpecializationType.Subclass s = getSubclass();
-        return s != null ? getSubclassRank(s) : 0;
-    }
-
-    public int getSubclassRank(SpecializationType.Subclass subclass) {
-        if (subclass == null) return 0;
-        return Math.max(0, Math.min(subclass.maxRank(), subclassRanks.getOrDefault(subclass, 0)));
-    }
-
-    public void setSubclassRank(int rank) {
-        setSubclassRank(getSubclass(), rank);
-    }
-
-    public void setSubclassRank(SpecializationType.Subclass subclass, int rank) {
-        if (subclass == null) return;
-        subclassRanks.put(subclass, Math.max(0, Math.min(subclass.maxRank(), rank)));
-    }
-
-    public SpecializationType.Subclass getBridgeSubclass() {
-        return SpecializationType.Subclass.byId(this.selectedBridgeSubclass);
-    }
-
-    public void setBridgeSubclass(SpecializationType.Subclass bridge) {
-        String next = bridge == null ? "" : bridge.id();
-        if (!next.equals(this.selectedBridgeSubclass)) {
-            this.bridgeRank = bridge == null ? 0 : 1;
-        }
-        this.selectedBridgeSubclass = next;
-    }
-
-    public int getBridgeRank() {
-        return Math.max(0, Math.min(3, bridgeRank));
-    }
-
-    public void setBridgeRank(int rank) {
-        this.bridgeRank = Math.max(0, Math.min(3, rank));
+    public com.swampwanderer.classes.PlayerClassData getClassData() {
+        return classData;
     }
 
     public float getQuenShieldHp() {
@@ -568,7 +445,9 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
                 }
             });
         }
-        SpecializationType.applyAttributes(player, this);
+        com.swampwanderer.classes.ClassAttributeApplier.applyAttributes(
+            player, classData, com.swampwanderer.classes.ClassConfigManager.get()
+        );
         if (player.getHealth() > player.getMaxHealth()) {
             player.setHealth(player.getMaxHealth());
         }
@@ -585,11 +464,11 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     }
 
     public boolean shouldUseEnderstepDodge() {
-        SpecializationType.BaseClass base = getBaseClass();
-        if (base == SpecializationType.BaseClass.MAGE) {
+        com.swampwanderer.classes.ClassType center = classData.getCenterClass();
+        if (center == com.swampwanderer.classes.ClassType.MAGE) {
             return true;
         }
-        if (base != null && base.isHybridMulticlass()) {
+        if (center != null && center.isMulticlass()) {
             return multiclassEnderstep;
         }
         return false;
@@ -601,29 +480,7 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         root.putInt(TAG_SKILL_POINTS, skillPoints);
         root.putInt(TAG_RPG_LEVEL, getRpgLevel());
         root.putInt(TAG_RPG_XP, getRpgXp());
-        if (!selectedBaseClass.isEmpty()) {
-            root.putString(TAG_BASE_CLASS, selectedBaseClass);
-        }
-        if (!selectedMageSubclass.isEmpty()) {
-            root.putString(TAG_MAGE_SUBCLASS, selectedMageSubclass);
-        }
-        if (!selectedWarriorSubclass.isEmpty()) {
-            root.putString(TAG_WARRIOR_SUBCLASS, selectedWarriorSubclass);
-        }
-        CompoundTag baseRanksTag = new CompoundTag();
-        for (Map.Entry<SpecializationType.BaseClass, Integer> e : baseClassRanks.entrySet()) {
-            baseRanksTag.putInt(e.getKey().id(), e.getValue());
-        }
-        root.put(TAG_BASE_CLASS_RANKS, baseRanksTag);
-        CompoundTag subRanksTag = new CompoundTag();
-        for (Map.Entry<SpecializationType.Subclass, Integer> e : subclassRanks.entrySet()) {
-            subRanksTag.putInt(e.getKey().id(), e.getValue());
-        }
-        root.put(TAG_SUBCLASS_RANKS, subRanksTag);
-        if (!selectedBridgeSubclass.isEmpty()) {
-            root.putString(TAG_BRIDGE_SUBCLASS, selectedBridgeSubclass);
-            root.putInt(TAG_BRIDGE_RANK, getBridgeRank());
-        }
+        root.put(com.swampwanderer.classes.PlayerClassData.NBT_KEY, classData.serializeNBT());
         root.putBoolean(TAG_MULTICLASS_ENDERSTEP, multiclassEnderstep);
 
         CompoundTag passivesTag = new CompoundTag();
@@ -809,45 +666,11 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         selectedSpellSlot = Math.max(0, root.getInt(TAG_SELECTED_SPELL_SLOT));
         quenShieldHp = Math.max(0.0f, root.getFloat(TAG_QUEN_SHIELD_HP));
         quenCooldownTicks = Math.max(0, root.getInt(TAG_QUEN_COOLDOWN_TICKS));
-        selectedBaseClass = root.getString(TAG_BASE_CLASS);
-        selectedMageSubclass = root.getString(TAG_MAGE_SUBCLASS);
-        selectedWarriorSubclass = root.getString(TAG_WARRIOR_SUBCLASS);
-        baseClassRanks.clear();
-        subclassRanks.clear();
-        if (root.contains(TAG_BASE_CLASS_RANKS, Tag.TAG_COMPOUND)) {
-            CompoundTag brTag = root.getCompound(TAG_BASE_CLASS_RANKS);
-            for (SpecializationType.BaseClass b : SpecializationType.BaseClass.values()) {
-                if (brTag.contains(b.id())) {
-                    baseClassRanks.put(b, Math.max(0, Math.min(b.maxRank(), brTag.getInt(b.id()))));
-                }
-            }
+        if (root.contains(com.swampwanderer.classes.PlayerClassData.NBT_KEY, Tag.TAG_COMPOUND)) {
+            classData.deserializeNBT(root.getCompound(com.swampwanderer.classes.PlayerClassData.NBT_KEY));
+        } else {
+            classData.clearAll();
         }
-        if (root.contains(TAG_SUBCLASS_RANKS, Tag.TAG_COMPOUND)) {
-            CompoundTag srTag = root.getCompound(TAG_SUBCLASS_RANKS);
-            for (SpecializationType.Subclass s : SpecializationType.Subclass.values()) {
-                if (srTag.contains(s.id())) {
-                    subclassRanks.put(s, Math.max(0, Math.min(s.maxRank(), srTag.getInt(s.id()))));
-                }
-            }
-        }
-        // Legacy migration
-        String legacySub = root.getString(TAG_SUBCLASS);
-        if (!legacySub.isEmpty() && selectedMageSubclass.isEmpty() && selectedWarriorSubclass.isEmpty()) {
-            SpecializationType.Subclass subObj = SpecializationType.Subclass.byId(legacySub);
-            if (subObj != null) {
-                if (subObj.isMageGroup()) selectedMageSubclass = subObj.id();
-                else selectedWarriorSubclass = subObj.id();
-            }
-        }
-        if (root.contains(TAG_BASE_CLASS_RANK) && getBaseClass() != null && !baseClassRanks.containsKey(getBaseClass())) {
-            baseClassRanks.put(getBaseClass(), Math.max(1, Math.min(getBaseClass().maxRank(), root.getInt(TAG_BASE_CLASS_RANK))));
-        }
-        if (root.contains(TAG_SUBCLASS_RANK) && getSubclass() != null && !subclassRanks.containsKey(getSubclass())) {
-            SpecializationType.Subclass sub = getSubclass();
-            subclassRanks.put(sub, Math.max(1, Math.min(sub.maxRank(), root.getInt(TAG_SUBCLASS_RANK))));
-        }
-        selectedBridgeSubclass = root.getString(TAG_BRIDGE_SUBCLASS);
-        bridgeRank = root.contains(TAG_BRIDGE_RANK) ? Math.max(0, Math.min(3, root.getInt(TAG_BRIDGE_RANK))) : 0;
         multiclassEnderstep = root.getBoolean(TAG_MULTICLASS_ENDERSTEP);
 
         for (int i = 0; i < extraBag.size(); i++) {

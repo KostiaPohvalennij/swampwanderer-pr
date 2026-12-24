@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "swampwanderer:lich_black_katana",
+    "swampwanderer:chimera_yamato",
+    "minecraft:wooden_sword",
+    "minecraft:stone_sword",
+    "minecraft:iron_sword",
+    "minecraft:golden_sword",
+    "minecraft:diamond_sword",
+    "minecraft:netherite_sword",
+    { "id": "#epicfight:uchigatana", "required": false },
+    { "id": "#c:tools/katana", "required": false }
+  ]
+}

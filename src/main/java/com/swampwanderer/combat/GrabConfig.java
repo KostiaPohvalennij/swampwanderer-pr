@@ -7,12 +7,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.neoforged.fml.loading.FMLPaths;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Live JSON config for Grab & Punch camera framing, hold distance, timers, and animation angles.
  * Saved at config/swampwanderer_grab.json so values can be tuned in-game via the Grab Dev Menu (F9).
  */
 public final class GrabConfig {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GrabConfig.class);
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "swampwanderer_grab.json";
     private static final int CURRENT_VERSION = 4;
@@ -69,7 +72,9 @@ public final class GrabConfig {
                 if (loaded != null && loaded.configVersion >= CURRENT_VERSION) {
                     return loaded;
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                LOGGER.warn("[GrabConfig] Failed to load grab config from {}, using defaults", p, e);
+            }
         }
         GrabConfig cfg = new GrabConfig();
         instance = cfg;
@@ -77,11 +82,13 @@ public final class GrabConfig {
     }
 
     public static void save() {
+        Path p = path();
         try {
-            Path p = path();
             Files.createDirectories(p.getParent());
             Files.writeString(p, GSON.toJson(get()), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {}
+        } catch (IOException e) {
+            LOGGER.warn("[GrabConfig] Failed to save grab config to {}", p, e);
+        }
     }
 
     public static void resetDefaults() {

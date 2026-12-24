@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:wooden_axe",
+    "minecraft:stone_axe",
+    "minecraft:iron_axe",
+    "minecraft:golden_axe",
+    "minecraft:diamond_axe",
+    "minecraft:netherite_axe",
+    "minecraft:mace",
+    { "id": "#epicfight:greatswords", "required": false },
+    { "id": "#epicfight:tachi", "required": false },
+    { "id": "#epicfight:longswords", "required": false },
+    { "id": "#c:tools/greatsword", "required": false }
+  ]
+}

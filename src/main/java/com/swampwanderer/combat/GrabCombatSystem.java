@@ -28,6 +28,8 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Interactive Grab + Punch combat system:
@@ -41,6 +43,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class GrabCombatSystem {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GrabCombatSystem.class);
     public static final int MAX_GRAB_TICKS = 100;      // 5.0 seconds hard cap
     public static final int PUNCH_WINDOW_TICKS = 30;   // 1.5 seconds per-punch window
     public static final int PUNCH_COOLDOWN_TICKS = 12; // ~0.7s between punches matching 1.0s clip cadence
@@ -489,7 +492,10 @@ public final class GrabCombatSystem {
                 }
                 playHold(player, strikeRightHand);
                 return wasVanilla;
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to start Epic Fight grab stance for {}", player.getScoreboardName(), t);
+            }
             return false;
         }
 
@@ -504,7 +510,10 @@ public final class GrabCombatSystem {
                 if (anim != null) {
                     patch.playAnimationSynchronized(anim, 0.04f);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to play Epic Fight grab hold animation for {}", player.getScoreboardName(), t);
+            }
         }
 
         static void playPunch(ServerPlayer player, boolean strikeRightHand) {
@@ -518,7 +527,10 @@ public final class GrabCombatSystem {
                 if (anim != null) {
                     patch.playAnimationSynchronized(anim, 0.02f);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to play Epic Fight grab punch animation for {}", player.getScoreboardName(), t);
+            }
         }
 
         static void stopGrabStance(ServerPlayer player, boolean restoreVanilla) {
@@ -538,7 +550,10 @@ public final class GrabCombatSystem {
                 if (restoreVanilla && patch.isEpicFightMode()) {
                     patch.toVanillaMode(true);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to stop Epic Fight grab stance for {}", player.getScoreboardName(), t);
+            }
         }
 
         static void playHitReaction(LivingEntity target, boolean heavy) {
@@ -554,7 +569,10 @@ public final class GrabCombatSystem {
                 if (anim != null) {
                     patch.playAnimationSynchronized(anim, 0.0f);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to play Epic Fight hit reaction on {}", target.getType(), t);
+            }
         }
     }
 }

@@ -91,6 +91,9 @@ public class TestDummyEntity extends PathfinderMob {
             syncRealHealthToVirtual();
         }
         updateHpLabel();
+        if (!this.level().isClientSide && actualTaken > 0.0f) {
+            com.swampwanderer.combat.DummyDamageMeter.recordHit(this, source, actualTaken);
+        }
     }
 
     @Override
@@ -107,13 +110,29 @@ public class TestDummyEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (!this.level().isClientSide && player.isShiftKeyDown()) {
-            this.virtualHp = this.getTargetMaxHp();
-            this.setHealth(this.getMaxHealth());
-            updateHpLabel();
+        if (hand != InteractionHand.MAIN_HAND) {
+            return super.mobInteract(player, hand);
+        }
+        if (!this.level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            if (player.isShiftKeyDown()) {
+                this.virtualHp = this.getTargetMaxHp();
+                this.setHealth(this.getMaxHealth());
+                updateHpLabel();
+                com.swampwanderer.combat.DummyDamageMeter.resetForPlayer(sp, this, true);
+                return InteractionResult.SUCCESS;
+            }
+            com.swampwanderer.combat.DummyDamageMeter.resetForPlayer(sp, this, false);
             return InteractionResult.SUCCESS;
         }
-        return super.mobInteract(player, hand);
+        return InteractionResult.sidedSuccess(this.level().isClientSide);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide) {
+            com.swampwanderer.combat.DummyDamageMeter.onDummyRemoved(this);
+        }
+        super.remove(reason);
     }
 
     @Override

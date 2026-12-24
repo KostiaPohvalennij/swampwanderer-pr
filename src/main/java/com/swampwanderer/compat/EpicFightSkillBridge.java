@@ -287,10 +287,19 @@ public final class EpicFightSkillBridge {
                 if (rank > 0 && rule.reductionPerLevelPercent() > 0) {
                     factor *= Math.max(0.20f, 1.0f - (rank * rule.reductionPerLevelPercent() / 100.0f));
                 }
+                com.swampwanderer.classes.ClassStatCalculator.ComputedClassStats classStats =
+                    com.swampwanderer.classes.ClassCombatCoreHandler.getStats(player);
+                String waId = com.swampwanderer.combat.WeaponAbilitySystem.getActiveAbilityId(player);
+                boolean applyClassStamina = (waId == null)
+                    || com.swampwanderer.combat.WeaponAbilitySystem.allowsClassResource(waId);
                 if (skill.getCategory() == SkillCategories.GUARD) {
-                    factor *= com.swampwanderer.progression.SpecializationType.getGuardStaminaCostMultiplier(data);
+                    if (applyClassStamina && classStats.blockStaminaReduction() > 0.001) {
+                        factor *= (float) Math.max(0.20, 1.0 - classStats.blockStaminaReduction());
+                    }
                 } else if (skill.getCategory() == SkillCategories.DODGE) {
-                    factor *= com.swampwanderer.progression.SpecializationType.getDodgeStaminaCostMultiplier(data);
+                    if (applyClassStamina && classStats.dodgeStaminaReduction() > 0.001) {
+                        factor *= (float) Math.max(0.20, 1.0 - classStats.dodgeStaminaReduction());
+                    }
                     double reforgeDodgeDiscount = com.swampwanderer.reforge.ReforgeHelper.collectEquippedBonuses(player).dodgeStaminaDiscount();
                     if (reforgeDodgeDiscount > 0.001) {
                         factor *= (float) Math.max(0.20, 1.0 - reforgeDodgeDiscount);
@@ -304,9 +313,23 @@ public final class EpicFightSkillBridge {
                     if (setDodgeDiscount > 0.0f) {
                         factor *= (1.0f - setDodgeDiscount);
                     }
+                } else if (skill.getCategory() == SkillCategories.BASIC_ATTACK
+                    || skill.getCategory() == SkillCategories.WEAPON_INNATE) {
+                    if (applyClassStamina && classStats.attackStaminaReduction() > 0.001) {
+                        factor *= (float) Math.max(0.20, 1.0 - classStats.attackStaminaReduction());
+                    }
                 }
                 if (factor != 1.0f) {
                     event.setAmount(event.getAmount() * factor);
+                }
+            });
+            EpicFightEventHooks.Entity.APPLY_STUN.registerEvent(event -> {
+                if (event.getEntityPatch().getOriginal() instanceof ServerPlayer player) {
+                    var st = com.swampwanderer.classes.ClassCombatCoreHandler.getStats(player);
+                    float factor = (float) (Math.max(0.20, 1.0 - st.ccResist()) * st.incomingStunTimeMult());
+                    if (Math.abs(factor - 1.0f) > 0.001f) {
+                        event.setStunTime(event.getStunTime() * factor);
+                    }
                 }
             });
         }
@@ -730,6 +753,7 @@ public final class EpicFightSkillBridge {
                     }
                     if (casted) {
                         com.swampwanderer.compat.IronsSpellbooksCompat.consumeMana(player, ENDERSTEP_MANA_COST);
+                        com.swampwanderer.classes.ClassDuelistHandler.onPlayerDodge(player);
                     }
                     return;
                 }
@@ -794,7 +818,11 @@ public final class EpicFightSkillBridge {
                 if (now - prev >= 350L && patch.hasStamina(skill.getConsumption())) {
                     LAST_DOUBLE_TAP_MS.put(player.getUUID(), now);
                     skill.executeOnServer(dodgeSlot, args);
+                    casted = true;
                 }
+            }
+            if (casted) {
+                com.swampwanderer.classes.ClassDuelistHandler.onPlayerDodge(player);
             }
         }
 
@@ -874,15 +902,17 @@ public final class EpicFightSkillBridge {
                 patch.setModelYRot(faceYaw, true);
                 player.getPersistentData().putFloat("swampwanderer_shadow_step_yrot", moveYaw);
                 player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 18L);
-                boolean casted = dodgeSlot.requestCasting(patch, args);
-                if (!casted) {
-                    long now = System.currentTimeMillis();
-                    long prev = LAST_DOUBLE_TAP_MS.getOrDefault(player.getUUID(), 0L);
-                    if (now - prev >= 350L && patch.hasStamina(shadowStep.getConsumption())) {
-                        LAST_DOUBLE_TAP_MS.put(player.getUUID(), now);
-                        shadowStep.executeOnServer(dodgeSlot, args);
+                com.swampwanderer.combat.WeaponAbilitySystem.run(player, LichKatanaCombat.ABILITY_SHADOW_STEP, () -> {
+                    boolean casted = dodgeSlot.requestCasting(patch, args);
+                    if (!casted) {
+                        long now = System.currentTimeMillis();
+                        long prev = LAST_DOUBLE_TAP_MS.getOrDefault(player.getUUID(), 0L);
+                        if (now - prev >= 350L && patch.hasStamina(shadowStep.getConsumption())) {
+                            LAST_DOUBLE_TAP_MS.put(player.getUUID(), now);
+                            shadowStep.executeOnServer(dodgeSlot, args);
+                        }
                     }
-                }
+                });
                 return;
             }
 
@@ -898,18 +928,21 @@ public final class EpicFightSkillBridge {
                 ? clientArgs.getFloat("faceYaw")
                 : player.getYRot();
             patch.setModelYRot(stepFaceYaw, true);
-            boolean casted = dodgeSlot.requestCasting(patch, args);
-            if (!casted && !patch.getEntityState().inaction() && patch.hasStamina(stepSkill.getConsumption())) {
-                stepSkill.executeOnServer(dodgeSlot, args);
-                casted = true;
-            }
-            if (casted) {
-                int stepDist = (clientArgs != null && clientArgs.contains("stepDist", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
-                    ? net.minecraft.util.Mth.clamp(clientArgs.getInt("stepDist"), 1, 4)
-                    : 3;
-                player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 10L);
-                performBlackSmokeStepTeleport(player, dir, yRot, stepDist);
-            }
+            final float finalYRot = yRot;
+            com.swampwanderer.combat.WeaponAbilitySystem.run(player, LichKatanaCombat.ABILITY_STEP, () -> {
+                boolean casted = dodgeSlot.requestCasting(patch, args);
+                if (!casted && !patch.getEntityState().inaction() && patch.hasStamina(stepSkill.getConsumption())) {
+                    stepSkill.executeOnServer(dodgeSlot, args);
+                    casted = true;
+                }
+                if (casted) {
+                    int stepDist = (clientArgs != null && clientArgs.contains("stepDist", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                        ? net.minecraft.util.Mth.clamp(clientArgs.getInt("stepDist"), 1, 4)
+                        : 3;
+                    player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 10L);
+                    performBlackSmokeStepTeleport(player, dir, finalYRot, stepDist);
+                }
+            });
         }
 
         private static void performBlackSmokeStepTeleport(ServerPlayer player, int dir, float yRot, int stepDist) {

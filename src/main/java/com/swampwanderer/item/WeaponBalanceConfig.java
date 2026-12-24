@@ -43,6 +43,8 @@ public final class WeaponBalanceConfig {
     public int revolverNormalCooldownTicks = 8;
     public int revolverChargedCooldownTicks = 24;
     public double revolverChargedManaCost = 50.0;
+    public double revolverChargedManaPct = 0.25;
+    public double revolverReloadDamage = 100.0;
     public int revolverChargedStunTicks = 40;
 
     // Twin Bog-Iron Fangs
