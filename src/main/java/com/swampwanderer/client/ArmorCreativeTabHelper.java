@@ -30,6 +30,8 @@ public final class ArmorCreativeTabHelper {
     public enum ClassFilter {
         ALL("Всі класи"),
         WARRIOR("Воїн"),
+        TANK("Танк"),
+        BERSERK("Берсерк"),
         MAGE("Маг"),
         ASSASSIN("Асасин"),
         ALCHEMIST("Алхімік"),
@@ -192,12 +194,27 @@ public final class ArmorCreativeTabHelper {
             SwampWandererMod.PLAGUE_PARAGON_HELMET, SwampWandererMod.PLAGUE_PARAGON_CHESTPLATE,
             SwampWandererMod.PLAGUE_PARAGON_LEGGINGS, SwampWandererMod.PLAGUE_PARAGON_BOOTS));
 
+        // Tank (Goblin Slayer T1-T3, Ironclad Bastion, Dreadnought Paragon) & Berserker (Gladiator T1-T3, Bloodsand Champion, Crimson Paragon)
+        List<? extends Supplier<? extends Item>> wItems = SwampWandererMod.WARRIOR_SUBCLASS_ARMOR_ITEMS;
+        ClassFilter[] wClasses = {
+            ClassFilter.TANK, ClassFilter.TANK, ClassFilter.TANK, ClassFilter.TANK, ClassFilter.TANK,
+            ClassFilter.BERSERK, ClassFilter.BERSERK, ClassFilter.BERSERK, ClassFilter.BERSERK, ClassFilter.BERSERK
+        };
+        TierFilter[] wTiers = {
+            TierFilter.TIER_1, TierFilter.TIER_2, TierFilter.TIER_3, TierFilter.LATE_T1, TierFilter.LATE_T2,
+            TierFilter.TIER_1, TierFilter.TIER_2, TierFilter.TIER_3, TierFilter.LATE_T1, TierFilter.LATE_T2
+        };
+        for (int i = 0; i < wClasses.length && i * 4 + 3 < wItems.size(); i++) {
+            int base = i * 4;
+            list.add(new ArmorSetEntry(wClasses[i], wTiers[i], wItems.get(base), wItems.get(base + 1), wItems.get(base + 2), wItems.get(base + 3)));
+        }
+
         cachedSets = List.copyOf(list);
         return cachedSets;
     }
 
     private static boolean isWarriorBranch(ClassFilter cls) {
-        return cls == ClassFilter.WARRIOR || cls == ClassFilter.ASSASSIN;
+        return cls == ClassFilter.WARRIOR || cls == ClassFilter.ASSASSIN || cls == ClassFilter.TANK || cls == ClassFilter.BERSERK;
     }
 
     public static void applyLayout(CreativeModeInventoryScreen.ItemPickerMenu menu) {

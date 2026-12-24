@@ -20,7 +20,9 @@ from build_electromancer_endgame_armor import (
     RAMP_LEATHER,
     ROOT,
     TextureSheet64,
+    build_caster_3d_extras,
     make_geo_cube,
+    paint_caster_micro_decor,
     render_model_preview,
     to_bbmodel_json,
     to_geckolib_json,
@@ -301,6 +303,9 @@ def build_cinderweaver_model():
     sheet.paint_beveled_trim(waist_side, RAMP_BRASS, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_BRASS, RAMP_CRIMSON[0], C_EMBER_HI, emissive=True)
+    cinder_extras = build_caster_3d_extras(sheet, RAMP_BRASS, RAMP_LEATHER, C_EMBER_CORE, C_EMBER_HI, emissive=True)
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {
@@ -323,7 +328,7 @@ def build_cinderweaver_model():
             "cubes": [
                 make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
                 make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.68),
-            ],
+            ] + cinder_extras,
         },
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38)]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
@@ -575,6 +580,9 @@ def build_infernal_paragon_model():
     sheet.paint_beveled_trim(waist_side, RAMP_BRASS, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_BRASS, RAMP_CRIMSON[0], C_EMBER_CORE, emissive=True)
+    infernal_extras = build_caster_3d_extras(sheet, RAMP_BRASS, RAMP_CRIMSON, C_EMBER_CORE, C_EMBER_HI, emissive=True)
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {
@@ -601,7 +609,7 @@ def build_infernal_paragon_model():
                 make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
                 make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.70),
                 make_geo_cube([-4.5, 23, -2.5], [9, 2, 5], collar_uvs, inflate=0.25),
-            ],
+            ] + infernal_extras,
         },
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38)]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
@@ -775,6 +783,9 @@ def build_frostweaver_model():
     sheet.paint_beveled_trim(waist_side, RAMP_SILVER, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_SILVER, RAMP_FUR[0], C_FROST_HI, emissive=True)
+    frost_extras = build_caster_3d_extras(sheet, RAMP_SILVER, RAMP_GLACIER, C_FROST_CORE, C_FROST_HI, emissive=True)
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {
@@ -794,7 +805,7 @@ def build_frostweaver_model():
             "cubes": [
                 make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
                 make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.68),
-            ],
+            ] + frost_extras,
         },
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38)]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
@@ -1018,6 +1029,9 @@ def build_glacial_paragon_model():
     sheet.paint_beveled_trim(waist_side, RAMP_SILVER, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_SILVER, RAMP_FUR[0], C_FROST_CORE, emissive=True)
+    glacial_extras = build_caster_3d_extras(sheet, RAMP_SILVER, RAMP_GLACIER, C_FROST_CORE, C_FROST_HI, emissive=True)
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {
@@ -1043,7 +1057,7 @@ def build_glacial_paragon_model():
                 make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
                 make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.70),
                 make_geo_cube([-4.5, 23, -2.5], [9, 2, 5], collar_uvs, inflate=0.25),
-            ],
+            ] + glacial_extras,
         },
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38)]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},

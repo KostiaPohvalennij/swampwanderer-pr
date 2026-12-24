@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    "swampwanderer:goblin_slayer_t1_helmet",
+    "swampwanderer:goblin_slayer_t1_chestplate",
+    "swampwanderer:goblin_slayer_t1_leggings",
+    "swampwanderer:goblin_slayer_t1_boots",
+    "swampwanderer:goblin_slayer_t2_helmet",
+    "swampwanderer:goblin_slayer_t2_chestplate",
+    "swampwanderer:goblin_slayer_t2_leggings",
+    "swampwanderer:goblin_slayer_t2_boots",
+    "swampwanderer:goblin_slayer_t3_helmet",
+    "swampwanderer:goblin_slayer_t3_chestplate",
+    "swampwanderer:goblin_slayer_t3_leggings",
+    "swampwanderer:goblin_slayer_t3_boots",
+    "swampwanderer:ironclad_bastion_helmet",
+    "swampwanderer:ironclad_bastion_chestplate",
+    "swampwanderer:ironclad_bastion_leggings",
+    "swampwanderer:ironclad_bastion_boots",
+    "swampwanderer:dreadnought_paragon_helmet",
+    "swampwanderer:dreadnought_paragon_chestplate",
+    "swampwanderer:dreadnought_paragon_leggings",
+    "swampwanderer:dreadnought_paragon_boots"
+  ]
+}

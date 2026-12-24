@@ -105,6 +105,13 @@ public final class ReforgeHelper {
         if (item instanceof com.swampwanderer.item.ElementalEndgameArmorItem ee) {
             return ee.getTier().isTier2() ? ItemRarity.LEGENDARY : ItemRarity.EPIC;
         }
+        if (item instanceof com.swampwanderer.item.WarriorSubclassArmorItem ws) {
+            return switch (ws.getWarriorSet().reforgeTier()) {
+                case 1 -> ItemRarity.RARE;
+                case 3 -> ItemRarity.LEGENDARY;
+                default -> ItemRarity.EPIC;
+            };
+        }
         if ("swampwanderer".equals(id.getNamespace())) {
             return ItemRarity.LEGENDARY;
         }

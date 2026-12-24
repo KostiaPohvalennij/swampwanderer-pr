@@ -5,6 +5,8 @@ import com.swampwanderer.item.ArmorBalanceConfig;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem.ArmorRole;
 import com.swampwanderer.item.ElementalEndgameArmorItem;
+import com.swampwanderer.item.WarriorSubclassArmorItem;
+import com.swampwanderer.item.WarriorSubclassArmorItem.WarriorSet;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -74,10 +76,21 @@ public final class ArmorSetEvents {
 
     @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer player
-            && event.getNewDamage() > 0.0F
-            && ElementalEndgameArmorItem.getFullTier2Set(player) == ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON) {
-            ElementalEndgameArmorItem.triggerVenomNova(player);
+        if (event.getNewDamage() <= 0.0F) {
+            return;
+        }
+        if (event.getEntity() instanceof ServerPlayer victim) {
+            if (ElementalEndgameArmorItem.getFullTier2Set(victim) == ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON) {
+                ElementalEndgameArmorItem.triggerVenomNova(victim);
+            }
+            if (WarriorSubclassArmorItem.hasFullSet(victim, WarriorSet.DREADNOUGHT_PARAGON)) {
+                WarriorSubclassArmorItem.triggerTankBulwark(victim);
+            }
+        }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker
+            && event.getEntity() != attacker
+            && WarriorSubclassArmorItem.hasFullSet(attacker, WarriorSet.CRIMSON_PARAGON)) {
+            WarriorSubclassArmorItem.triggerBerserkBloodlust(attacker);
         }
     }
 }

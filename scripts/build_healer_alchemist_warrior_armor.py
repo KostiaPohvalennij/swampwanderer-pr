@@ -22,7 +22,9 @@ from build_electromancer_endgame_armor import (
     RAMP_LEATHER,
     ROOT,
     TextureSheet64,
+    build_caster_3d_extras,
     make_geo_cube,
+    paint_caster_micro_decor,
     render_model_preview,
     to_bbmodel_json,
     to_geckolib_json,
@@ -242,6 +244,9 @@ def build_dawnweaver_model():
     sheet.paint_beveled_trim(waist_side, RAMP_GOLD, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_GOLD, RAMP_PLUM[0], C_SUN_HI, emissive=True)
+    dawn_extras = build_caster_3d_extras(sheet, RAMP_GOLD, RAMP_PLUM, C_SUN_CORE, C_SUN_HI, emissive=True)
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {"name": "armorHead", "parent": "bipedHead", "pivot": [0, 24, 0], "cubes": [
@@ -252,7 +257,7 @@ def build_dawnweaver_model():
         {"name": "armorBody", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [
             make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
             make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.68),
-        ]},
+        ] + dawn_extras},
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38)]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
         {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": [make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.38), make_geo_cube([-8.2, 20.5, -2], [4, 4, 4], sh_uvs, inflate=0.52)]},
@@ -458,6 +463,9 @@ def build_celestial_paragon_model():
     sheet.paint_beveled_trim(waist_side, RAMP_GOLD, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_GOLD, RAMP_PLUM[0], C_SUN_CORE, emissive=True)
+    celestial_extras = build_caster_3d_extras(sheet, RAMP_GOLD, RAMP_PLUM, C_SUN_CORE, C_SUN_HI, emissive=True)
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {"name": "armorHead", "parent": "bipedHead", "pivot": [0, 24, 0], "cubes": [
@@ -473,7 +481,7 @@ def build_celestial_paragon_model():
             make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
             make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.70),
             make_geo_cube([-4.5, 23, -2.5], [9, 2, 5], collar_uvs, inflate=0.25),
-        ]},
+        ] + celestial_extras},
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38)]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
         {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": [make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.38), make_geo_cube([-8.2, 20.5, -2], [4, 4, 4], sh_uvs, inflate=0.55)]},
@@ -666,6 +674,9 @@ def build_alchemist_model(is_t2: bool):
     sheet.paint_beveled_trim(waist_side, RAMP_BRASS, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_BRASS, RAMP_MOSS[0], C_VENOM_HI, emissive=True)
+    alch_extras = build_caster_3d_extras(sheet, RAMP_BRASS, RAMP_LEATHER, C_VENOM_CORE, C_VENOM_HI, emissive=True, is_alchemist=True)
+
     head_cubes = [
         make_geo_cube([-4, 24, -4], [8, 8, 8], hood_uvs, inflate=0.62),
         make_geo_cube([-3.5, 29.2, 3.8], [7, 3, 3], tail_uvs, inflate=0.2),
@@ -674,7 +685,7 @@ def build_alchemist_model(is_t2: bool):
     body_cubes = [
         make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
         make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.68),
-    ]
+    ] + alch_extras
     left_boot_cubes = [make_geo_cube([0, 0, -2], [4, 5, 4], boot_uvs, inflate=0.72)]
     right_boot_cubes = [make_geo_cube([-4, 0, -2], [4, 5, 4], boot_uvs, inflate=0.72)]
 

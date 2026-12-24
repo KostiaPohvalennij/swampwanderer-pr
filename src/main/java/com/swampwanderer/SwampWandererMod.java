@@ -70,6 +70,7 @@ import com.swampwanderer.item.WayfarerWarriorArmorItem;
 import com.swampwanderer.item.SoulXpShardItem;
 import com.swampwanderer.item.TwinBogIronFangsItem;
 import com.swampwanderer.item.TwinBogIronFangsOffhandItem;
+import com.swampwanderer.item.WarriorSubclassArmorItem;
 import com.swampwanderer.reforge.RecombobulatorItem;
 import com.swampwanderer.reforge.ReforgeComponent;
 import com.swampwanderer.reforge.ReforgeSlotExpanderItem;
@@ -421,6 +422,20 @@ public class SwampWandererMod {
     public static final DeferredItem<ElementalEndgameArmorItem> PLAGUE_PARAGON_CHESTPLATE = ITEMS.register("plague_paragon_chestplate", () -> new ElementalEndgameArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.CHESTPLATE, ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON));
     public static final DeferredItem<ElementalEndgameArmorItem> PLAGUE_PARAGON_LEGGINGS = ITEMS.register("plague_paragon_leggings", () -> new ElementalEndgameArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.LEGGINGS, ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON));
     public static final DeferredItem<ElementalEndgameArmorItem> PLAGUE_PARAGON_BOOTS = ITEMS.register("plague_paragon_boots", () -> new ElementalEndgameArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.BOOTS, ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON));
+    public static final java.util.List<DeferredItem<WarriorSubclassArmorItem>> WARRIOR_SUBCLASS_ARMOR_ITEMS = registerWarriorSubclassArmorSets();
+
+    private static java.util.List<DeferredItem<WarriorSubclassArmorItem>> registerWarriorSubclassArmorSets() {
+        java.util.List<DeferredItem<WarriorSubclassArmorItem>> list = new java.util.ArrayList<>();
+        ArmorItem.Type[] types = {ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS};
+        String[] suffixes = {"helmet", "chestplate", "leggings", "boots"};
+        for (WarriorSubclassArmorItem.WarriorSet set : WarriorSubclassArmorItem.WarriorSet.values()) {
+            for (int i = 0; i < types.length; i++) {
+                final ArmorItem.Type type = types[i];
+                list.add(ITEMS.register(set.itemPrefix + "_" + suffixes[i], () -> new WarriorSubclassArmorItem(WAYFARER_WARRIOR_MATERIAL, type, set)));
+            }
+        }
+        return java.util.List.copyOf(list);
+    }
 
     private static java.util.List<DeferredItem<ElementalMageArmorItem>> registerElementalArmorSets() {
         java.util.List<DeferredItem<ElementalMageArmorItem>> list = new java.util.ArrayList<>();
@@ -575,6 +590,7 @@ public class SwampWandererMod {
             output.accept(PLAGUE_PARAGON_CHESTPLATE.get());
             output.accept(PLAGUE_PARAGON_LEGGINGS.get());
             output.accept(PLAGUE_PARAGON_BOOTS.get());
+            WARRIOR_SUBCLASS_ARMOR_ITEMS.forEach(item -> output.accept(item.get()));
             output.accept(SWAMP_ALLOY_INGOT.get());
             output.accept(CURSED_SWAMP_ROOTS.get());
             output.accept(NECROPOLIS_ASH.get());

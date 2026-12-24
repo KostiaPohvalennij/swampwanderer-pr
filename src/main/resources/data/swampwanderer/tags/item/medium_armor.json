@@ -4,6 +4,26 @@
     "swampwanderer:wayfarer_warrior_helmet",
     "swampwanderer:wayfarer_warrior_chestplate",
     "swampwanderer:wayfarer_warrior_leggings",
-    "swampwanderer:wayfarer_warrior_boots"
+    "swampwanderer:wayfarer_warrior_boots",
+    "swampwanderer:gladiator_t1_helmet",
+    "swampwanderer:gladiator_t1_chestplate",
+    "swampwanderer:gladiator_t1_leggings",
+    "swampwanderer:gladiator_t1_boots",
+    "swampwanderer:gladiator_t2_helmet",
+    "swampwanderer:gladiator_t2_chestplate",
+    "swampwanderer:gladiator_t2_leggings",
+    "swampwanderer:gladiator_t2_boots",
+    "swampwanderer:gladiator_t3_helmet",
+    "swampwanderer:gladiator_t3_chestplate",
+    "swampwanderer:gladiator_t3_leggings",
+    "swampwanderer:gladiator_t3_boots",
+    "swampwanderer:bloodsand_champion_helmet",
+    "swampwanderer:bloodsand_champion_chestplate",
+    "swampwanderer:bloodsand_champion_leggings",
+    "swampwanderer:bloodsand_champion_boots",
+    "swampwanderer:crimson_paragon_helmet",
+    "swampwanderer:crimson_paragon_chestplate",
+    "swampwanderer:crimson_paragon_leggings",
+    "swampwanderer:crimson_paragon_boots"
   ]
 }

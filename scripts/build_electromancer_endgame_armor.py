@@ -289,6 +289,84 @@ def make_geo_cube(origin, size, uvs_64, inflate=0.0, rotation=None, pivot=None):
     return cube
 
 
+def paint_caster_micro_decor(sheet: TextureSheet64, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, trim_ramp, accent_col, gem_col=None, emissive=False):
+    """Enriches 64x64 pixel-art detail on robes, belts, cuffs, pauldrons, and boots without painting over alpha cutouts."""
+    def set_opaque(rect, rx, ry, col, em=False):
+        x, y, w, h = rect
+        if 0 <= rx < w and 0 <= ry < h and sheet.base.getpixel((x + rx, y + ry))[3] > 0:
+            sheet.set_px(rect, rx, ry, col, emissive=em)
+
+    # Collar clasp & belt stitching rivets
+    fn = body_uvs["north"]
+    for rx in (1, 6):
+        set_opaque(fn, rx, 0, trim_ramp[0])
+        set_opaque(fn, rx, 8, trim_ramp[0])
+    for rx in (2, 5):
+        set_opaque(fn, rx, 9, RAMP_LEATHER[4])
+    if gem_col is not None:
+        set_opaque(fn, 3, 8, gem_col, em=emissive)
+
+    # Robe hem embroidery & studwork along opaque border columns/rows
+    cn, cs = coat_uvs["north"], coat_uvs["south"]
+    for ry in (2, 5, 8, 10):
+        for rx in (0, 7):
+            set_opaque(cn, rx, ry, accent_col)
+    for rx in (0, 2, 5, 7):
+        set_opaque(cn, rx, 11, trim_ramp[0])
+        set_opaque(cs, rx, 11, trim_ramp[0])
+    for f in ("east", "west"):
+        for rx in (0, 3):
+            set_opaque(coat_uvs[f], rx, 11, trim_ramp[0])
+            set_opaque(coat_uvs[f], rx, 9, accent_col)
+
+    # Cuff rune stitches, pauldron rivets, boot toe/strap studs
+    for f in ("north", "south", "east", "west"):
+        set_opaque(arm_uvs[f], 1, 7, trim_ramp[0])
+        set_opaque(arm_uvs[f], 2, 7, accent_col)
+        set_opaque(arm_uvs[f], 1, 10, trim_ramp[0])
+        set_opaque(sh_uvs[f], 1, 1, trim_ramp[0])
+        set_opaque(sh_uvs[f], 2, 1, trim_ramp[0])
+        set_opaque(boot_uvs[f], 1, 3, trim_ramp[0])
+        set_opaque(boot_uvs[f], 2, 3, trim_ramp[1])
+
+
+def build_caster_3d_extras(sheet: TextureSheet64, trim_ramp, pouch_ramp, gem_core, gem_hi, emissive=False, is_alchemist=False):
+    """Builds compact 3D chest amulet/brooch + hip grimoire pouch or twin potion vials fitting cleanly inside 64x64."""
+    amu_fb = sheet.alloc_rect(3, 2)
+    amu_side = sheet.alloc_rect(1, 2)
+    amu_cap = sheet.alloc_rect(3, 1)
+    sheet.shade_metal_plate(amu_fb, trim_ramp, rivets=False)
+    sheet.fill_face(amu_side, trim_ramp[3])
+    sheet.fill_face(amu_cap, trim_ramp[0])
+    sheet.set_px(amu_fb, 1, 0, gem_core, emissive=emissive)
+    sheet.set_px(amu_fb, 1, 1, gem_hi, emissive=emissive)
+    amu_uvs = {"up": amu_cap, "down": amu_cap, "north": amu_fb, "south": amu_fb, "east": amu_side, "west": amu_side}
+    cubes = [make_geo_cube([-1.5, 19.2, -2.65], [3.0, 2.2, 0.7], amu_uvs)]
+
+    if is_alchemist:
+        v_fb = sheet.alloc_rect(1, 3)
+        v_cap = sheet.alloc_rect(1, 1)
+        sheet.fill_face(v_cap, RAMP_BRASS[1])
+        sheet.set_px(v_fb, 0, 0, RAMP_BRASS[0])
+        sheet.set_px(v_fb, 0, 1, gem_core, emissive=emissive)
+        sheet.set_px(v_fb, 0, 2, gem_hi, emissive=emissive)
+        vial_uvs = {"up": v_cap, "down": v_cap, "north": v_fb, "south": v_fb, "east": v_fb, "west": v_fb}
+        cubes.append(make_geo_cube([-3.7, 11.4, -3.1], [1.2, 2.6, 1.0], vial_uvs))
+        cubes.append(make_geo_cube([2.5, 11.4, -3.1], [1.2, 2.6, 1.0], vial_uvs))
+    else:
+        pch_fb = sheet.alloc_rect(2, 3)
+        pch_side = sheet.alloc_rect(1, 3)
+        pch_cap = sheet.alloc_rect(2, 1)
+        sheet.shade_cloth_panel(pch_fb, pouch_ramp, folds=False, ao_top=True, ao_bottom=True)
+        sheet.paint_beveled_trim(pch_fb, trim_ramp, horizontal=True, pos=0, dark_ends=False)
+        sheet.set_px(pch_fb, 0, 1, trim_ramp[0])
+        sheet.fill_face(pch_side, pouch_ramp[3])
+        sheet.fill_face(pch_cap, trim_ramp[1])
+        pch_uvs = {"up": pch_cap, "down": pch_cap, "north": pch_fb, "south": pch_fb, "east": pch_side, "west": pch_side}
+        cubes.append(make_geo_cube([2.0, 11.2, -3.1], [2.0, 2.8, 0.9], pch_uvs))
+    return cubes
+
+
 def build_stormweaver_model():
     sheet = TextureSheet64()
 
@@ -501,6 +579,9 @@ def build_stormweaver_model():
     sheet.paint_beveled_trim(waist_side, RAMP_COPPER, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_COPPER, RAMP_BRASS[0], C_CYAN)
+    storm_extras = build_caster_3d_extras(sheet, RAMP_COPPER, RAMP_LEATHER, C_CYAN_CORE, C_CYAN, emissive=True)
+
     # Build exact Iron's Spells bone hierarchy (zero detached rotations)
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
@@ -524,7 +605,7 @@ def build_stormweaver_model():
             "cubes": [
                 make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
                 make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.68),
-            ],
+            ] + storm_extras,
         },
         {
             "name": "armorLeggingTorsoLayer",
@@ -860,6 +941,9 @@ def build_paragon_model():
     sheet.paint_beveled_trim(waist_side, RAMP_BRASS, horizontal=True, pos=0)
     waist_uvs = {"up": waist_cap, "down": waist_cap, "north": waist_fb, "south": waist_fb, "east": waist_side, "west": waist_side}
 
+    paint_caster_micro_decor(sheet, body_uvs, coat_uvs, arm_uvs, sh_uvs, boot_uvs, RAMP_BRASS, RAMP_COPPER[0], C_CYAN_CORE, emissive=True)
+    paragon_extras = build_caster_3d_extras(sheet, RAMP_BRASS, RAMP_LEATHER, C_CYAN_CORE, C_CYAN, emissive=True)
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {
@@ -886,7 +970,7 @@ def build_paragon_model():
                 make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
                 make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.70),
                 make_geo_cube([-4.5, 23, -2.5], [9, 2, 5], collar_uvs, inflate=0.25),
-            ],
+            ] + paragon_extras,
         },
         {
             "name": "armorLeggingTorsoLayer",
