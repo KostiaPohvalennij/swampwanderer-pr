@@ -1,60 +1,56 @@
 ---
 name: build-and-deploy
 description: >-
-  Compiles SwampWanderer Java 21 sources with compile-time AccessTransformers, packages the NeoForge 1.21.1 JAR,
-  verifies all 128x128 GeckoLib textures/UVs/JSONs before deployment, deploys to PrismLauncher and vst_modpack (3).zip,
-  and verifies SHA-256 parity. Use when compiling Java code, validating the packaged JAR, or deploying to the modpack.
-  Don't use for 3D modeling, UV texture painting, or .bbmodel export without building the JAR (use the
-  geckolib-blockbench-pipeline skill instead), and don't use for general Minecraft gameplay questions or editing
-  third-party mod JARs.
+  Compile the SwampWanderer NeoForge 1.21.1 mod JAR, verify modpack and asset integrity,
+  and deploy to PrismLauncher, staging archives, or distribution ZIPs. Supports both the Gradle
+  workflow (vst workspace) and the direct javac workflow (scripts/build_all.py).
+  Don't use for 3D modeling or .bbmodel export without building (use geckolib-blockbench-pipeline instead).
 ---
 
 # Build & Deploy Workflow (`swampwanderer`)
 
-Use this skill whenever compiling `src/main/java/`, validating `src/main/resources/`, or deploying the packaged NeoForge `1.21.1` mod JAR.
+Проєкт підтримує **два рівноправні профілі збірки** (обидва на **Java 21**, **Minecraft 1.21.1**, **NeoForge 21.1.268+**, **GeckoLib 4.9.6**).
 
-## Black-Box CLI Execution
+---
 
-Treat the pipeline scripts in `scripts/` as black-box tools — run `--help` first rather than reading their full Python source into context:
+## Профіль 1: Gradle + `vst` Modpack (основний для `vst`)
+
+1. **Компіляція JAR** (у `swampwanderer_neoforge/`):
+   ```powershell
+   .\gradlew.bat build --no-daemon
+   ```
+   Артефакт: `swampwanderer_neoforge\build\libs\swampwanderer-neoforge-1.21.1-1.0.0.jar`.
+
+2. **Деплой у 4 обов'язкові шляхи** (перейменований як `swampwanderer-1.0.0.jar`):
+   - `PrismLauncher\instances\Suffering on Vodni\minecraft\mods\swampwanderer-1.0.0.jar`
+   - `staging\client\mods\swampwanderer-1.0.0.jar`
+   - `staging\server\mods\swampwanderer-1.0.0.jar`
+   - `mods_cache\swampwanderer-1.0.0.jar`
+
+3. **Верифікація модпаку** (з кореня `vst`):
+   ```powershell
+   py scripts/verify_pack.py
+   ```
+   Очікуваний результат: `ALL VERIFICATION CHECKS PASSED.` (`errors=0`, `duplicates=0`, `missing_deps=0`, `invalid=0`).
+
+4. **Перепакування архівів (за потреби):** `python scripts/build_pack.py` → `dist/vst-client-universal.zip`, `dist/vst-server-universal.zip`.
+
+---
+
+## Профіль 2: Прямий `javac` (`scripts/build_all.py`, локальні шляхи в `scripts/project_config.json`)
+
+Використовуй лише якщо працюєш у середовищі без Gradle (напр. профіль Макса).
 
 ```powershell
 python scripts/build_all.py --help
+python scripts/build_all.py --skip-zip
+python scripts/build_all.py --verify-only
 ```
 
-### Common Commands (Windows PowerShell 5.1 — separate commands with `;`, never `&&`)
-
-1. **Fast local build, pre-deploy check, and PrismLauncher deploy (skipping large ZIP rewrite):**
-   ```powershell
-   python scripts/build_all.py --skip-zip
-   ```
-2. **Full release build, pre-deploy check, PrismLauncher + distribution ZIP deploy, and SHA-256 parity check:**
-   ```powershell
-   python scripts/build_all.py
-   ```
-3. **Verify existing JAR and synced targets without recompiling:**
-   ```powershell
-   python scripts/build_all.py --verify-only
-   ```
-
-*(Note: Epic Fight dual-blade animations are ported from the boss rig; `generate_twin_fangs_anims.py` is blocked both in CLI and via `PreToolUse` hook unless `--force` is explicitly passed after user confirmation.)*
-
-## Success Criteria
-
-Verify all four checkpoints in command output (and `build/logs/build.log` if diagnosing):
-1. `JAVAC_EXIT: 0` (`build_refactor.py` applies `META-INF/accesstransformer.cfg` into `build/at_classes` for compile-time visibility).
-2. Pre-deploy `OK JAR ... -> sha256=..., geos=6` (`verify_128_jar.py --jar-only` passes before any target is touched).
-3. `Synced -> ...` across configured PrismLauncher targets (and `.bak` + `Synced ZIP -> ...` when `--skip-zip` is omitted).
-4. Post-deploy `OK JAR` with identical SHA-256 hash across root JAR, PrismLauncher, and ZIP entry.
-
-## Decision Tree & Error Recovery
-
-| Exit Code | Failure Stage | Action |
+| Exit Code | Етап | Дія |
 | :--- | :--- | :--- |
-| **`1`** (`EXIT_COMPILE_ERROR`) | `javac` or classpath / AT setup | Inspect `stderr` or `build/logs/build.log`. Fix Java syntax/type error in `src/main/java/` or missing JAR path in `scripts/javac_classpath.txt`. Deployment was not started. |
-| **`2`** (`EXIT_VERIFY_ERROR`) | `verify_128_jar.py` or `hooks.json` schema | Inspect `stderr`: fix UV out of `[0, 128]`, non-`128×128` PNG, UTF-8 BOM (`EF BB BF`), invalid JSON, or missing required class. Deployment was blocked before touching PrismLauncher. |
-| **`3`** (`EXIT_DEPLOY_ERROR`) | Packaging or target copy / ZIP sync | Close running Minecraft/PrismLauncher file locks and retry, or restore `vst_modpack (3).zip` from `vst_modpack (3).zip.bak`. |
+| **`1`** | `javac` / AT setup | Перевір `stderr` і `build/logs/build.log`, виправ помилки Java або `scripts/javac_classpath.txt`. |
+| **`2`** | Верифікація | Перевір UV в межах `[0, texture_width]` × `[0, texture_height]`, валідність JSON та відсутність UTF-8 BOM. |
+| **`3`** | Деплой | Закрий запущений Minecraft / PrismLauncher (файловий лок) і повтори. |
 
-## References (Read on Demand)
-
-- Deployment paths, PrismLauncher modpack dependencies, and compile-time AT layout: [deploy-targets.md](./references/deploy-targets.md)
-- Detailed exit codes, log file locations (`build/logs/`), and recovery runbook: [error-codes.md](./references/error-codes.md)
+*(Нагадування PowerShell 5.1: розділяй команди `;`, ніколи `&&` / `||`, не використовуй `Set-Content`/`Out-File -Encoding UTF8`.)*
