@@ -602,5 +602,12 @@
   "screen.swampwanderer.settings.proc_bar": "Proc & Cooldown Bar: %s",
   "screen.swampwanderer.settings.key_hints": "Weapon Key Hints: %s",
   "screen.swampwanderer.settings.screen_flash": "Combat Screen Flash: %s",
-  "screen.swampwanderer.settings.open_editor": "Edit HUD Positions (Drag & Drop)"
+  "screen.swampwanderer.settings.open_editor": "Edit HUD Positions (Drag & Drop)",
+  "entity.swampwanderer.shadow_assassin": "Shadow Assassin",
+  "item.swampwanderer.shadow_assassin_spawn_egg": "Shadow Assassin Spawn Egg",
+  "item.swampwanderer.shadow_tanto": "Shadow Twin Tanto",
+  "tooltip.swampwanderer.shadow_tanto.dual_wield": "Dual shadow blades",
+  "tooltip.swampwanderer.shadow_tanto.blind_spot": "• Right-Click «Blind Spot»: smoke aggro drop, invisibility (3s) & Speed II",
+  "tooltip.swampwanderer.shadow_tanto.ambush": "• First strike after smoke: +25% damage",
+  "message.swampwanderer.shadow_tanto.no_mana": "Not enough mana for Blind Spot!"
 }

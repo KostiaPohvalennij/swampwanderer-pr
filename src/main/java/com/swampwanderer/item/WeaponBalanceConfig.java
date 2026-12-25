@@ -77,6 +77,16 @@ public final class WeaponBalanceConfig {
     public double hiveCrookManaRegen = 0.15;
     public double hiveCrookCooldownReduction = 0.10;
 
+    // Shadow Twin Tanto (Shadow Assassin miniboss weapon)
+    public double shadowTantoDamage = 12.0;
+    public double shadowTantoAttackSpeed = 2.1;
+    public double shadowTantoBlindSpotManaCost = 20.0;
+    public int shadowTantoBlindSpotCooldownTicks = 240;
+    public int shadowTantoSmokeDurationTicks = 60;
+    public int shadowTantoSpeedDurationTicks = 80;
+    public int shadowTantoAmbushWindowTicks = 100;
+    public double shadowTantoAmbushBonusPct = 0.25;
+
     public static synchronized WeaponBalanceConfig get() {
         if (INSTANCE == null) {
             INSTANCE = loadOrCreate();

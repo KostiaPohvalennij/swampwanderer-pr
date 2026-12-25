@@ -99,6 +99,31 @@ public final class ThreatSystem {
         table.put(tank.getUUID(), max + ccfg.tauntInstantThreatBonus);
     }
 
+    public static void clearPlayerThreat(ServerPlayer player, double radius) {
+        if (player == null || !player.isAlive() || !(player.level() instanceof ServerLevel)) {
+            return;
+        }
+        UUID pid = player.getUUID();
+        List<Mob> nearby = player.level().getEntitiesOfClass(
+            Mob.class,
+            player.getBoundingBox().inflate(radius),
+            m -> m.isAlive() && m instanceof Enemy
+        );
+        for (Mob mob : nearby) {
+            Map<UUID, Double> table = THREAT.get(mob.getUUID());
+            if (table != null) {
+                table.remove(pid);
+                if (table.isEmpty()) {
+                    THREAT.remove(mob.getUUID());
+                }
+            }
+            if (mob.getTarget() != null && pid.equals(mob.getTarget().getUUID()) && !ClassActiveSkillsHandler.isMobTaunted(mob.getUUID())) {
+                mob.setTarget(null);
+                mob.setLastHurtByMob(null);
+            }
+        }
+    }
+
     private static void addThreat(UUID mobId, UUID playerId, double delta) {
         if (delta <= 0.01) {
             return;

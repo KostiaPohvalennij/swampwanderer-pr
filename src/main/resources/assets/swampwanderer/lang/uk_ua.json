@@ -602,5 +602,12 @@
   "screen.swampwanderer.settings.proc_bar": "Панель проків і КД: %s",
   "screen.swampwanderer.settings.key_hints": "Підказки клавіш зброї: %s",
   "screen.swampwanderer.settings.screen_flash": "Спалахи екрана в бою: %s",
-  "screen.swampwanderer.settings.open_editor": "Позиції HUD (Drag & Drop)"
+  "screen.swampwanderer.settings.open_editor": "Позиції HUD (Drag & Drop)",
+  "entity.swampwanderer.shadow_assassin": "Тіньовий Асасин",
+  "item.swampwanderer.shadow_assassin_spawn_egg": "Яйце виклику Тіньового Асасина",
+  "item.swampwanderer.shadow_tanto": "Парне Тіньове Танто",
+  "tooltip.swampwanderer.shadow_tanto.dual_wield": "Парні тіньові клинки",
+  "tooltip.swampwanderer.shadow_tanto.blind_spot": "• ПКМ «Сліпа зона»: дим, скид агро, невидимість (3 с) і Швидкість II",
+  "tooltip.swampwanderer.shadow_tanto.ambush": "• Перший удар після диму: +25% шкоди",
+  "message.swampwanderer.shadow_tanto.no_mana": "Недостатньо мани для «Сліпої зони»!"
 }

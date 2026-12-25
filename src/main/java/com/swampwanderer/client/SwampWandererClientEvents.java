@@ -23,6 +23,7 @@ public final class SwampWandererClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer((EntityType) SwampWandererMod.FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.SHADOW_ASSASSIN.get(), ShadowAssassinRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.TOXIC_GLOB.get(), ctx -> new SimpleProjectileRenderer(ctx, 4880940, 0.45f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.PETAL_PROJECTILE.get(), ctx -> new SimpleProjectileRenderer(ctx, 9388633, 0.3f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.ROOT_LASH.get(), ctx -> new SimpleProjectileRenderer(ctx, 2373148, 0.4f));
@@ -113,6 +114,10 @@ public final class SwampWandererClientEvents {
                     e.addItemRenderer(
                         net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "hive_crook"),
                         RenderHiveCrook::new
+                    );
+                    e.addItemRenderer(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "shadow_tanto"),
+                        RenderShadowTanto::new
                     );
                 });
             }

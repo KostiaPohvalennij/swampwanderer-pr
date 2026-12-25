@@ -82,10 +82,12 @@ public class WeaponPositionDevScreen extends Screen {
         weapons.add(new WeaponEntry("chimera_yamato", "Ямато Хімери", new ItemStack(SwampWandererMod.CHIMERA_YAMATO.get())));
         weapons.add(new WeaponEntry("bloodsand_bastion", "Бастіон Пісків", new ItemStack(SwampWandererMod.BLOODSAND_BASTION.get())));
         weapons.add(new WeaponEntry("hive_crook", "Посох Вулика", new ItemStack(SwampWandererMod.HIVE_CROOK.get())));
+        weapons.add(new WeaponEntry("shadow_tanto", "Тіньове Танто", new ItemStack(SwampWandererMod.SHADOW_TANTO.get())));
     }
 
     private boolean isTwinFangsSelected() {
-        return "twin_bog_iron_fangs".equals(weapons.get(selectedWeaponIdx).id());
+        String id = weapons.get(selectedWeaponIdx).id();
+        return "twin_bog_iron_fangs".equals(id) || "shadow_tanto".equals(id);
     }
 
     @Override
@@ -177,7 +179,7 @@ public class WeaponPositionDevScreen extends Screen {
         if (!isTwinFangsSelected()) {
             return;
         }
-        WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs");
+        WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon(weapons.get(selectedWeaponIdx).id());
         WeaponTransformConfig.HandTransform src = editRightHand ? pair.rightHand : pair.leftHand;
         WeaponTransformConfig.HandTransform dst = editRightHand ? pair.leftHand : pair.rightHand;
         dst.posX = -src.posX;
@@ -390,7 +392,7 @@ public class WeaponPositionDevScreen extends Screen {
                 p.setItemSlot(EquipmentSlot.MAINHAND, editRightHand ? preview : ItemStack.EMPTY);
                 p.setItemSlot(EquipmentSlot.OFFHAND, editRightHand ? ItemStack.EMPTY : preview);
             } else {
-                p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(SwampWandererMod.TWIN_BOG_IRON_FANGS.get()));
+                p.setItemSlot(EquipmentSlot.MAINHAND, weapons.get(selectedWeaponIdx).stack().copy());
                 p.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
             }
             InventoryScreen.renderEntityInInventory(

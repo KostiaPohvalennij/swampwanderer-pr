@@ -98,6 +98,10 @@ public final class WeaponTransformConfig {
             new HandTransform(0.0f, 0.06f, 0.10f, -36.0f, 180.0f, 0.0f, 1.0f),
             new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
         ));
+        map.put("shadow_tanto", new WeaponPairTransform(
+            new HandTransform(0.0f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f),
+            new HandTransform(0.0f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f)
+        ));
         return map;
     }
 

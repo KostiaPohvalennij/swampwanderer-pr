@@ -97,6 +97,7 @@ public class SwampDevConfigScreen extends Screen {
         weaponItems.add(new WeaponItem("chimera_yamato", "Ямато Хімери", SwampWandererMod.CHIMERA_YAMATO));
         weaponItems.add(new WeaponItem("bloodsand_bastion", "Бастіон Пісків", SwampWandererMod.BLOODSAND_BASTION));
         weaponItems.add(new WeaponItem("hive_crook", "Посох Вулика", SwampWandererMod.HIVE_CROOK));
+        weaponItems.add(new WeaponItem("shadow_tanto", "Тіньове Танто", SwampWandererMod.SHADOW_TANTO));
 
         armorItems.add(new ArmorItemEntry("apprentice_mage", "Учень-Маг (Старт)", () -> ArmorBalanceConfig.get().apprenticeMage,
             SwampWandererMod.APPRENTICE_MAGE_HELMET, SwampWandererMod.APPRENTICE_MAGE_CHESTPLATE,
@@ -279,6 +280,7 @@ public class SwampDevConfigScreen extends Screen {
         if ("chimera_yamato".equals(id)) return 4;
         if ("bloodsand_bastion".equals(id)) return 5;
         if ("hive_crook".equals(id)) return 7;
+        if ("shadow_tanto".equals(id)) return 8;
         return 6;
     }
 
@@ -323,6 +325,15 @@ public class SwampDevConfigScreen extends Screen {
             y = addNumField("Макс. мана (+)", x, y, w, minY, maxY, wc.hiveCrookMaxMana, v -> wc.hiveCrookMaxMana = v);
             y = addNumField("Реген мани", x, y, w, minY, maxY, wc.hiveCrookManaRegen, v -> wc.hiveCrookManaRegen = v);
             addNumField("Зменш. КД", x, y, w, minY, maxY, wc.hiveCrookCooldownReduction, v -> wc.hiveCrookCooldownReduction = v);
+        } else if ("shadow_tanto".equals(id)) {
+            y = addNumField("Урон танто", x, y, w, minY, maxY, wc.shadowTantoDamage, v -> wc.shadowTantoDamage = v);
+            y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.shadowTantoAttackSpeed, v -> wc.shadowTantoAttackSpeed = v);
+            y = addNumField("Мана «Сліпої»", x, y, w, minY, maxY, wc.shadowTantoBlindSpotManaCost, v -> wc.shadowTantoBlindSpotManaCost = v);
+            y = addNumField("КД (тіки)", x, y, w, minY, maxY, wc.shadowTantoBlindSpotCooldownTicks, v -> wc.shadowTantoBlindSpotCooldownTicks = (int) Math.max(0, Math.round(v)));
+            y = addNumField("Дим (тіки)", x, y, w, minY, maxY, wc.shadowTantoSmokeDurationTicks, v -> wc.shadowTantoSmokeDurationTicks = (int) Math.max(0, Math.round(v)));
+            y = addNumField("Швидк. (тіки)", x, y, w, minY, maxY, wc.shadowTantoSpeedDurationTicks, v -> wc.shadowTantoSpeedDurationTicks = (int) Math.max(0, Math.round(v)));
+            y = addNumField("Вікно (тіки)", x, y, w, minY, maxY, wc.shadowTantoAmbushWindowTicks, v -> wc.shadowTantoAmbushWindowTicks = (int) Math.max(0, Math.round(v)));
+            addNumField("Бонус засідки", x, y, w, minY, maxY, wc.shadowTantoAmbushBonusPct, v -> wc.shadowTantoAmbushBonusPct = Math.max(0.0, v));
         } else {
             y = addNumField("Урон ікл", x, y, w, minY, maxY, wc.twinFangsDamage, v -> wc.twinFangsDamage = v);
             y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.twinFangsAttackSpeed, v -> wc.twinFangsAttackSpeed = v);

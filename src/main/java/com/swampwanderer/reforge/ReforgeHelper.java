@@ -112,6 +112,9 @@ public final class ReforgeHelper {
                 default -> ItemRarity.EPIC;
             };
         }
+        if (item instanceof com.swampwanderer.item.ShadowTantoItem) {
+            return ItemRarity.EPIC;
+        }
         if ("swampwanderer".equals(id.getNamespace())) {
             return ItemRarity.LEGENDARY;
         }
