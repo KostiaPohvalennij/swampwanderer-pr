@@ -171,6 +171,12 @@ public class WarriorSubclassArmorItem extends ArmorItem implements GeoItem {
         public int reforgeTier() {
             return reforgeTier;
         }
+
+        public boolean isGladiator() {
+            return this == GLADIATOR_T1
+                || this == GLADIATOR_T2
+                || this == GLADIATOR_T3;
+        }
     }
 
     private static final String NBT_BULWARK_CD = "swampwanderer_tank_bulwark_cd";

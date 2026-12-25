@@ -46,7 +46,7 @@ import java.util.function.Consumer;
  */
 public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
     private static final ResourceLocation SHARED_GEO =
-        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/shadowwalker_armor.geo.json");
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/shadowwalker_fixed.geo.json");
     private static final ResourceLocation TEX_T1 =
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/blight_shroud_t1.png");
     private static final ResourceLocation TEX_T2 =

@@ -39,7 +39,7 @@ import java.util.function.Consumer;
  */
 public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
     private static final ResourceLocation SHADOWWALKER_GEO =
-        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/shadowwalker_armor.geo.json");
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/shadowwalker_fixed.geo.json");
     private static final ResourceLocation SHADOWWALKER_TEX =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/shadowwalker.png");
     private static final ResourceLocation SHADOWWALKER_ANIM =

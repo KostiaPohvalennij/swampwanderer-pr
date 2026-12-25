@@ -440,10 +440,28 @@ def build_stormweaver_model():
     sheet.set_px(hat_t1_uvs["north"], 4, 3, C_CYAN_MID, emissive=True)
     sheet.apply_cyan_rimlight(hat_t1_uvs["north"], ((4, 1), (4, 2), (4, 3)))
 
-    hat_t2_uvs = alloc_hat_tier(7, 3)
-    hat_t3_uvs = alloc_hat_tier(5, 3)
-    hat_t4_uvs = alloc_hat_tier(3, 3)
-    sheet.set_px(hat_t4_uvs["north"], 1, 0, RAMP_INDIGO[0])
+    hat_spire_cap = sheet.alloc_rect(5, 5)
+    hat_spire_front = sheet.alloc_rect(5, 8)
+    hat_spire_side = sheet.alloc_rect(5, 8)
+    sheet.shade_cloth_panel(hat_spire_cap, RAMP_INDIGO, folds=False, ao_top=False)
+    sheet.shade_cloth_panel(hat_spire_front, RAMP_INDIGO, folds=True, ao_top=True, ao_bottom=False)
+    sheet.shade_cloth_panel(hat_spire_side, RAMP_INDIGO, folds=True, ao_top=True, ao_bottom=False)
+    sheet.paint_beveled_trim(hat_spire_front, RAMP_COPPER, horizontal=True, pos=7, dark_ends=True)
+    sheet.paint_beveled_trim(hat_spire_side, RAMP_COPPER, horizontal=True, pos=7, dark_ends=True)
+    # Glowing cyan lightning rune stripe up the front of the tilted spire
+    for ry, col in ((2, C_CYAN), (3, C_CYAN_CORE), (4, C_CYAN), (5, C_CYAN_MID)):
+        sheet.set_px(hat_spire_front, 2, ry, col, emissive=True)
+    sheet.apply_cyan_rimlight(hat_spire_front, ((2, 2), (2, 3), (2, 4), (2, 5)))
+    hat_spire_uvs = {"up": hat_spire_cap, "down": hat_spire_cap, "north": hat_spire_front, "south": hat_spire_side, "east": hat_spire_side, "west": hat_spire_side}
+
+    hat_tip_cap = sheet.alloc_rect(3, 3)
+    hat_tip_side = sheet.alloc_rect(3, 4)
+    sheet.shade_cloth_panel(hat_tip_cap, RAMP_INDIGO, folds=False, ao_top=False)
+    sheet.set_px(hat_tip_cap, 1, 1, RAMP_COPPER[0])
+    sheet.shade_cloth_panel(hat_tip_side, RAMP_INDIGO, folds=True, ao_top=True, ao_bottom=False)
+    sheet.set_px(hat_tip_side, 1, 0, RAMP_INDIGO[0])
+    sheet.set_px(hat_tip_side, 1, 1, C_CYAN_MID, emissive=True)
+    hat_tip_uvs = {"up": hat_tip_cap, "down": hat_tip_cap, "north": hat_tip_side, "south": hat_tip_side, "east": hat_tip_side, "west": hat_tip_side}
 
     # --- 2. BODY TUNIC & BELT (8 x 12 x 4) ---
     body_uvs = sheet.alloc_box(8, 12, 4)
@@ -475,12 +493,16 @@ def build_stormweaver_model():
     sheet.set_px(fn, 4, 9, RAMP_BRASS[4])
     fs = body_uvs["south"]
     sheet.paint_beveled_trim(fs, RAMP_COPPER, horizontal=True, pos=0, start=2, end=6)
-    for ry in (2, 4, 6):
-        sheet.set_px(fs, 2, ry, RAMP_COPPER[1])
-        sheet.set_px(fs, 5, ry, RAMP_COPPER[1])
-    for ry in (3, 5):
-        sheet.set_px(fs, 1, ry, RAMP_COPPER[3])
-        sheet.set_px(fs, 6, ry, RAMP_COPPER[3])
+    # Glowing cyan lightning rune sigil visible through coat's open back window (cols 1..6, rows 0..7)
+    for rx, ry, col in (
+        (3, 2, C_CYAN), (4, 2, C_CYAN_CORE),
+        (2, 3, C_CYAN_MID), (3, 3, C_CYAN_CORE), (5, 3, C_CYAN_MID),
+        (3, 4, C_CYAN_CORE), (4, 4, C_CYAN_CORE),
+        (2, 5, C_CYAN_MID), (4, 5, C_CYAN_CORE), (5, 5, C_CYAN_MID),
+        (3, 6, C_CYAN_MID), (4, 6, C_CYAN),
+    ):
+        sheet.set_px(fs, rx, ry, col, emissive=True)
+    sheet.apply_cyan_rimlight(fs, ((3, 2), (4, 2), (3, 3), (3, 4), (4, 4), (4, 5), (4, 6)))
     sheet.hline(fs, 7, RAMP_INDIGO[4])
     sheet.hline(fs, 8, RAMP_LEATHER[2])
     sheet.hline(fs, 9, RAMP_LEATHER[4])
@@ -590,11 +612,10 @@ def build_stormweaver_model():
             "parent": "bipedHead",
             "pivot": [0, 24, 0],
             "cubes": [
-                make_geo_cube([-7.5, 29, -7.5], [15, 1, 15], brim_uvs, inflate=0.0),
-                make_geo_cube([-4.5, 29.8, -4.5], [9, 3.5, 9], hat_t1_uvs, inflate=0.1),
-                make_geo_cube([-3.5, 33.3, -3.5], [7, 3.0, 7], hat_t2_uvs, inflate=0.0),
-                make_geo_cube([-2.5, 36.3, -2.0], [5, 3.0, 5], hat_t3_uvs, inflate=0.0),
-                make_geo_cube([-1.5, 39.3, -0.5], [3, 2.5, 3], hat_t4_uvs, inflate=0.0),
+                make_geo_cube([-8.0, 29.0, -8.0], [16, 1, 16], brim_uvs, rotation=[5, 0, 0], pivot=[0, 29.6, 0]),
+                make_geo_cube([-4.75, 29.25, -4.75], [9.5, 4.75, 9.5], hat_t1_uvs),
+                make_geo_cube([-2.6, 33.4, -2.6], [5.2, 7.6, 5.2], hat_spire_uvs, rotation=[-17.5, 0, 0], pivot=[0, 33.4, -2.0]),
+                make_geo_cube([-1.4, 39.6, 0.7], [2.8, 3.6, 2.8], hat_tip_uvs, rotation=[-32, 0, 0], pivot=[0, 39.6, 2.1]),
             ],
         },
         {"name": "bipedBody", "pivot": [0, 24, 0]},
@@ -612,7 +633,7 @@ def build_stormweaver_model():
             "parent": "bipedBody",
             "pivot": [0, 24, 0],
             "cubes": [
-                make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38),
+                make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.44),
             ],
         },
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
@@ -621,7 +642,7 @@ def build_stormweaver_model():
             "parent": "bipedRightArm",
             "pivot": [-5, 22, 0],
             "cubes": [
-                make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.38),
+                make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.46),
                 make_geo_cube([-8.2, 20.5, -2], [4, 4, 4], sh_uvs, inflate=0.52),
             ],
         },
@@ -631,7 +652,7 @@ def build_stormweaver_model():
             "parent": "bipedLeftArm",
             "pivot": [5, 22, 0],
             "cubes": [
-                make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.38),
+                make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.46),
                 make_geo_cube([4.2, 20.5, -2], [4, 4, 4], sh_uvs, inflate=0.52),
             ],
         },
@@ -641,7 +662,7 @@ def build_stormweaver_model():
             "parent": "bipedLeftLeg",
             "pivot": [2, 12, 0],
             "cubes": [
-                make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+                make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
             ],
         },
         {
@@ -658,7 +679,7 @@ def build_stormweaver_model():
             "parent": "bipedRightLeg",
             "pivot": [-2, 12, 0],
             "cubes": [
-                make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+                make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
             ],
         },
         {
@@ -735,29 +756,52 @@ def build_paragon_model():
         "west": hat_low_side,
     }
 
-    hat_top_cap = sheet.alloc_rect(8, 8)
-    hat_top_front = sheet.alloc_rect(8, 5)
-    hat_top_side = sheet.alloc_rect(8, 5)
-    sheet.shade_metal_plate(hat_top_cap, RAMP_IRON, rivets=True)
-    sheet.border_rect(hat_top_cap, RAMP_BRASS[3])
-    sheet.paint_beveled_trim(hat_top_cap, RAMP_BRASS, horizontal=True, pos=0)
-    sheet.paint_beveled_trim(hat_top_cap, RAMP_BRASS, horizontal=True, pos=7)
-    sheet.shade_cloth_panel(hat_top_front, RAMP_GRAPHITE, folds=True, ao_top=False, ao_bottom=True)
-    sheet.shade_cloth_panel(hat_top_side, RAMP_GRAPHITE, folds=True, ao_top=False, ao_bottom=True)
-    sheet.paint_beveled_trim(hat_top_front, RAMP_BRASS, horizontal=True, pos=0)
-    sheet.paint_beveled_trim(hat_top_side, RAMP_BRASS, horizontal=True, pos=0)
-    sheet.paint_beveled_trim(hat_top_front, RAMP_BRASS, horizontal=False, pos=1, start=1, end=5)
-    sheet.paint_beveled_trim(hat_top_front, RAMP_BRASS, horizontal=False, pos=6, start=1, end=5)
-    sheet.paint_beveled_trim(hat_top_side, RAMP_COPPER, horizontal=False, pos=1, start=1, end=5)
-    sheet.paint_beveled_trim(hat_top_side, RAMP_COPPER, horizontal=False, pos=6, start=1, end=5)
-    hat_top_uvs = {
-        "up": hat_top_cap,
-        "down": hat_top_cap,
-        "north": hat_top_front,
-        "south": hat_top_side,
-        "east": hat_top_side,
-        "west": hat_top_side,
-    }
+    # Tall pointed Iron's Spellbooks-style wizard spire + curved tip (replaces flat top-hat)
+    hat_spire_cap = sheet.alloc_rect(6, 6)
+    hat_spire_front = sheet.alloc_rect(6, 8)
+    hat_spire_side = sheet.alloc_rect(6, 8)
+    sheet.shade_cloth_panel(hat_spire_cap, RAMP_GRAPHITE, folds=False, ao_top=False)
+    sheet.shade_cloth_panel(hat_spire_front, RAMP_GRAPHITE, folds=True, ao_top=False, ao_bottom=True)
+    sheet.shade_cloth_panel(hat_spire_side, RAMP_GRAPHITE, folds=True, ao_top=False, ao_bottom=True)
+    sheet.paint_beveled_trim(hat_spire_front, RAMP_BRASS, horizontal=True, pos=7)
+    sheet.paint_beveled_trim(hat_spire_side, RAMP_BRASS, horizontal=True, pos=7)
+    sheet.paint_beveled_trim(hat_spire_front, RAMP_BRASS, horizontal=False, pos=0, start=0, end=7)
+    sheet.paint_beveled_trim(hat_spire_front, RAMP_BRASS, horizontal=False, pos=5, start=0, end=7)
+    sheet.paint_beveled_trim(hat_spire_side, RAMP_COPPER, horizontal=False, pos=0, start=0, end=7)
+    sheet.paint_beveled_trim(hat_spire_side, RAMP_COPPER, horizontal=False, pos=5, start=0, end=7)
+    for ry, col in ((1, C_CYAN_MID), (2, C_CYAN), (3, C_CYAN_CORE), (4, C_CYAN_CORE), (5, C_CYAN)):
+        sheet.set_px(hat_spire_front, 2, ry, col, emissive=True)
+        sheet.set_px(hat_spire_front, 3, ry, C_CYAN if ry != 3 else C_CYAN_CORE, emissive=True)
+    sheet.apply_cyan_rimlight(hat_spire_front, ((2, 2), (3, 2), (2, 3), (3, 3), (2, 4), (3, 4)))
+    hat_spire_uvs = {"up": hat_spire_cap, "down": hat_spire_cap, "north": hat_spire_front, "south": hat_spire_side, "east": hat_spire_side, "west": hat_spire_side}
+
+    hat_tip_cap = sheet.alloc_rect(3, 3)
+    hat_tip_side = sheet.alloc_rect(3, 4)
+    sheet.fill_face(hat_tip_cap, RAMP_BRASS[0])
+    sheet.shade_cloth_panel(hat_tip_side, RAMP_GRAPHITE, folds=True, ao_top=False, ao_bottom=True)
+    sheet.paint_beveled_trim(hat_tip_side, RAMP_BRASS, horizontal=True, pos=0)
+    sheet.set_px(hat_tip_side, 1, 1, C_CYAN_CORE, emissive=True)
+    sheet.set_px(hat_tip_side, 1, 2, C_CYAN, emissive=True)
+    hat_tip_uvs = {"up": hat_tip_cap, "down": hat_tip_cap, "north": hat_tip_side, "south": hat_tip_side, "east": hat_tip_side, "west": hat_tip_side}
+
+    # Flat 2D high-res glowing cyan diamond rune decal (only south face visible, zero 3D box edges)
+    sig_fb = sheet.alloc_rect(8, 8)
+    sig_empty = sheet.alloc_rect(1, 1)
+    sheet.fill_face(sig_empty, C_TRANSPARENT)
+    for sy in range(8):
+        for sx in range(8):
+            dist = abs(sx - 3.5) + abs(sy - 3.5)
+            if dist > 4.6:
+                sheet.set_px(sig_fb, sx, sy, C_TRANSPARENT)
+            elif dist >= 3.2:
+                sheet.set_px(sig_fb, sx, sy, RAMP_BRASS[0] if sy < 4 else RAMP_BRASS[2])
+            elif dist >= 2.0:
+                sheet.set_px(sig_fb, sx, sy, C_CYAN if (sx + sy) % 2 == 0 else C_CYAN_CORE, emissive=True)
+            elif sx in (3, 4) and sy in (3, 4):
+                sheet.set_px(sig_fb, sx, sy, C_CYAN_CORE, emissive=True)
+            else:
+                sheet.set_px(sig_fb, sx, sy, C_TRANSPARENT)
+    back_sigil_uvs = {"up": sig_empty, "down": sig_empty, "north": sig_empty, "south": sig_fb, "east": sig_empty, "west": sig_empty}
 
     # Brass lightning conductor prongs (1x3x1, bright specular top -> dark bronze base)
     prong_uvs = sheet.alloc_box(1, 3, 1)
@@ -951,14 +995,15 @@ def build_paragon_model():
             "parent": "bipedHead",
             "pivot": [0, 24, 0],
             "cubes": [
-                make_geo_cube([-7.5, 29, -7.5], [15, 1, 15], brim_uvs, inflate=0.0),
-                make_geo_cube([-4.5, 29.8, -4.5], [9, 4, 9], hat_low_uvs, inflate=0.1),
-                make_geo_cube([-4, 33.8, -4], [8, 5, 8], hat_top_uvs, inflate=0.0),
-                # Zero-rotation stepped brass lightning-conductor prongs attached flush to front crown
-                make_geo_cube([-4.4, 33.0, -4.6], [1, 2.5, 1], prong_uvs),
-                make_geo_cube([-3.6, 35.2, -4.6], [1, 2.0, 1], prong_uvs),
-                make_geo_cube([3.4, 33.0, -4.6], [1, 2.5, 1], prong_uvs),
-                make_geo_cube([2.6, 35.2, -4.6], [1, 2.0, 1], prong_uvs),
+                make_geo_cube([-8.0, 29.0, -8.0], [16, 1, 16], brim_uvs, rotation=[5, 0, 0], pivot=[0, 29.6, 0]),
+                make_geo_cube([-4.75, 29.25, -4.75], [9.5, 4.75, 9.5], hat_low_uvs),
+                make_geo_cube([-2.75, 33.4, -2.75], [5.5, 8.0, 5.5], hat_spire_uvs, rotation=[-17.5, 0, 0], pivot=[0, 33.4, -2.0]),
+                make_geo_cube([-1.5, 40.0, 0.85], [3.0, 4.0, 3.0], hat_tip_uvs, rotation=[-32, 0, 0], pivot=[0, 40.0, 2.3]),
+                # Stepped brass lightning-conductor prongs attached flush to lower crown
+                make_geo_cube([-4.9, 32.2, -4.9], [1, 2.5, 1], prong_uvs),
+                make_geo_cube([-4.2, 34.4, -4.9], [1, 2.0, 1], prong_uvs),
+                make_geo_cube([3.9, 32.2, -4.9], [1, 2.5, 1], prong_uvs),
+                make_geo_cube([3.2, 34.4, -4.9], [1, 2.0, 1], prong_uvs),
             ],
         },
         {"name": "bipedBody", "pivot": [0, 24, 0]},
@@ -970,6 +1015,7 @@ def build_paragon_model():
                 make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.52),
                 make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.70),
                 make_geo_cube([-4.5, 23, -2.5], [9, 2, 5], collar_uvs, inflate=0.25),
+                make_geo_cube([-2.5, 16.0, 2.58], [5.0, 5.0, 0.05], back_sigil_uvs),
             ] + paragon_extras,
         },
         {
@@ -977,7 +1023,7 @@ def build_paragon_model():
             "parent": "bipedBody",
             "pivot": [0, 24, 0],
             "cubes": [
-                make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38),
+                make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.44),
             ],
         },
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
@@ -986,7 +1032,7 @@ def build_paragon_model():
             "parent": "bipedRightArm",
             "pivot": [-5, 22, 0],
             "cubes": [
-                make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.38),
+                make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.46),
                 make_geo_cube([-8.2, 20.5, -2], [4, 4, 4], sh_uvs, inflate=0.55),
             ],
         },
@@ -996,7 +1042,7 @@ def build_paragon_model():
             "parent": "bipedLeftArm",
             "pivot": [5, 22, 0],
             "cubes": [
-                make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.38),
+                make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.46),
                 make_geo_cube([4.2, 20.5, -2], [4, 4, 4], sh_uvs, inflate=0.55),
             ],
         },
@@ -1006,7 +1052,7 @@ def build_paragon_model():
             "parent": "bipedLeftLeg",
             "pivot": [2, 12, 0],
             "cubes": [
-                make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+                make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
             ],
         },
         {
@@ -1024,7 +1070,7 @@ def build_paragon_model():
             "parent": "bipedRightLeg",
             "pivot": [-2, 12, 0],
             "cubes": [
-                make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+                make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
             ],
         },
         {

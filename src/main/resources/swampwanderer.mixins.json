@@ -21,7 +21,11 @@
     "InvisibleEquipmentMixin$VanillaArmorMixin",
     "InvisibleEquipmentMixin$VanillaHandItemMixin",
     "InvisibleEquipmentMixin$EpicFightArmorMixin",
-    "InvisibleEquipmentMixin$EpicFightHandItemMixin"
+    "InvisibleEquipmentMixin$EpicFightHandItemMixin",
+    "ArmorRenderFixMixin$ChestTransformerWeightMixin",
+    "ArmorRenderFixMixin$GeoLeggingTorsoMixin",
+    "ArmorRenderFixMixin$LimbTransformerNullQuadMixin",
+    "ArmorRenderFixMixin$PlayerSkinLayerHideMixin"
   ],
   "injectors": {
     "defaultRequire": 1

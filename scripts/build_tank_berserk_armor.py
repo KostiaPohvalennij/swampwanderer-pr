@@ -956,28 +956,28 @@ def build_goblin_slayer_model():
             make_geo_cube([-4.9, 22.4, -2.9], [9.8, 2.4, 5.8], collar_uvs, inflate=0.25),
         ]},
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [
-            make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.40),
+            make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.44),
         ]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
         {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": [
-            make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.42),
+            make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.48),
             make_geo_cube([-8.4, 20.6, -2.1], [4.2, 3.8, 4.2], sh_uvs, inflate=0.52),
         ]},
         {"name": "bipedLeftArm", "pivot": [5, 22, 0]},
         {"name": "armorLeftArm", "parent": "bipedLeftArm", "pivot": [5, 22, 0], "cubes": [
-            make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.42),
+            make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.48),
             make_geo_cube([4.2, 20.6, -2.1], [4.2, 3.8, 4.2], sh_uvs, inflate=0.52),
         ]},
         {"name": "bipedLeftLeg", "pivot": [2, 12, 0]},
         {"name": "armorLeftLeg", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
-            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.38),
+            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.48),
         ]},
         {"name": "armorLeftBoot", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
             make_geo_cube([0, 0, -2], [4, 5, 4], boot_uvs, inflate=0.76),
         ]},
         {"name": "bipedRightLeg", "pivot": [-2, 12, 0]},
         {"name": "armorRightLeg", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
-            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.38),
+            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.48),
         ]},
         {"name": "armorRightBoot", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
             make_geo_cube([-4, 0, -2], [4, 5, 4], boot_uvs, inflate=0.76),
@@ -1109,24 +1109,6 @@ def build_tank_model(tier_stage: int):
             sheet.set_px(fs, 2, ry, gold[0])
             sheet.set_px(fs, 5, ry, gold[0])
 
-    # Rich Pleated Crimson Tabard Banner (dedicated 3D angled panels so it never clips into walking legs)
-    tabard_uvs = alloc_symmetric_box(sheet, 4, 7, 1)
-    sheet.fill_face(tabard_uvs["up"], crimson[3])
-    sheet.fill_face(tabard_uvs["down"], gold[1])
-    sheet.fill_face(tabard_uvs["east"], gold[0])
-    sheet.fill_face(tabard_uvs["west"], gold[0])
-    tb = tabard_uvs["north"]
-    for ry in range(7):
-        sheet.set_px(tb, 0, ry, gold[0] if ry % 2 == 0 else gold[1])
-        sheet.set_px(tb, 3, ry, gold[0] if ry % 2 == 0 else gold[1])
-        sheet.set_px(tb, 1, ry, crimson[1 if ry <= 3 else 2])
-        sheet.set_px(tb, 2, ry, crimson[2 if ry <= 3 else 3])
-    sheet.hline(tb, 6, gold[0], 0, 4)
-    # Crisp black Blood Drop emblems near lower hem
-    sheet.set_px(tb, 1, 4, black[4])
-    sheet.set_px(tb, 1, 5, black[4])
-    sheet.set_px(tb, 2, 5, black[4])
-
     # 3. Solid Gold Power Arms with Black Ribbed Joints + Asymmetric Iconic Dante Pauldrons
     arm_uvs = sheet.alloc_box(4, 12, 4)
     for f in ("north", "south", "east", "west"):
@@ -1171,30 +1153,141 @@ def build_tank_model(tier_stage: int):
         sheet.set_px(r, 1, 2, ivory[1])
         sheet.set_px(r, 2, 2, ivory[0])
 
-    # 4. Solid Gold Power Greaves & Sculpted Gold Sabatons (black joint seams, NO red cuffs)
+    # 4. Solid Gold Power Greaves with High-Detail 3D Sculpted Kneepads & Ruby Belt Buckle
     leg_uvs = sheet.alloc_box(4, 12, 4)
     for f in leg_uvs.values():
         sheet.shade_metal_plate(f, gold, rivets=True)
-    for f in ("north", "east", "west"):
-        r = leg_uvs[f]
-        sheet.hline(r, 4, gold[0])
-        sheet.hline(r, 5, gold[1])
-        sheet.hline(r, 6, gold[4])
-    sheet.hline(leg_uvs["south"], 5, black[4])
+    for f in ("east", "west", "south"):
+        sheet.hline(leg_uvs[f], 5, black[4])
 
-    boot_uvs = sheet.alloc_box(4, 5, 4)
+    knee_uvs = alloc_symmetric_box(sheet, 6, 6, 2)
+    kn = knee_uvs["north"]
+    for ry in range(6):
+        for rx in range(6):
+            if rx in (0, 5) or ry in (0, 5):
+                sheet.set_px(kn, rx, ry, black[4])
+            elif rx == 1 or ry == 1:
+                sheet.set_px(kn, rx, ry, gold[0])
+            elif rx == 4 and ry == 4:
+                sheet.set_px(kn, rx, ry, gold[3])
+            elif rx == 4 or ry == 4:
+                sheet.set_px(kn, rx, ry, gold[2])
+            else:
+                sheet.set_px(kn, rx, ry, gold[1])
+    # Sculpted bevel highlights & central 2x2 crimson Blood Drop gem (glows on T2)
+    sheet.set_px(kn, 1, 1, gold[0])
+    sheet.set_px(kn, 4, 1, gold[1])
+    sheet.set_px(kn, 1, 4, gold[1])
+    sheet.set_px(kn, 4, 4, gold[3])
+    gem_hi = C_EMBER_CORE if is_t2 else crimson[0]
+    gem_mid = C_EMBER_HI if is_t2 else crimson[1]
+    sheet.set_px(kn, 2, 2, gem_hi, emissive=is_t2)
+    sheet.set_px(kn, 3, 2, gem_mid, emissive=is_t2)
+    sheet.set_px(kn, 2, 3, gem_mid, emissive=is_t2)
+    sheet.set_px(kn, 3, 3, crimson[2] if not is_t2 else C_EMBER_RED, emissive=is_t2)
+    for f in ("east", "west"):
+        sheet.shade_metal_plate(knee_uvs[f], gold, rivets=False)
+        sheet.vline(knee_uvs[f], 1, black[4])
+    sheet.fill_face(knee_uvs["up"], gold[0])
+    sheet.fill_face(knee_uvs["down"], black[4])
+
+    buckle_uvs = alloc_symmetric_box(sheet, 6, 4, 1)
+    bn = buckle_uvs["north"]
+    for ry in range(4):
+        for rx in range(6):
+            if rx in (0, 5) and ry in (0, 3):
+                sheet.set_px(bn, rx, ry, black[4])
+            elif ry == 0 or rx in (0, 5):
+                sheet.set_px(bn, rx, ry, gold[0])
+            elif ry == 3:
+                sheet.set_px(bn, rx, ry, gold[2])
+            else:
+                sheet.set_px(bn, rx, ry, gold[1])
+    sheet.set_px(bn, 2, 1, gem_hi, emissive=is_t2)
+    sheet.set_px(bn, 3, 1, gem_mid, emissive=is_t2)
+    sheet.set_px(bn, 2, 2, gem_mid, emissive=is_t2)
+    sheet.set_px(bn, 3, 2, gem_mid, emissive=is_t2)
+    sheet.fill_face(buckle_uvs["up"], gold[0])
+    sheet.fill_face(buckle_uvs["down"], gold[3])
+    sheet.fill_face(buckle_uvs["east"], gold[2])
+    sheet.fill_face(buckle_uvs["west"], gold[2])
+
+    # High-resolution 8x10 armored sabatons + sculpted 3D toe-cap
+    boot_uvs = alloc_symmetric_box(sheet, 8, 10, 8)
+    boot_uvs["north"] = sheet.alloc_rect(8, 10)
     sheet.fill_face(boot_uvs["up"], gold[4])
     sheet.fill_face(boot_uvs["down"], black[4])
-    for f in ("north", "south", "east", "west"):
+    for f in ("north", "south", "east"):
         r = boot_uvs[f]
-        sheet.shade_metal_plate(r, gold, rivets=False)
-        sheet.hline(r, 0, black[4])
-        sheet.hline(r, 2, gold[0])
-        sheet.hline(r, 4, black[4])
+        for ry in range(10):
+            for rx in range(8):
+                if ry == 0:
+                    c = black[4]
+                elif ry == 1:
+                    c = gold[0] if rx in (1, 6) else black[3]
+                elif ry == 9:
+                    c = black[4] if rx % 2 == 0 else black[3]
+                elif ry == 5 and (f != "north" or rx in (0, 1, 6, 7)):
+                    c = black[4]
+                elif ry == 4 and f == "north" and rx in (2, 5):
+                    c = black[4]
+                else:
+                    dist = abs(rx - 3.5)
+                    if dist < 1.0:
+                        c = gold[0] if ry in (2, 3, 6, 7) else gold[1]
+                    elif dist < 2.0:
+                        c = gold[1] if ry < 7 else gold[2]
+                    elif dist < 3.0:
+                        c = gold[2]
+                    else:
+                        c = gold[3] if ry < 8 else gold[4]
+                sheet.set_px(r, rx, ry, c)
+    # Front crimson gem/stud on sabaton shin plate
+    bn_ft = boot_uvs["north"]
+    sheet.set_px(bn_ft, 3, 3, gem_hi, emissive=is_t2)
+    sheet.set_px(bn_ft, 4, 3, gem_mid, emissive=is_t2)
+    sheet.set_px(bn_ft, 3, 4, gem_mid, emissive=is_t2)
+    sheet.set_px(bn_ft, 4, 4, crimson[2] if not is_t2 else C_EMBER_RED, emissive=is_t2)
+
+    toe_uvs = alloc_symmetric_box(sheet, 6, 4, 2)
+    tn = toe_uvs["north"]
+    for ry in range(4):
+        for rx in range(6):
+            if ry == 3:
+                c = black[4]
+            elif rx in (0, 5):
+                c = gold[3] if ry > 0 else gold[2]
+            elif ry == 0:
+                c = gold[0] if rx in (2, 3) else gold[1]
+            elif rx in (2, 3):
+                c = gold[0] if ry == 1 else gold[1]
+            else:
+                c = gold[1] if ry == 1 else gold[2]
+            sheet.set_px(tn, rx, ry, c)
+    sheet.fill_face(toe_uvs["up"], gold[0])
+    sheet.fill_face(toe_uvs["down"], black[4])
+    sheet.fill_face(toe_uvs["east"], gold[2])
+    sheet.fill_face(toe_uvs["west"], gold[2])
 
     waist_uvs = alloc_symmetric_box(sheet, 8, 5, 4)
-    for f in waist_uvs.values():
-        sheet.fill_face(f, C_TRANSPARENT)
+    waist_uvs["north"] = sheet.alloc_rect(8, 5)
+    for f in ("north", "south", "east"):
+        sheet.shade_metal_plate(waist_uvs[f], black, rivets=False)
+        sheet.hline(waist_uvs[f], 0, gold[1])
+        sheet.hline(waist_uvs[f], 4, gold[3])
+    wn = waist_uvs["north"]
+    # Sculpted golden front buckle with 2x2 crimson ruby gem (glows on T2)
+    for ry in (1, 2, 3):
+        for rx in range(2, 6):
+            sheet.set_px(wn, rx, ry, gold[0 if ry == 1 or rx in (2, 5) else 1])
+    gem_hi = C_EMBER_CORE if is_t2 else crimson[0]
+    gem_mid = C_EMBER_HI if is_t2 else crimson[1]
+    sheet.set_px(wn, 3, 1, gem_hi, emissive=is_t2)
+    sheet.set_px(wn, 4, 1, gem_mid, emissive=is_t2)
+    sheet.set_px(wn, 3, 2, gem_mid, emissive=is_t2)
+    sheet.set_px(wn, 4, 2, gem_mid, emissive=is_t2)
+    sheet.fill_face(waist_uvs["up"], C_TRANSPARENT)
+    sheet.fill_face(waist_uvs["down"], C_TRANSPARENT)
 
     gorget_fb = sheet.alloc_rect(9, 2)
     gorget_side = sheet.alloc_rect(5, 2)
@@ -1248,20 +1341,25 @@ def build_tank_model(tier_stage: int):
 
     body_cubes = [
         make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.58),
-        make_geo_cube([-2.0, 6.4, -3.45], [4.0, 6.0, 0.5], tabard_uvs, rotation=[-16, 0, 0], pivot=[0, 12.4, -3.2]),
-        make_geo_cube([-2.0, 6.4, 2.95], [4.0, 6.0, 0.5], tabard_uvs, rotation=[12, 0, 0], pivot=[0, 12.4, 3.1]),
         make_geo_cube([-4.6, 22.8, -2.6], [9.2, 2.2, 5.2], collar_uvs, inflate=0.28),
+        make_geo_cube([-1.6, 11.75, -2.82], [3.2, 1.9, 0.55], buckle_uvs),
     ]
     right_arm_cubes = [
-        make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.42),
+        make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.48),
         make_geo_cube([-8.5, 20.3, -2.1], [4.2, 4.2, 4.2], sh_r_uvs, inflate=0.68),
     ]
     left_arm_cubes = [
-        make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.42),
+        make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.48),
         make_geo_cube([4.3, 20.3, -2.1], [4.2, 4.2, 4.2], sh_l_uvs, inflate=0.68),
     ]
-    left_boot_cubes = [make_geo_cube([0, 0, -2], [4, 5, 4], boot_uvs, inflate=0.78)]
-    right_boot_cubes = [make_geo_cube([-4, 0, -2], [4, 5, 4], boot_uvs, inflate=0.78)]
+    left_boot_cubes = [
+        make_geo_cube([0, 0, -2], [4, 5, 4], boot_uvs, inflate=0.78),
+        make_geo_cube([0.1, 0.0, -3.15], [3.8, 2.2, 0.65], toe_uvs),
+    ]
+    right_boot_cubes = [
+        make_geo_cube([-4, 0, -2], [4, 5, 4], boot_uvs, inflate=0.78),
+        make_geo_cube([-3.9, 0.0, -3.15], [3.8, 2.2, 0.65], toe_uvs),
+    ]
 
     if is_t2:
         # 2-tier Asymmetric Dante Pauldrons (Right: crimson/black + scroll, Left: black + white wing)
@@ -1296,7 +1394,7 @@ def build_tank_model(tier_stage: int):
         {"name": "bipedBody", "pivot": [0, 24, 0]},
         {"name": "armorBody", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": body_cubes},
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [
-            make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.40),
+            make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.44),
         ]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
         {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": right_arm_cubes},
@@ -1304,12 +1402,14 @@ def build_tank_model(tier_stage: int):
         {"name": "armorLeftArm", "parent": "bipedLeftArm", "pivot": [5, 22, 0], "cubes": left_arm_cubes},
         {"name": "bipedLeftLeg", "pivot": [2, 12, 0]},
         {"name": "armorLeftLeg", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
-            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.38),
+            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.48),
+            make_geo_cube([0.3, 6.0, -2.8], [3.4, 2.6, 0.75], knee_uvs),
         ]},
         {"name": "armorLeftBoot", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": left_boot_cubes},
         {"name": "bipedRightLeg", "pivot": [-2, 12, 0]},
         {"name": "armorRightLeg", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
-            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.38),
+            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.48),
+            make_geo_cube([-3.7, 6.0, -2.8], [3.4, 2.6, 0.75], knee_uvs),
         ]},
         {"name": "armorRightBoot", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": right_boot_cubes},
     ]
@@ -1541,17 +1641,6 @@ def build_alcides_model(is_t2: bool):
     for rx, ry, ci in ((10, 18, 0), (11, 18, 1), (11, 19, 0), (12, 19, 2), (11, 20, 1), (12, 20, 3)):
         sheet.set_px(fn, rx, ry, chain[ci], emissive=(not is_t2 and ci == 0))
 
-    # Dedicated 3D angled front/back dark hakama skirt panels with gold vertical trim (GeckoLib rotX sign verified)
-    skirt_uvs = alloc_symmetric_box(sheet, 7, 6, 1)
-    sheet.shade_cloth_panel(skirt_uvs["north"], shroud, folds=True, ao_top=True, ao_bottom=True)
-    sheet.shade_cloth_panel(skirt_uvs["east"], pelt, folds=False, ao_top=False, ao_bottom=False)
-    sheet.fill_face(skirt_uvs["up"], shroud[3])
-    sheet.fill_face(skirt_uvs["down"], pelt[2])
-    sheet.vline(skirt_uvs["north"], 0, pelt[1])
-    sheet.vline(skirt_uvs["north"], 6, pelt[1])
-    sheet.hline(skirt_uvs["north"], 5, pelt[2])
-    sheet.set_px(skirt_uvs["north"], 3, 5, C_TRANSPARENT)
-
     # 3. Muscular Dark-Crimson Arms (deltoid/bicep gradient shading) + Black Combat Bands & Dark Gauntlets
     arm_uvs = sheet.alloc_box(4, 12, 4)
     for f in ("north", "south", "east", "west"):
@@ -1580,31 +1669,53 @@ def build_alcides_model(is_t2: bool):
     sheet.fill_face(arm_uvs["up"], skin[3])
     sheet.fill_face(arm_uvs["down"], shroud[4])
 
-    # 4. Dark Flowing Hakama Trousers with Gold Side Trim & Chain-Strapped Combat Boots
+    # 4. Dark Flowing Hakama Trousers + High-Detail 3D Silver Chain Rings on Thighs (reusing neck_chain_uvs)
     leg_uvs = sheet.alloc_box(4, 12, 4)
     for f in ("north", "south", "east", "west"):
-        r = leg_uvs[f]
-        sheet.shade_cloth_panel(r, shroud, folds=True, ao_top=True, ao_bottom=True)
-        if f in ("east", "west"):
-            sheet.vline(r, 1, pelt[1], 1, 11)
-            sheet.vline(r, 2, pelt[2], 1, 11)
+        sheet.shade_cloth_panel(leg_uvs[f], shroud, folds=True, ao_top=True, ao_bottom=True)
     sheet.fill_face(leg_uvs["up"], shroud[4])
     sheet.fill_face(leg_uvs["down"], shroud[4])
 
-    boot_uvs = sheet.alloc_box(4, 5, 4)
+    # High-resolution 8x10 dark combat boots with gold cuff (chain ring is 3D neck_chain_uvs)
+    boot_uvs = alloc_symmetric_box(sheet, 8, 10, 8)
+    boot_uvs["north"] = sheet.alloc_rect(8, 10)
     sheet.fill_face(boot_uvs["up"], shroud[4])
     sheet.fill_face(boot_uvs["down"], shroud[4])
-    for f in ("north", "south", "east", "west"):
+    for f in ("north", "south", "east"):
         r = boot_uvs[f]
-        sheet.shade_cloth_panel(r, shroud, folds=False, ao_top=False, ao_bottom=True)
-        sheet.paint_beveled_trim(r, pelt, horizontal=True, pos=0)
-        sheet.hline(r, 2, chain[1 if f == "north" else 2])
-        sheet.set_px(r, 1, 2, chain[0])
-        sheet.hline(r, 4, shroud[4])
+        for ry in range(10):
+            for rx in range(8):
+                if ry == 0:
+                    c = pelt[0] if rx in (2, 3, 4, 5) else pelt[1]
+                elif ry == 1:
+                    c = pelt[2] if rx in (0, 7) else pelt[1]
+                elif ry == 2 or ry == 9:
+                    c = shroud[4]
+                elif f == "north" and ry in (6, 7, 8):
+                    # Subtle armored dark toe-cap bevel on front
+                    dist = abs(rx - 3.5)
+                    c = shroud[1] if (ry == 6 and dist < 2.0) else (shroud[2] if dist < 2.0 else shroud[3])
+                else:
+                    # Subtle vertical leather pleats
+                    c = shroud[2] if (rx % 3 == 1 and ry < 8) else (shroud[3] if ry < 8 else shroud[4])
+                sheet.set_px(r, rx, ry, c)
+        if f == "north":
+            sheet.set_px(r, 3, 3, pelt[1])
+            sheet.set_px(r, 4, 3, pelt[2])
 
     waist_uvs = alloc_symmetric_box(sheet, 8, 5, 4)
-    sheet.shade_cloth_panel(waist_uvs["north"], shroud, folds=True, ao_top=True, ao_bottom=True)
-    sheet.shade_cloth_panel(waist_uvs["east"], shroud, folds=True, ao_top=True, ao_bottom=True)
+    waist_uvs["north"] = sheet.alloc_rect(8, 5)
+    for f in ("north", "south", "east"):
+        r = waist_uvs[f]
+        sheet.shade_cloth_panel(r, shroud, folds=True, ao_top=True, ao_bottom=True)
+        sheet.hline(r, 0, pelt[0])
+        sheet.hline(r, 1, pelt[1])
+    # Silver chain clasp on front golden belt sash
+    wn = waist_uvs["north"]
+    sheet.set_px(wn, 3, 1, chain[0])
+    sheet.set_px(wn, 4, 1, chain[2])
+    sheet.set_px(wn, 3, 2, chain[1])
+    sheet.set_px(wn, 4, 2, chain[3])
     sheet.fill_face(waist_uvs["up"], C_TRANSPARENT)
 
     head_cubes = [
@@ -1616,11 +1727,9 @@ def build_alcides_model(is_t2: bool):
     ]
     body_cubes = [
         make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.50),
-        make_geo_cube([-3.4, 6.2, -3.25], [6.8, 6.2, 0.5], skirt_uvs, rotation=[-14, 0, 0], pivot=[0, 12.2, -3.0]),
-        make_geo_cube([-3.4, 6.2, 2.75], [6.8, 6.2, 0.5], skirt_uvs, rotation=[12, 0, 0], pivot=[0, 12.2, 3.0]),
     ]
-    left_arm_cubes = [make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.40)]
-    right_arm_cubes = [make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.40)]
+    left_arm_cubes = [make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.46)]
+    right_arm_cubes = [make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.46)]
 
     if is_t2:
         # Second angled brow chain strictly above the ry=7 eye slit (y=28.0..28.6)
@@ -1634,14 +1743,9 @@ def build_alcides_model(is_t2: bool):
         sheet.hline(pelt_back_uvs["north"], 1, pelt[0])
         sheet.set_px(pelt_back_uvs["north"], 1, 9, C_TRANSPARENT)
         sheet.set_px(pelt_back_uvs["north"], 3, 9, C_TRANSPARENT)
-        chain_drop_uvs = alloc_symmetric_box(sheet, 1, 4, 1)
-        for f in chain_drop_uvs.values():
-            for ry in range(4):
-                sheet.set_px(f, 0, ry, chain[0 if ry % 2 == 0 else 3])
-        body_cubes.extend([
+        body_cubes.append(
             make_geo_cube([0.2, 13.0, 2.3], [4.6, 10.2, 1.2], pelt_back_uvs, rotation=[0, 0, 12], pivot=[2.5, 22.5, 2.9]),
-            make_geo_cube([3.3, 8.2, -3.1], [1.0, 4.2, 0.8], chain_drop_uvs),
-        ])
+        )
 
         pelt_sh_uvs = alloc_symmetric_box(sheet, 5, 5, 5)
         for f in pelt_sh_uvs.values():
@@ -1656,31 +1760,48 @@ def build_alcides_model(is_t2: bool):
             make_geo_cube([3.7, 14.5, -2.3], [4.6, 1.0, 4.6], neck_chain_uvs),
         ])
 
+    left_leg_cubes = [
+        make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
+    ]
+    right_leg_cubes = [
+        make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
+    ]
+    if is_t2:
+        left_leg_cubes.extend([
+            make_geo_cube([-0.56, 9.1, -2.56], [5.12, 1.0, 5.12], neck_chain_uvs, rotation=[0, 0, 6], pivot=[2.0, 9.6, 0.0]),
+            make_geo_cube([-0.56, 7.2, -2.56], [5.12, 1.0, 5.12], neck_chain_uvs, rotation=[0, 0, -5], pivot=[2.0, 7.7, 0.0]),
+        ])
+        right_leg_cubes.append(
+            make_geo_cube([-4.56, 8.0, -2.56], [5.12, 1.0, 5.12], neck_chain_uvs, rotation=[0, 0, -5], pivot=[-2.0, 8.5, 0.0]),
+        )
+    else:
+        left_leg_cubes.append(
+            make_geo_cube([-0.56, 8.2, -2.56], [5.12, 1.0, 5.12], neck_chain_uvs, rotation=[0, 0, 5], pivot=[2.0, 8.7, 0.0]),
+        )
+
     bones = [
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {"name": "armorHead", "parent": "bipedHead", "pivot": [0, 24, 0], "cubes": head_cubes},
         {"name": "bipedBody", "pivot": [0, 24, 0]},
         {"name": "armorBody", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": body_cubes},
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [
-            make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.38),
+            make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.44),
         ]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
         {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": right_arm_cubes},
         {"name": "bipedLeftArm", "pivot": [5, 22, 0]},
         {"name": "armorLeftArm", "parent": "bipedLeftArm", "pivot": [5, 22, 0], "cubes": left_arm_cubes},
         {"name": "bipedLeftLeg", "pivot": [2, 12, 0]},
-        {"name": "armorLeftLeg", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
-            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.36),
-        ]},
+        {"name": "armorLeftLeg", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": left_leg_cubes},
         {"name": "armorLeftBoot", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
             make_geo_cube([0, 0, -2], [4, 5, 4], boot_uvs, inflate=0.70),
+            make_geo_cube([-0.78, 1.9, -2.78], [5.56, 0.85, 5.56], neck_chain_uvs),
         ]},
         {"name": "bipedRightLeg", "pivot": [-2, 12, 0]},
-        {"name": "armorRightLeg", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
-            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.36),
-        ]},
+        {"name": "armorRightLeg", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": right_leg_cubes},
         {"name": "armorRightBoot", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
             make_geo_cube([-4, 0, -2], [4, 5, 4], boot_uvs, inflate=0.70),
+            make_geo_cube([-4.78, 1.9, -2.78], [5.56, 0.85, 5.56], neck_chain_uvs),
         ]},
     ]
     return bones, sheet
@@ -1843,28 +1964,28 @@ def build_berserker_model(tier_stage: int):
             make_geo_cube([-4, 7.5, -2], [8, 6.0, 4], pteruges_uvs, inflate=0.68),
         ]},
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [
-            make_geo_cube([-4, 12, -2], [8, 4, 4], waist_uvs, inflate=0.38),
+            make_geo_cube([-4, 12, -2], [8, 4, 4], waist_uvs, inflate=0.44),
         ]},
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
         {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": [
-            make_geo_cube([-8, 12, -2], [4, 12, 4], right_arm_uvs, inflate=0.44),
+            make_geo_cube([-8, 12, -2], [4, 12, 4], right_arm_uvs, inflate=0.46),
             make_geo_cube([-8.3, 20.5, -2], [4, 4, 4], sh_right_uvs, inflate=0.60),
             make_geo_cube([-8.8, 22.0, -2.2], [1.4, 5.2, 4.4], galerus_uvs),
         ]},
         {"name": "bipedLeftArm", "pivot": [5, 22, 0]},
         {"name": "armorLeftArm", "parent": "bipedLeftArm", "pivot": [5, 22, 0], "cubes": [
-            make_geo_cube([4, 12, -2], [4, 12, 4], left_arm_uvs, inflate=0.38),
+            make_geo_cube([4, 12, -2], [4, 12, 4], left_arm_uvs, inflate=0.46),
         ]},
         {"name": "bipedLeftLeg", "pivot": [2, 12, 0]},
         {"name": "armorLeftLeg", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
-            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+            make_geo_cube([0, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
         ]},
         {"name": "armorLeftBoot", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
             make_geo_cube([0, 0, -2], [4, 5, 4], boot_uvs, inflate=0.70),
         ]},
         {"name": "bipedRightLeg", "pivot": [-2, 12, 0]},
         {"name": "armorRightLeg", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
-            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.35),
+            make_geo_cube([-4, 0, -2], [4, 12, 4], leg_uvs, inflate=0.46),
         ]},
         {"name": "armorRightBoot", "parent": "bipedRightLeg", "pivot": [-2, 12, 0], "cubes": [
             make_geo_cube([-4, 0, -2], [4, 5, 4], boot_uvs, inflate=0.70),
