@@ -91,6 +91,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public class TwinBogIronFangsItem
 extends SwordItem
 implements GeoItem {
+    public static final String ABILITY_VINE_FANG = "twin_fangs:vine_fang";
+    public static final String ABILITY_ARMOR_SHRED = "twin_fangs:armor_shred";
     public static final ResourceLocation ARMOR_SHRED_ID = ResourceLocation.fromNamespaceAndPath((String)"swampwanderer", (String)"armor_shred");
     public static final String TAG_SHRED_EXPIRY = "swampwanderer_armor_shred_expiry";
     private static final Tier BOG_IRON_TIER = new Tier(){
@@ -221,7 +223,10 @@ implements GeoItem {
                 existing.discardWithoutAnimReset();
             }
             VineFangProjectileEntity proj = VineFangProjectileEntity.create(level, player, useLeftHand, player.getLookAngle());
-            level.addFreshEntity(proj);
+            com.swampwanderer.combat.WeaponAbilitySystem.run(player, ABILITY_VINE_FANG, () -> {
+                com.swampwanderer.combat.WeaponAbilitySystem.tagEntity(proj, ABILITY_VINE_FANG);
+                level.addFreshEntity(proj);
+            });
             if (player instanceof ServerPlayer sp) {
                 EpicFightCompat.playFangThrowAnimation(sp, useLeftHand);
             }
@@ -241,8 +246,13 @@ implements GeoItem {
                 target.getPersistentData().putLong(TAG_SHRED_EXPIRY, target.level().getGameTime() + 60L);
             }
             float armorBypassBonus = Math.max(0.5f, (float)target.getArmorValue() * 0.1f);
-            target.hurt(target.damageSources().magic(), armorBypassBonus);
-            target.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
+            Player playerAttacker = attacker instanceof Player p ? p : null;
+            com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+                playerAttacker, target, ABILITY_ARMOR_SHRED, target.damageSources().magic(), armorBypassBonus
+            );
+            com.swampwanderer.combat.WeaponAbilitySystem.applyEffect(
+                playerAttacker, target, ABILITY_ARMOR_SHRED, new MobEffectInstance(MobEffects.POISON, 80, 0)
+            );
         }
         return super.hurtEnemy(stack, target, attacker);
     }

@@ -32,13 +32,38 @@ public class PlayerClassData {
     private final Map<String, Integer> perkRanks = new HashMap<>();
     private final Map<String, Long> skillCooldownEndTicks = new HashMap<>();
     private final Set<ResourceLocation> activeClassTempEffects = new HashSet<>();
+    private transient int revision = 0;
+    private transient volatile CachedStats statsCache = null;
+
+    private record CachedStats(int revision, ClassConfig config, ClassStatCalculator.ComputedClassStats stats) {}
+
+    int getRevision() {
+        return revision;
+    }
+
+    ClassStatCalculator.ComputedClassStats getCachedStats(ClassConfig cfg) {
+        CachedStats c = statsCache;
+        if (c != null && c.revision == revision && c.config == cfg) {
+            return c.stats;
+        }
+        return null;
+    }
+
+    void putCachedStats(int rev, ClassConfig cfg, ClassStatCalculator.ComputedClassStats stats) {
+        if (rev == revision) {
+            statsCache = new CachedStats(rev, cfg, stats);
+        }
+    }
 
     public ClassType getCenterClass() {
         return centerClass;
     }
 
     public void setCenterClass(ClassType centerClass) {
-        this.centerClass = centerClass;
+        if (this.centerClass != centerClass) {
+            this.centerClass = centerClass;
+            revision++;
+        }
     }
 
     public SubclassType getStoredWarriorSubclass() {
@@ -50,14 +75,16 @@ public class PlayerClassData {
     }
 
     public void setWarriorSubclass(SubclassType sub) {
-        if (sub == null || sub.isWarriorGroup()) {
+        if ((sub == null || sub.isWarriorGroup()) && this.warriorSubclass != sub) {
             this.warriorSubclass = sub;
+            revision++;
         }
     }
 
     public void setMageSubclass(SubclassType sub) {
-        if (sub == null || sub.isMageGroup()) {
+        if ((sub == null || sub.isMageGroup()) && this.mageSubclass != sub) {
             this.mageSubclass = sub;
+            revision++;
         }
     }
 
@@ -102,10 +129,9 @@ public class PlayerClassData {
             return;
         }
         int clamped = Math.max(0, rank);
-        if (clamped == 0) {
-            perkRanks.remove(key);
-        } else {
-            perkRanks.put(key, clamped);
+        Integer prev = clamped == 0 ? perkRanks.remove(key) : perkRanks.put(key, clamped);
+        if ((prev == null ? 0 : prev) != clamped) {
+            revision++;
         }
     }
 
@@ -166,6 +192,8 @@ public class PlayerClassData {
         perkRanks.clear();
         skillCooldownEndTicks.clear();
         activeClassTempEffects.clear();
+        revision++;
+        statsCache = null;
     }
 
     public CompoundTag serializeNBT() {
@@ -210,6 +238,8 @@ public class PlayerClassData {
         perkRanks.clear();
         skillCooldownEndTicks.clear();
         activeClassTempEffects.clear();
+        revision++;
+        statsCache = null;
         if (tag == null) {
             return;
         }

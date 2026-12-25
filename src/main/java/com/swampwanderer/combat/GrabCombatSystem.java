@@ -52,8 +52,12 @@ public final class GrabCombatSystem {
     public static final float PUNCH_DAMAGE = 6.0f;
 
     public static final byte ACTION_TOGGLE_GRAB = 0;
+    public static final String ABILITY_GRAB_PUNCH = "grab:punch";
+
     public static final byte ACTION_PUNCH = 1;
     public static final byte ACTION_RELEASE = 2;
+
+    private static final String TAG_GRAB_PREV_NOAI = "swampwanderer_grab_prev_noai";
 
     private static final class GrabSession {
         final UUID holderUuid;
@@ -143,6 +147,7 @@ public final class GrabCombatSystem {
         boolean wasNoAi = false;
         if (target instanceof Mob mob) {
             wasNoAi = mob.isNoAi();
+            mob.getPersistentData().putBoolean(TAG_GRAB_PREV_NOAI, wasNoAi);
             mob.setNoAi(true);
             mob.setTarget(null);
         }
@@ -243,7 +248,10 @@ public final class GrabCombatSystem {
         if (!session.noDamage) {
             Vec3 savedPos = target.position();
             float baseDmg = GrabConfig.get().punchDamage;
-            target.hurt(player.damageSources().playerAttack(player), heavy ? baseDmg * 1.35f : baseDmg);
+            WeaponAbilitySystem.dealDamage(
+                player, target, ABILITY_GRAB_PUNCH,
+                player.damageSources().playerAttack(player), heavy ? baseDmg * 1.35f : baseDmg
+            );
             if (target.isAlive()) {
                 target.setPos(savedPos.x, savedPos.y, savedPos.z);
                 target.setDeltaMovement(Vec3.ZERO);
@@ -301,8 +309,11 @@ public final class GrabCombatSystem {
         ServerLevel level = player.serverLevel();
         Entity ent = level.getEntity(session.targetId);
         if (ent instanceof LivingEntity target) {
-            if (target instanceof Mob mob && !session.targetWasNoAi) {
-                mob.setNoAi(false);
+            if (target instanceof Mob mob) {
+                if (!session.targetWasNoAi) {
+                    mob.setNoAi(false);
+                }
+                mob.getPersistentData().remove(TAG_GRAB_PREV_NOAI);
             }
             if (pushAway && target.isAlive()) {
                 Vec3 push = player.getLookAngle().normalize().scale(0.45);
@@ -409,6 +420,42 @@ public final class GrabCombatSystem {
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             release(sp, false);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        var server = event.getServer();
+        for (UUID id : new ArrayList<>(SESSIONS.keySet())) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) {
+                release(p, false);
+            } else {
+                SESSIONS.remove(id);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Mob mob)) {
+            return;
+        }
+        var pd = mob.getPersistentData();
+        if (!pd.contains(TAG_GRAB_PREV_NOAI)) {
+            return;
+        }
+        UUID mobId = mob.getUUID();
+        boolean activelyHeld = false;
+        for (GrabSession s : SESSIONS.values()) {
+            if (mobId.equals(s.targetUuid)) {
+                activelyHeld = true;
+                break;
+            }
+        }
+        if (!activelyHeld) {
+            mob.setNoAi(pd.getBoolean(TAG_GRAB_PREV_NOAI));
+            pd.remove(TAG_GRAB_PREV_NOAI);
         }
     }
 

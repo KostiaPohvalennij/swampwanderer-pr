@@ -338,7 +338,9 @@ public final class LichKatanaCombat {
         WeaponAbilitySystem.startCooldown(player, abilityId, charged ? wc.revolverChargedCooldownTicks : wc.revolverNormalCooldownTicks);
         setAmmo(player, ammo - cost);
 
-        Vec3 look = Vec3.directionFromRotation(pitch, yaw).normalize();
+        float safeYaw = Float.isFinite(yaw) ? yaw : player.getYRot();
+        float safePitch = Mth.clamp(Float.isFinite(pitch) ? pitch : player.getXRot(), -90.0f, 90.0f);
+        Vec3 look = Vec3.directionFromRotation(safePitch, safeYaw).normalize();
         Vec3 eye = player.getEyePosition();
         // Left-hand muzzle offset slightly to the left of the player's camera
         Vec3 right = new Vec3(-look.z, 0.0, look.x);
@@ -424,8 +426,10 @@ public final class LichKatanaCombat {
             return;
         }
 
+        float safeYaw = Float.isFinite(yaw) ? yaw : player.getYRot();
+        float safePitch = Mth.clamp(Float.isFinite(pitch) ? pitch : player.getXRot(), -90.0f, 90.0f);
         Vec3 eye = player.getEyePosition();
-        Vec3 look = Vec3.directionFromRotation(pitch, yaw).normalize();
+        Vec3 look = Vec3.directionFromRotation(safePitch, safeYaw).normalize();
         double maxRange = com.swampwanderer.item.WeaponBalanceConfig.get().backstabRange;
 
         List<LivingEntity> candidates = sl.getEntitiesOfClass(
@@ -577,5 +581,24 @@ public final class LichKatanaCombat {
         sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 14, 0.3, 0.3, 0.3, 0.15);
         sl.playSound(null, target.getX(), target.getY(), target.getZ(),
             SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.0f, 0.95f);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var tag = player.getPersistentData();
+            tag.remove(TAG_BACKSTAB_EXEC_TICK);
+            tag.remove(TAG_BACKSTAB_STRIKE_TICK);
+            tag.remove(TAG_BACKSTAB_TARGET_UUID);
+            tag.remove(TAG_BACKSTAB_LOCK_X);
+            tag.remove(TAG_BACKSTAB_LOCK_Y);
+            tag.remove(TAG_BACKSTAB_LOCK_Z);
+            tag.remove("swampwanderer_quen_guard_held");
+            tag.remove("swampwanderer_revolver_stance");
+            if (player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+                player.removeEffect(SwampWandererMod.QUEN_SHIELD);
+                player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
+            }
+        }
     }
 }

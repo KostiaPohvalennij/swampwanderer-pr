@@ -91,8 +91,18 @@ public final class DummyDamageHudOverlay {
         int boxW = Math.min(Math.max(150, maxContentW + pad * 2), Math.max(100, guiW - 12));
         // Header + divider + 5 main rows + divider + 4 breakdown rows + divider + hint
         int boxH = pad + rowH + 4 + (rowH * 5) + 4 + (rowH * 4) + 4 + rowH + pad - 2;
-        int x = Math.max(4, guiW - boxW - 8);
-        int y = 8;
+        ClientHudConfig hudCfg = ClientHudConfig.get();
+        if (!hudCfg.layout(ClientHudConfig.W_DUMMY).enabled) {
+            return;
+        }
+        float scale = net.minecraft.util.Mth.clamp(hudCfg.layout(ClientHudConfig.W_DUMMY).scale, 0.6f, 1.6f);
+        int[] pos = hudCfg.resolvePos(ClientHudConfig.W_DUMMY, guiW, g.guiHeight(), Math.round(boxW * scale), Math.round(boxH * scale));
+        int x = 0;
+        int y = 0;
+
+        g.pose().pushPose();
+        g.pose().translate(pos[0], pos[1], 0);
+        g.pose().scale(scale, scale, 1.0f);
 
         int bgTop = InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelTop(), 0xE0);
         int bgBot = InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelBottom(), 0xE0);
@@ -145,6 +155,7 @@ public final class DummyDamageHudOverlay {
         cy += 4;
 
         g.drawString(font, hint, lx, cy, InventoryThemeConfig.textMuted(), false);
+        g.pose().popPose();
     }
 
     private static void drawValueRow(

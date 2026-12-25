@@ -33,6 +33,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class ChimeraYamatoCombat {
+    public static final String ABILITY_CHARGE = "chimera_yamato:charge";
+    public static final String ABILITY_LIGHTNING_SLASH = "chimera_yamato:lightning_slash";
+    public static final String ABILITY_JUDGEMENT_CUT = "chimera_yamato:judgement_cut";
+
     public static final int MAX_CHARGES = 3;
     public static final float MANA_PER_CHARGE = 150.0f;         // 450 mana for 3 charges
     public static final float MANA_DRAIN_PER_TICK = 4.5f;       // ~1.67s per charge, 5.0s (100 ticks) total
@@ -97,14 +101,18 @@ public final class ChimeraYamatoCombat {
         }
         ServerLevel sl = player.serverLevel();
         long now = sl.getGameTime();
-        if (now - st.lastSlashTick < 6L) {
+        if (now - st.lastSlashTick < 6L || WeaponAbilitySystem.isOnCooldown(player, ABILITY_LIGHTNING_SLASH)) {
             return;
         }
         st.lastSlashTick = now;
+        WeaponAbilitySystem.startCooldown(player, ABILITY_LIGHTNING_SLASH, 6);
 
         float roll = (player.getRandom().nextFloat() - 0.5f) * 34.0f;
         LightningSlashProjectileEntity slash = new LightningSlashProjectileEntity(sl, player, player.getLookAngle(), roll);
-        sl.addFreshEntity(slash);
+        WeaponAbilitySystem.run(player, ABILITY_LIGHTNING_SLASH, () -> {
+            WeaponAbilitySystem.tagEntity(slash, ABILITY_LIGHTNING_SLASH);
+            sl.addFreshEntity(slash);
+        });
         sl.playSound(
             null,
             player.getX(), player.getY() + 1.2, player.getZ(),
@@ -121,7 +129,7 @@ public final class ChimeraYamatoCombat {
         }
         ServerLevel sl = player.serverLevel();
         long now = sl.getGameTime();
-        if (now - st.lastJudgementTick < 14L) {
+        if (now - st.lastJudgementTick < 14L || WeaponAbilitySystem.isOnCooldown(player, ABILITY_JUDGEMENT_CUT)) {
             return;
         }
         LivingEntity target = findJudgementTarget(player);
@@ -132,9 +140,13 @@ public final class ChimeraYamatoCombat {
         st.charges--;
         st.lastJudgementTick = now;
         st.charging = false;
+        WeaponAbilitySystem.startCooldown(player, ABILITY_JUDGEMENT_CUT, 14);
 
         JudgementCutEntity cut = new JudgementCutEntity(sl, player, target);
-        sl.addFreshEntity(cut);
+        WeaponAbilitySystem.run(player, ABILITY_JUDGEMENT_CUT, () -> {
+            WeaponAbilitySystem.tagEntity(cut, ABILITY_JUDGEMENT_CUT);
+            sl.addFreshEntity(cut);
+        });
         sl.playSound(
             null,
             player.getX(), player.getY() + 1.2, player.getZ(),
@@ -208,7 +220,7 @@ public final class ChimeraYamatoCombat {
                 sync(player, st);
                 continue;
             }
-            if (!IronsSpellbooksCompat.consumeMana(player, MANA_DRAIN_PER_TICK)) {
+            if (!WeaponAbilitySystem.tryConsumeMana(player, ABILITY_CHARGE, MANA_DRAIN_PER_TICK)) {
                 st.charging = false;
                 sync(player, st);
                 continue;

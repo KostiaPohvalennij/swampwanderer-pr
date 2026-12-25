@@ -280,7 +280,44 @@ public final class ReforgeHelper {
         double manaCostPenalty
     ) {}
 
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
+    private record CachedReforge(
+        long gameTime,
+        ItemStack main,
+        ItemStack head,
+        ItemStack chest,
+        ItemStack legs,
+        ItemStack feet,
+        EquippedReforgeBonuses bonuses
+    ) {}
+    private static final java.util.Map<java.util.UUID, CachedReforge> REFORGE_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void clearReforgeCache(java.util.UUID entityId) {
+        if (entityId != null) {
+            REFORGE_CACHE.remove(entityId);
+        }
+    }
+
     public static EquippedReforgeBonuses collectEquippedBonuses(LivingEntity entity) {
+        long now = entity.level().getGameTime();
+        ItemStack main = entity.getMainHandItem();
+        ItemStack head = entity.getItemBySlot(EquipmentSlot.HEAD);
+        ItemStack chest = entity.getItemBySlot(EquipmentSlot.CHEST);
+        ItemStack legs = entity.getItemBySlot(EquipmentSlot.LEGS);
+        ItemStack feet = entity.getItemBySlot(EquipmentSlot.FEET);
+        CachedReforge cached = REFORGE_CACHE.get(entity.getUUID());
+        if (cached != null
+                && cached.gameTime == now
+                && cached.main == main
+                && cached.head == head
+                && cached.chest == chest
+                && cached.legs == legs
+                && cached.feet == feet) {
+            return cached.bonuses;
+        }
+
         double crit = 0.0;
         double debuffDmg = 0.0;
         double lifesteal = 0.0;
@@ -296,7 +333,6 @@ public final class ReforgeHelper {
         int bastionPieces = 0;
         int blessedPieces = 0;
 
-        ItemStack main = entity.getMainHandItem();
         ReforgeComponent mainComp = getOrDefaultComponent(main);
         if (mainComp != null && mainComp.hasReforge()) {
             float mult = mainComp.effectiveRarity().multiplier();
@@ -314,7 +350,7 @@ public final class ReforgeHelper {
             }
         }
 
-        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
             ItemStack armor = entity.getItemBySlot(slot);
             ReforgeComponent comp = getOrDefaultComponent(armor);
             if (comp != null && comp.hasReforge()) {
@@ -360,7 +396,7 @@ public final class ReforgeHelper {
             manaPenalty += 0.10;
         }
 
-        return new EquippedReforgeBonuses(
+        EquippedReforgeBonuses result = new EquippedReforgeBonuses(
             crit,
             debuffDmg,
             lifesteal,
@@ -377,5 +413,10 @@ public final class ReforgeHelper {
             backstabBonus,
             manaPenalty
         );
+        if (REFORGE_CACHE.size() > 512) {
+            REFORGE_CACHE.clear();
+        }
+        REFORGE_CACHE.put(entity.getUUID(), new CachedReforge(now, main, head, chest, legs, feet, result));
+        return result;
     }
 }

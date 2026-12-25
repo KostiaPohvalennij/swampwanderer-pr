@@ -114,7 +114,13 @@ public class LightningSlashProjectileEntity extends Projectile {
                 if (owner instanceof Player p) {
                     target.setLastHurtByPlayer(p);
                 }
-                target.hurt(sl.damageSources().lightningBolt(), DAMAGE);
+                com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+                    owner instanceof Player p ? p : null,
+                    target,
+                    ChimeraYamatoCombat.ABILITY_LIGHTNING_SLASH,
+                    sl.damageSources().lightningBolt(),
+                    DAMAGE
+                );
                 target.invulnerableTime = prevInv;
 
                 sl.sendParticles(
@@ -132,14 +138,19 @@ public class LightningSlashProjectileEntity extends Projectile {
                 if (stacks >= 3) {
                     tag.putInt(ChimeraYamatoCombat.TAG_SHOCK_STACKS, 0);
                     tag.remove(ChimeraYamatoCombat.TAG_SHOCK_EXPIRE);
-                    target.addEffect(new MobEffectInstance(
-                        SwampWandererMod.ELECTROSHOCK,
-                        ChimeraYamatoCombat.ELECTROSHOCK_DURATION_TICKS,
-                        0,
-                        false,
-                        true,
-                        true
-                    ));
+                    com.swampwanderer.combat.WeaponAbilitySystem.applyEffect(
+                        owner instanceof Player p ? p : null,
+                        target,
+                        ChimeraYamatoCombat.ABILITY_LIGHTNING_SLASH,
+                        new MobEffectInstance(
+                            SwampWandererMod.ELECTROSHOCK,
+                            ChimeraYamatoCombat.ELECTROSHOCK_DURATION_TICKS,
+                            0,
+                            false,
+                            true,
+                            true
+                        )
+                    );
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
                         target,
                         new com.swampwanderer.progression.ProgressionNetwork.ElectroshockVfxPayload(

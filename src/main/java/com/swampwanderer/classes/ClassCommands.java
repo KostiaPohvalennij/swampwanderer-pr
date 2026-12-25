@@ -75,6 +75,29 @@ public final class ClassCommands {
                             );
                             return 1;
                         })))
+                .then(Commands.literal("dummyarmor")
+                    .then(Commands.argument("armor", IntegerArgumentType.integer(0, 100))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            int armor = IntegerArgumentType.getInteger(ctx, "armor");
+                            java.util.List<com.swampwanderer.entity.TestDummyEntity> dummies = player.level().getEntitiesOfClass(
+                                com.swampwanderer.entity.TestDummyEntity.class,
+                                player.getBoundingBox().inflate(8.0)
+                            );
+                            if (dummies.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.translatable("message.swampwanderer.dummy.not_found"));
+                                return 0;
+                            }
+                            com.swampwanderer.entity.TestDummyEntity nearest = dummies.stream()
+                                .min(java.util.Comparator.comparingDouble(d -> d.distanceToSqr(player)))
+                                .orElse(dummies.get(0));
+                            nearest.setDummyArmor(armor);
+                            ctx.getSource().sendSuccess(
+                                () -> Component.translatable("message.swampwanderer.dummy.armor_set", armor),
+                                false
+                            );
+                            return 1;
+                        })))
         );
     }
 }

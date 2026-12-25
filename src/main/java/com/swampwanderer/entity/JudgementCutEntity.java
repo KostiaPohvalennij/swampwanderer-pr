@@ -75,10 +75,14 @@ public class JudgementCutEntity extends Entity {
         }
 
         Entity targetEnt = this.targetUuid != null ? sl.getEntity(this.targetUuid) : null;
+        Player owner = this.ownerUuid != null ? sl.getPlayerByUUID(this.ownerUuid) : null;
         if (targetEnt instanceof LivingEntity target && target.isAlive()) {
             this.setPos(target.getX(), target.getY() + target.getBbHeight() * 0.55, target.getZ());
             if (this.tickCount == 1) {
-                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, DETONATE_TICK + 4, 4, false, false));
+                com.swampwanderer.combat.WeaponAbilitySystem.applyEffect(
+                    owner, target, com.swampwanderer.combat.ChimeraYamatoCombat.ABILITY_JUDGEMENT_CUT,
+                    new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, DETONATE_TICK + 4, 4, false, false)
+                );
                 sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 0.9f, 1.9f);
             } else if (this.tickCount % 3 == 0 && this.tickCount < DETONATE_TICK) {
@@ -92,10 +96,13 @@ public class JudgementCutEntity extends Entity {
             if (targetEnt instanceof LivingEntity target && target.isAlive()) {
                 int prevInv = target.invulnerableTime;
                 target.invulnerableTime = 0;
-                if (this.ownerUuid != null && sl.getPlayerByUUID(this.ownerUuid) instanceof Player owner) {
+                if (owner != null) {
                     target.setLastHurtByPlayer(owner);
                 }
-                target.hurt(sl.damageSources().lightningBolt(), DAMAGE);
+                com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+                    owner, target, com.swampwanderer.combat.ChimeraYamatoCombat.ABILITY_JUDGEMENT_CUT,
+                    sl.damageSources().lightningBolt(), DAMAGE
+                );
                 target.invulnerableTime = prevInv;
                 target.setDeltaMovement(Vec3.ZERO);
                 target.hurtMarked = true;

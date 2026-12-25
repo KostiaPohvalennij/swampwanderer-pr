@@ -69,6 +69,13 @@ import top.theillusivec4.curios.common.network.client.CPacketToggleRender;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, value = Dist.CLIENT)
 public final class InventoryTabsHandler {
+    private static final java.util.Map<Integer, Byte> CLIENT_VINE_FANG_HIDDEN_MASK = new java.util.HashMap<>();
+    private static boolean cachedBackstabIndicator = false;
+
+    public static byte getClientVineFangHiddenMask(int entityId) {
+        return CLIENT_VINE_FANG_HIDDEN_MASK.getOrDefault(entityId, (byte) 0);
+    }
+
     private static final String CURIOS_SCREEN_CLASS = "top.theillusivec4.curios.client.gui.CuriosScreen";
     private static final int TOP_BAR_H = 24;
     private static final int RAIL_W = 22;
@@ -215,6 +222,19 @@ public final class InventoryTabsHandler {
         return mc.player != null
             && (mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.HiveCrookItem
                 || mc.player.getOffhandItem().getItem() instanceof com.swampwanderer.item.HiveCrookItem);
+    }
+
+    private static ItemStack getHeldGenericIronsStaff(Minecraft mc) {
+        if (mc.player == null) {
+            return ItemStack.EMPTY;
+        }
+        if (IronsSpellbooksCompat.isGenericIronsStaff(mc.player.getMainHandItem())) {
+            return mc.player.getMainHandItem();
+        }
+        if (IronsSpellbooksCompat.isGenericIronsStaff(mc.player.getOffhandItem())) {
+            return mc.player.getOffhandItem();
+        }
+        return ItemStack.EMPTY;
     }
 
     private static String shortKeyLabel(KeyMapping km) {
@@ -756,15 +776,48 @@ public final class InventoryTabsHandler {
             com.swampwanderer.entity.VineFangProjectileEntity.clientSteerZ = 0.0f;
             com.swampwanderer.entity.VineFangProjectileEntity.clientSteerX = 0.0f;
         }
-        if (mc.screen == null && mc.options.keyAttack.isDown()) {
-            for (com.swampwanderer.entity.VineFangProjectileEntity p : mc.level.getEntitiesOfClass(
-                    com.swampwanderer.entity.VineFangProjectileEntity.class, mc.player.getBoundingBox().inflate(48.0))) {
-                if (p.getOwnerId() == mc.player.getId()) {
-                    mc.player.stopUsingItem();
-                    PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.DetachVineFangPayload());
-                    break;
+        CLIENT_VINE_FANG_HIDDEN_MASK.clear();
+        for (com.swampwanderer.entity.VineFangProjectileEntity p : mc.level.getEntitiesOfClass(
+                com.swampwanderer.entity.VineFangProjectileEntity.class, mc.player.getBoundingBox().inflate(56.0))) {
+            int oid = p.getOwnerId();
+            byte bit = (byte) (p.isLeftHand() ? 2 : 1);
+            CLIENT_VINE_FANG_HIDDEN_MASK.put(oid, (byte) (CLIENT_VINE_FANG_HIDDEN_MASK.getOrDefault(oid, (byte) 0) | bit));
+        }
+        if (mc.screen == null && mc.options.keyAttack.isDown()
+                && (getClientVineFangHiddenMask(mc.player.getId()) & 3) != 0) {
+            mc.player.stopUsingItem();
+            PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.DetachVineFangPayload());
+        }
+        if (mc.player.tickCount % 2 == 0) {
+            boolean showBs = false;
+            if (com.swampwanderer.classes.ClassStatCalculator.compute(
+                    ProgressionClientState.getClassData(),
+                    com.swampwanderer.classes.ClassConfigManager.get()
+                ).backstabDamageBonus() > 0.001) {
+                net.minecraft.world.entity.LivingEntity backstabTarget = null;
+                if (mc.crosshairPickEntity instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive()
+                    && mc.player.distanceToSqr(le) <= 25.0) {
+                    backstabTarget = le;
+                } else {
+                    net.minecraft.world.phys.Vec3 look = mc.player.getLookAngle();
+                    double bestD2 = 25.0;
+                    for (net.minecraft.world.entity.LivingEntity le : mc.level.getEntitiesOfClass(
+                            net.minecraft.world.entity.LivingEntity.class, mc.player.getBoundingBox().inflate(5.0),
+                            e -> e != mc.player && e.isAlive() && !e.isSpectator())) {
+                        double d2 = mc.player.distanceToSqr(le);
+                        if (d2 < bestD2) {
+                            net.minecraft.world.phys.Vec3 dir = le.position().add(0.0, le.getBbHeight() * 0.5, 0.0)
+                                .subtract(mc.player.getEyePosition()).normalize();
+                            if (dir.dot(look) > 0.7) {
+                                bestD2 = d2;
+                                backstabTarget = le;
+                            }
+                        }
+                    }
                 }
+                showBs = backstabTarget != null && com.swampwanderer.progression.ProgressionEvents.isBehindTarget(mc.player, backstabTarget);
             }
+            cachedBackstabIndicator = showBs;
         }
         boolean holdingLich = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
         if (!holdingLich && wasHoldingLichKatana) {
@@ -830,6 +883,11 @@ public final class InventoryTabsHandler {
                     PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.CastWeaponAbilityPayload());
                 } else if (isHoldingHiveCrook(mc)) {
                     mc.setScreen(new HiveCrookRadialScreen(getSpellsById()));
+                } else {
+                    ItemStack genericStaff = getHeldGenericIronsStaff(mc);
+                    if (!genericStaff.isEmpty()) {
+                        mc.setScreen(new StaffRadialScreen(getSpellsById(), genericStaff));
+                    }
                 }
             }
         }
@@ -841,6 +899,20 @@ public final class InventoryTabsHandler {
                     && !GrabClientHandler.isLocalPlayerHolding()
                     && !BloodsandBastionClientHandler.isLocalPlayerControlsLocked()) {
                     PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.CastHiveCrookSpellPayload(selectedHiveCrookSpell));
+                }
+            }
+        } else if (!holdingKatanaOrYamato) {
+            ItemStack genericStaff = getHeldGenericIronsStaff(mc);
+            if (!genericStaff.isEmpty()) {
+                while (BACKSTAB_STRIKE_KEY.consumeClick()) {
+                    if (mc.screen == null && IronsSpellbooksCompat.isLoaded()
+                        && !GrabClientHandler.isLocalPlayerHolding()
+                        && !BloodsandBastionClientHandler.isLocalPlayerControlsLocked()) {
+                        int sel = IronsSpellbooksCompat.getStaffSelectedSlot(genericStaff);
+                        PacketDistributor.sendToServer(new com.swampwanderer.progression.ProgressionNetwork.StaffWheelActionPayload(
+                            IronsSpellbooksCompat.STAFF_ACTION_CAST, sel, ""
+                        ));
+                    }
                 }
             }
         }
@@ -1368,6 +1440,42 @@ public final class InventoryTabsHandler {
                 .map(attr -> mc.player.getAttributeValue(attr) * 100.0)
                 .orElse(100.0)
             : 0.0;
+        int moveSpdPct = (int) Math.round((mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED) / 0.10) * 100.0);
+        boolean showMoveSpd = moveSpdPct != 100;
+        int kbResistPct = (int) Math.round(mc.player.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) * 100.0);
+        boolean showKbResist = kbResistPct >= 1;
+        var armorWeight = com.swampwanderer.combat.ArmorWeightSystem.getWeightClass(mc.player);
+        double gearAffinity = com.swampwanderer.combat.ArmorWeightSystem.computeClassGearAffinity(mc.player, ProgressionClientState.getClassData());
+        boolean showGearAffinity = ProgressionClientState.getClassData().getCenterClass() != null && gearAffinity < 0.99;
+        double externalLifeSteal = BuiltInRegistries.ATTRIBUTE
+            .getHolder(ResourceLocation.fromNamespaceAndPath("apothic_attributes", "life_steal"))
+            .map(mc.player::getAttribute)
+            .map(inst -> Math.max(0.0, inst.getValue() - inst.getBaseValue()))
+            .orElse(0.0);
+        double reforgeLifeSteal = com.swampwanderer.reforge.ReforgeHelper.collectEquippedBonuses(mc.player).lifestealRatio();
+        double totalLifeStealPct = (externalLifeSteal + reforgeLifeSteal) * 100.0;
+        boolean showLifeSteal = totalLifeStealPct >= 0.05;
+        double luckVal = mc.player.getAttributeValue(Attributes.LUCK);
+        boolean showLuck = Math.abs(luckVal) >= 0.05;
+        int equippedCurios = 0;
+        int equippedRelicsOrArtifacts = 0;
+        var curiosOpt = CuriosApi.getCuriosInventory(mc.player);
+        if (curiosOpt.isPresent()) {
+            for (ICurioStacksHandler handler : curiosOpt.get().getCurios().values()) {
+                IDynamicStackHandler stacks = handler.getStacks();
+                for (int i = 0; i < stacks.getSlots(); i++) {
+                    ItemStack curioStack = stacks.getStackInSlot(i);
+                    if (!curioStack.isEmpty()) {
+                        equippedCurios++;
+                        String ns = BuiltInRegistries.ITEM.getKey(curioStack.getItem()).getNamespace();
+                        if ("relics".equals(ns) || "artifacts".equals(ns)) {
+                            equippedRelicsOrArtifacts++;
+                        }
+                    }
+                }
+            }
+        }
+        boolean showRelicsSection = equippedCurios > 0 || showLuck;
 
         int usedBag = countUsedBagSlots(mc.player);
         int unlockedBag = unlockedBagSlots();
@@ -1375,9 +1483,12 @@ public final class InventoryTabsHandler {
 
         // Compute content height dynamically for smooth scissor/scrolling
         int contentH = 0;
-        contentH += 10 + 10 + 10 + (maxMana > 0 ? 10 : 0) + 2; // Основні
-        contentH += 10 + 10 + (magicDrPct >= 0.05 ? 10 : 0) + 2; // Захист
-        contentH += 10 + 10 + 10 + (IronsSpellbooksCompat.isLoaded() ? 10 : 0) + 2; // Атака
+        contentH += 10 + 10 + 10 + (maxMana > 0 ? 10 : 0) + (showMoveSpd ? 10 : 0) + 2; // Основні
+        contentH += 10 + 10 + (magicDrPct >= 0.05 ? 10 : 0) + (showKbResist ? 10 : 0) + 10 + (showGearAffinity ? 10 : 0) + 2; // Захист
+        contentH += 10 + 10 + 10 + (IronsSpellbooksCompat.isLoaded() ? 10 : 0) + (showLifeSteal ? 10 : 0) + 2; // Атака
+        if (showRelicsSection) {
+            contentH += 10 + (equippedCurios > 0 ? 10 : 0) + (showLuck ? 10 : 0) + 2; // Артефакти / Реліквії
+        }
         contentH += 10 + 10; // Вантажність
 
         statsMaxScroll = Math.max(0, contentH - areaH);
@@ -1396,6 +1507,9 @@ public final class InventoryTabsHandler {
         if (maxMana > 0) {
             g.drawString(mc.font, "Мана: " + curMana + "/" + maxMana, areaX + 4, y, InventoryThemeConfig.manaText()); y += 10;
         }
+        if (showMoveSpd) {
+            g.drawString(mc.font, Component.translatable("ui.swampwanderer.inv.move_speed", moveSpdPct), areaX + 4, y, text); y += 10;
+        }
         y += 2;
 
         // 2) Захист
@@ -1403,6 +1517,14 @@ public final class InventoryTabsHandler {
         g.drawString(mc.font, "Броня: " + armor + " (" + physDrStr + ")", areaX + 4, y, text); y += 10;
         if (magicDrPct >= 0.05) {
             g.drawString(mc.font, "Маг. опір: " + magicDrStr, areaX + 4, y, InventoryThemeConfig.manaText()); y += 10;
+        }
+        if (showKbResist) {
+            g.drawString(mc.font, Component.translatable("ui.swampwanderer.inv.kb_resist", kbResistPct), areaX + 4, y, text); y += 10;
+        }
+        Component weightLabel = Component.translatable("ui.swampwanderer.weight." + armorWeight.name().toLowerCase(java.util.Locale.ROOT));
+        g.drawString(mc.font, Component.translatable("ui.swampwanderer.inv.armor_weight", weightLabel), areaX + 4, y, dim); y += 10;
+        if (showGearAffinity) {
+            g.drawString(mc.font, Component.translatable("ui.swampwanderer.inv.gear_affinity", Math.round(gearAffinity * 100.0)), areaX + 4, y, InventoryThemeConfig.statusWarning()); y += 10;
         }
         y += 2;
 
@@ -1422,9 +1544,38 @@ public final class InventoryTabsHandler {
         if (IronsSpellbooksCompat.isLoaded()) {
             g.drawString(mc.font, String.format(java.util.Locale.ROOT, "Сила магії: %d%%", Math.round(spellPowerPct)), areaX + 4, y, InventoryThemeConfig.xpText()); y += 10;
         }
+        if (showLifeSteal) {
+            g.drawString(
+                mc.font,
+                Component.translatable("ui.swampwanderer.inv.lifesteal", String.format(java.util.Locale.ROOT, "%.1f", totalLifeStealPct)),
+                areaX + 4, y, InventoryThemeConfig.hpText()
+            );
+            y += 10;
+        }
         y += 2;
 
-        // 4) Вантажність
+        // 4) Артефакти / Реліквії (Curios, Relics, Artifacts)
+        if (showRelicsSection) {
+            g.drawString(mc.font, Component.translatable("ui.swampwanderer.inv.section.relics"), areaX + 2, y, accent); y += 10;
+            if (equippedCurios > 0) {
+                Component eqLine = equippedRelicsOrArtifacts > 0
+                    ? Component.translatable("ui.swampwanderer.inv.curios_equipped_detail", equippedCurios, equippedRelicsOrArtifacts)
+                    : Component.translatable("ui.swampwanderer.inv.curios_equipped", equippedCurios);
+                g.drawString(mc.font, eqLine, areaX + 4, y, text); y += 10;
+            }
+            if (showLuck) {
+                String sign = luckVal > 0 ? "+" : "";
+                g.drawString(
+                    mc.font,
+                    Component.translatable("ui.swampwanderer.inv.luck", sign + String.format(java.util.Locale.ROOT, "%.1f", luckVal)),
+                    areaX + 4, y, InventoryThemeConfig.xpText()
+                );
+                y += 10;
+            }
+            y += 2;
+        }
+
+        // 5) Вантажність
         g.drawString(mc.font, "Вантажність", areaX + 2, y, accent); y += 10;
         g.drawString(mc.font, "Слоти: " + usedBag + "/" + unlockedBag + " (макс. " + maxBag + ")", areaX + 4, y, dim);
 
@@ -1748,7 +1899,7 @@ public final class InventoryTabsHandler {
         }
         boolean holdingFangs = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsItem
             || mc.player.getOffhandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsOffhandItem;
-        return holdingFangs || isHoldingHiveCrook(mc);
+        return holdingFangs || isHoldingHiveCrook(mc) || !getHeldGenericIronsStaff(mc).isEmpty();
     }
 
     private static void drawSymmetricHudBar(
@@ -1939,38 +2090,12 @@ public final class InventoryTabsHandler {
             }
         }
 
-        // Assassin Backstab Zone Indicator near crosshair
-        if (com.swampwanderer.classes.ClassStatCalculator.compute(
-                ProgressionClientState.getClassData(),
-                com.swampwanderer.classes.ClassConfigManager.get()
-            ).backstabDamageBonus() > 0.001) {
-            net.minecraft.world.entity.LivingEntity backstabTarget = null;
-            if (mc.crosshairPickEntity instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive()
-                && mc.player.distanceToSqr(le) <= 25.0) {
-                backstabTarget = le;
-            } else {
-                net.minecraft.world.phys.Vec3 look = mc.player.getLookAngle();
-                double bestD2 = 25.0;
-                for (net.minecraft.world.entity.LivingEntity le : mc.level.getEntitiesOfClass(
-                        net.minecraft.world.entity.LivingEntity.class, mc.player.getBoundingBox().inflate(5.0),
-                        e -> e != mc.player && e.isAlive() && !e.isSpectator())) {
-                    double d2 = mc.player.distanceToSqr(le);
-                    if (d2 < bestD2) {
-                        net.minecraft.world.phys.Vec3 dir = le.position().add(0.0, le.getBbHeight() * 0.5, 0.0)
-                            .subtract(mc.player.getEyePosition()).normalize();
-                        if (dir.dot(look) > 0.7) {
-                            bestD2 = d2;
-                            backstabTarget = le;
-                        }
-                    }
-                }
-            }
-            if (backstabTarget != null && com.swampwanderer.progression.ProgressionEvents.isBehindTarget(mc.player, backstabTarget)) {
-                int sw = mc.getWindow().getGuiScaledWidth();
-                int sh = mc.getWindow().getGuiScaledHeight();
-                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-                g.blit(HUD_BACKSTAB_ICON, sw / 2 - 8, sh / 2 + 12, 0, 0, 16, 16, 16, 16);
-            }
+        // Assassin Backstab Zone Indicator near crosshair (cached in onClientTick)
+        if (cachedBackstabIndicator) {
+            int sw = mc.getWindow().getGuiScaledWidth();
+            int sh = mc.getWindow().getGuiScaledHeight();
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            g.blit(HUD_BACKSTAB_ICON, sw / 2 - 8, sh / 2 + 12, 0, 0, 16, 16, 16, 16);
         }
 
         if (!IronsSpellbooksCompat.isLoaded()) {
@@ -1987,7 +2112,9 @@ public final class InventoryTabsHandler {
         boolean holdingFangs = mc.player.getMainHandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsItem
             || mc.player.getOffhandItem().getItem() instanceof com.swampwanderer.item.TwinBogIronFangsOffhandItem;
         boolean holdingHiveCrook = isHoldingHiveCrook(mc);
-        if (!anyEquipped && !holdingFangs && !holdingHiveCrook) {
+        ItemStack genericStaff = holdingHiveCrook ? ItemStack.EMPTY : getHeldGenericIronsStaff(mc);
+        boolean holdingGenericStaff = !genericStaff.isEmpty();
+        if (!anyEquipped && !holdingFangs && !holdingHiveCrook && !holdingGenericStaff) {
             return;
         }
 
@@ -2054,6 +2181,33 @@ public final class InventoryTabsHandler {
             String castLbl = shortKeyLabel(BACKSTAB_STRIKE_KEY);
             int kw = mc.font.width(castLbl);
             g.drawString(mc.font, castLbl, hx + boxSize - kw - 3, sy + boxSize - 10, InventoryThemeConfig.textBright(), true);
+        }
+
+        if (holdingGenericStaff) {
+            int gx = sx + (anyEquipped ? (boxSize + 6) : 0) + (holdingFangs ? (boxSize + 6) : 0);
+            int idx = IronsSpellbooksCompat.getStaffSelectedSlot(genericStaff);
+            List<ResourceLocation> bound = IronsSpellbooksCompat.getStaffBoundSpells(genericStaff);
+            ResourceLocation spellId = idx < bound.size() ? bound.get(idx) : null;
+            MagicSpellView view = spellId != null ? getSpellsById().get(spellId) : null;
+            ResourceLocation iconTex = (view != null && view.texture() != null)
+                ? view.texture()
+                : (spellId != null ? IronsSpellbooksCompat.getSpellIcon(spellId) : null);
+            ProgressionUi.drawBoxFrame(g, gx, sy, boxSize, boxSize);
+            ProgressionUi.drawRecessedSlot(g, gx + 3, sy + 3, boxSize - 6, InventoryThemeConfig.border());
+            if (iconTex != null) {
+                g.blit(iconTex, gx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 16, 16, 16, 16);
+                float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(spellId);
+                if (cdPct > 0.001f) {
+                    drawClockwiseCooldownSweep(g, gx + 4, sy + 4, boxSize - 8, 1.0f - Math.min(1.0f, cdPct));
+                }
+            } else {
+                g.drawCenteredString(mc.font, String.valueOf(idx + 1), gx + boxSize / 2, sy + boxSize / 2 - 4, InventoryThemeConfig.textMuted());
+            }
+            String wheelLbl = shortKeyLabel(WEAPON_ABILITY_KEY);
+            g.drawString(mc.font, wheelLbl, gx + 3, sy + 2, InventoryThemeConfig.accent(), true);
+            String castLbl = shortKeyLabel(BACKSTAB_STRIKE_KEY);
+            int kw = mc.font.width(castLbl);
+            g.drawString(mc.font, castLbl, gx + boxSize - kw - 3, sy + boxSize - 10, InventoryThemeConfig.textBright(), true);
         }
     }
 

@@ -308,6 +308,11 @@ public final class ClassStatCalculator {
         if (data == null || cfg == null || data.getCenterClass() == null) {
             return ComputedClassStats.zero();
         }
+        ComputedClassStats cached = data.getCachedStats(cfg);
+        if (cached != null) {
+            return cached;
+        }
+        int rev = data.getRevision();
         ClassType center = data.getCenterClass();
         SubclassType activeWar = data.getActiveWarriorSubclass();
         SubclassType activeMage = data.getActiveMageSubclass();
@@ -603,7 +608,7 @@ public final class ClassStatCalculator {
             staminaMult += mcDebuff.staminaDelta;
         }
 
-        return new ComputedClassStats(
+        ComputedClassStats result = new ComputedClassStats(
             maxHealthMult, staminaMult, staminaRegenMult, meleeDamageMult, attackSpeedMult,
             armorMult, armorNegation, impactMult, stunArmorMult, knockbackResist, moveSpeedMult, maxManaMult, manaRegenMult,
             spellPowerMult, elementalAttackPowerBonus, elementalAttackCooldownBonus, nonAttackSpellPowerMult, fireSpellPowerMult, iceSpellPowerMult,
@@ -623,6 +628,8 @@ public final class ClassStatCalculator {
             warBaseScale, mageBaseScale, warSubScale, mageSubScale, applyDebuffs,
             Map.copyOf(acc.dynamicAttributeMods)
         );
+        data.putCachedStats(rev, cfg, result);
+        return result;
     }
 
     public static List<String> buildSummaryLines(PlayerClassData data, ClassConfig cfg) {

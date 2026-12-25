@@ -75,6 +75,14 @@ public final class DummyDamageMeter {
 
     private DummyDamageMeter() {}
 
+    public static boolean wasRecentCrit(ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        Long critTick = RECENT_CRIT_TICK.get(player.getUUID());
+        return critTick != null && (player.level().getGameTime() - critTick) <= 1L;
+    }
+
     public static void recordPlayerCrit(ServerPlayer player) {
         if (player == null) {
             return;

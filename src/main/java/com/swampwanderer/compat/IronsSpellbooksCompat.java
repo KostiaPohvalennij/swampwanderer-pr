@@ -338,6 +338,81 @@ public final class IronsSpellbooksCompat {
         Internal.castWeaponRootSpell(player);
     }
 
+    public static final int STAFF_WHEEL_SLOTS = 4;
+    public static final byte STAFF_ACTION_SELECT = 0;
+    public static final byte STAFF_ACTION_BIND = 1;
+    public static final byte STAFF_ACTION_CLEAR = 2;
+    public static final byte STAFF_ACTION_CAST = 3;
+    private static final String TAG_STAFF_SPELLS = "swampwanderer_staff_spells";
+    private static final String TAG_STAFF_SEL = "swampwanderer_staff_sel";
+
+    public static boolean isGenericIronsStaff(ItemStack stack) {
+        return isLoaded()
+            && stack != null
+            && !stack.isEmpty()
+            && !(stack.getItem() instanceof com.swampwanderer.item.HiveCrookItem)
+            && Internal.isStaffItem(stack);
+    }
+
+    public static List<ResourceLocation> getStaffBoundSpells(ItemStack stack) {
+        List<ResourceLocation> out = new ArrayList<>(STAFF_WHEEL_SLOTS);
+        for (int i = 0; i < STAFF_WHEEL_SLOTS; i++) {
+            out.add(null);
+        }
+        if (stack == null || stack.isEmpty()) {
+            return out;
+        }
+        var customData = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (customData == null) {
+            return out;
+        }
+        CompoundTag tag = customData.copyTag();
+        if (tag.contains(TAG_STAFF_SPELLS, net.minecraft.nbt.Tag.TAG_LIST)) {
+            net.minecraft.nbt.ListTag list = tag.getList(TAG_STAFF_SPELLS, net.minecraft.nbt.Tag.TAG_STRING);
+            for (int i = 0; i < Math.min(STAFF_WHEEL_SLOTS, list.size()); i++) {
+                String s = list.getString(i);
+                if (s != null && !s.isBlank()) {
+                    out.set(i, ResourceLocation.tryParse(s));
+                }
+            }
+        }
+        return out;
+    }
+
+    public static int getStaffSelectedSlot(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return 0;
+        }
+        var customData = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (customData == null) {
+            return 0;
+        }
+        return Math.max(0, Math.min(STAFF_WHEEL_SLOTS - 1, customData.copyTag().getInt(TAG_STAFF_SEL)));
+    }
+
+    private static void saveStaffData(ItemStack stack, List<ResourceLocation> spells, int selectedSlot) {
+        net.minecraft.world.item.component.CustomData.update(
+            net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+            stack,
+            tag -> {
+                net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+                for (int i = 0; i < STAFF_WHEEL_SLOTS; i++) {
+                    ResourceLocation id = i < spells.size() ? spells.get(i) : null;
+                    list.add(net.minecraft.nbt.StringTag.valueOf(id != null ? id.toString() : ""));
+                }
+                tag.put(TAG_STAFF_SPELLS, list);
+                tag.putInt(TAG_STAFF_SEL, Math.max(0, Math.min(STAFF_WHEEL_SLOTS - 1, selectedSlot)));
+            }
+        );
+    }
+
+    public static void handleStaffWheelAction(ServerPlayer player, byte action, int slot, String spellIdStr) {
+        if (player == null || !isLoaded()) {
+            return;
+        }
+        Internal.handleStaffWheelAction(player, action, slot, spellIdStr);
+    }
+
     public static void castHiveCrookSpell(ServerPlayer player, int spellIndex) {
         if (player == null || !isLoaded()) {
             return;
@@ -417,12 +492,24 @@ public final class IronsSpellbooksCompat {
         );
         private static final GrimoireBuff DEFAULT_GRIMOIRE_BUFF = new GrimoireBuff("attack", "", 10, 0, 0, 10);
 
+        private static boolean isStaffItem(ItemStack stack) {
+            return stack.getItem() instanceof io.redspace.ironsspellbooks.item.weapons.StaffItem;
+        }
+
         private static GrimoireBuff getBuffForStack(ItemStack stack) {
             if (stack.isEmpty() || !(stack.getItem() instanceof SpellBook)) {
                 return null;
             }
             ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-            return GRIMOIRE_BUFFS.getOrDefault(itemId.getPath(), DEFAULT_GRIMOIRE_BUFF);
+            GrimoireBuffConfig.GrimoireEntry e = GrimoireBuffConfig.get().getForBookPath(itemId.getPath());
+            return new GrimoireBuff(
+                e.roleKey != null ? e.roleKey : "",
+                e.schoolKey != null ? e.schoolKey : "",
+                e.damagePct,
+                e.bonusLevel,
+                e.cooldownPct,
+                e.manaPct
+            );
         }
 
         private static GrimoireBuff getActiveGrimoireBuff(Player player) {
@@ -700,14 +787,39 @@ public final class IronsSpellbooksCompat {
                     dmg = ClassCombatCoreHandler.modifySpellDamage(attacker, event.getEntity(), spellId, schoolPath, dmg);
                 }
                 event.setAmount(dmg);
+                if (schoolPath != null && !schoolPath.isEmpty()) {
+                    com.swampwanderer.combat.ElementalReactionSystem.applyElement(event.getEntity(), attacker, schoolPath, dmg);
+                }
             });
 
             NeoForge.EVENT_BUS.addListener((ItemTooltipEvent event) -> {
-                GrimoireBuff buff = getBuffForStack(event.getItemStack());
+                ItemStack stack = event.getItemStack();
+                if (isGenericIronsStaff(stack)) {
+                    event.getToolTip().add(Component.translatable("tooltip.swampwanderer.staff_wheel.controls").withStyle(ChatFormatting.AQUA));
+                    List<ResourceLocation> bound = getStaffBoundSpells(stack);
+                    boolean any = false;
+                    for (int i = 0; i < bound.size(); i++) {
+                        ResourceLocation bid = bound.get(i);
+                        if (bid != null) {
+                            any = true;
+                            event.getToolTip().add(Component.translatable(
+                                "tooltip.swampwanderer.staff_wheel.slot",
+                                i + 1,
+                                Component.translatable("spell." + bid.getNamespace() + "." + bid.getPath())
+                            ).withStyle(ChatFormatting.GREEN));
+                        }
+                    }
+                    if (!any) {
+                        event.getToolTip().add(Component.translatable("tooltip.swampwanderer.staff_wheel.empty").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                    return;
+                }
+                GrimoireBuff buff = getBuffForStack(stack);
                 if (buff == null) {
                     return;
                 }
                 event.getToolTip().add(Component.translatable("tooltip.swampwanderer.grimoire_header").withStyle(ChatFormatting.LIGHT_PURPLE));
+                event.getToolTip().add(Component.translatable("tooltip.swampwanderer.grimoire_catalyst_hint").withStyle(ChatFormatting.DARK_GRAY));
                 if (!buff.roleKey().isEmpty()) {
                     event.getToolTip().add(Component.translatable(
                         "tooltip.swampwanderer.grimoire_role",
@@ -1093,6 +1205,66 @@ public final class IronsSpellbooksCompat {
                 });
             } finally {
                 ACTIVE_WEAPON_ROOT_CASTERS.remove(player.getUUID());
+            }
+        }
+
+        private static void handleStaffWheelAction(ServerPlayer player, byte action, int slot, String spellIdStr) {
+            if (!player.isAlive() || player.isSpectator() || slot < 0 || slot >= STAFF_WHEEL_SLOTS) {
+                return;
+            }
+            ItemStack staffStack = ItemStack.EMPTY;
+            if (isGenericIronsStaff(player.getMainHandItem())) {
+                staffStack = player.getMainHandItem();
+            } else if (isGenericIronsStaff(player.getOffhandItem())) {
+                staffStack = player.getOffhandItem();
+            }
+            if (staffStack.isEmpty()) {
+                return;
+            }
+            List<ResourceLocation> bound = getStaffBoundSpells(staffStack);
+            int sel = getStaffSelectedSlot(staffStack);
+            PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+            ProgressionConfig config = ProgressionConfigManager.get();
+
+            if (action == STAFF_ACTION_SELECT) {
+                saveStaffData(staffStack, bound, slot);
+                return;
+            }
+            if (action == STAFF_ACTION_CLEAR) {
+                bound.set(slot, null);
+                saveStaffData(staffStack, bound, sel);
+                return;
+            }
+            if (action == STAFF_ACTION_BIND) {
+                ResourceLocation spellId = ResourceLocation.tryParse(spellIdStr != null ? spellIdStr : "");
+                if (spellId == null || !isSpellLearnedForPlayer(data, config, spellId)) {
+                    return;
+                }
+                bound.set(slot, spellId);
+                saveStaffData(staffStack, bound, slot);
+                return;
+            }
+            if (action == STAFF_ACTION_CAST) {
+                ResourceLocation spellId = bound.get(slot);
+                if (spellId == null || !isSpellLearnedForPlayer(data, config, spellId)) {
+                    return;
+                }
+                AbstractSpell spell = SpellRegistry.getSpell(spellId);
+                if (spell == null || !spell.isEnabled()) {
+                    return;
+                }
+                int maxLvl = Math.max(1, spell.getMaxLevel());
+                int allowedMax = ClassRules.getEffectiveMagicMaxLevel(data, spellId, maxLvl);
+                int spellLevel = Math.max(1, Math.min(Math.max(1, data.getMagicRank(spellId)), allowedMax));
+                spell.attemptInitiateCast(
+                    staffStack,
+                    spellLevel,
+                    player.level(),
+                    player,
+                    CastSource.SPELLBOOK,
+                    true,
+                    "swampwanderer_staff_wheel"
+                );
             }
         }
 

@@ -3,7 +3,6 @@ package com.swampwanderer.item;
 import com.swampwanderer.SwampWandererMod;
 import io.redspace.ironsspellbooks.entity.armor.GenericCustomArmorRenderer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -172,7 +171,9 @@ public class WayfarerWarriorArmorItem extends ArmorItem implements GeoItem {
         tooltip.add(Component.literal("Стартове спорядження Воїна (Укріплене залізо)").withStyle(ChatFormatting.GREEN));
         tooltip.add(Component.literal("Клас: Воїн (Середня броня)").withStyle(ChatFormatting.GRAY));
 
-        boolean setActive = Minecraft.getInstance().player != null && hasFullSet(Minecraft.getInstance().player);
+        Player localPlayer = net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
+            ? ClientPlayerBridge.getLocalPlayer() : null;
+        boolean setActive = localPlayer != null && hasFullSet(localPlayer);
         tooltip.add(
             Component.literal("Бонус сету (4/4): +8% швидкості регенерації стаміни")
                 .withStyle(setActive ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY)
@@ -212,6 +213,12 @@ public class WayfarerWarriorArmorItem extends ArmorItem implements GeoItem {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return this.cache;
+    }
+
+    private static final class ClientPlayerBridge {
+        private static Player getLocalPlayer() {
+            return net.minecraft.client.Minecraft.getInstance().player;
+        }
     }
 
     private static final class WayfarerGeoModel extends GeoModel<WayfarerWarriorArmorItem> {

@@ -54,6 +54,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class ClassCombatCoreHandler {
     private static final ThreadLocal<Boolean> ADJUSTING_EFFECT = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Map<UUID, Long> RECENT_POTION_DRINK_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> RECENT_HEALING_POTION_TICK = new ConcurrentHashMap<>();
+    private static final ThreadLocal<Boolean> IN_ALCHEMIST_POTION_SHARE = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Map<UUID, Long> RECENT_SPELL_HEAL_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Double> RECENT_SPELL_HEAL_BONUS = new ConcurrentHashMap<>();
     private static final Map<UUID, ServerPlayer> RECENT_SPELL_HEAL_CASTER = new ConcurrentHashMap<>();
@@ -453,6 +455,7 @@ public final class ClassCombatCoreHandler {
             if (caster != null) {
                 ClassActiveSkillsHandler.handleOverhealShield(caster, target, event.getAmount());
                 tryCleanseDebuff(caster, target);
+                com.swampwanderer.combat.ThreatSystem.addHealThreat(caster, target, event.getAmount());
             }
             return;
         }
@@ -469,6 +472,59 @@ public final class ClassCombatCoreHandler {
             ClassActiveSkillsHandler.handleOverhealShield(sp, sp, event.getAmount());
             if (stats.cleanseOnHealChance() > 0.001) {
                 tryCleanseDebuff(sp, sp);
+            }
+            // Alchemist passive (#10): share 25%..70% (scales with RPG level 1..50) of healing-potion HP to nearby allies
+            if (!IN_ALCHEMIST_POTION_SHARE.get()
+                && event.getAmount() > 0.05f
+                && !ClassActiveSkillsHandler.isPhilosopherStoneActive(sp)) {
+                Long potHealTick = RECENT_HEALING_POTION_TICK.remove(sp.getUUID());
+                if (potHealTick != null && (now - potHealTick) <= 2L) {
+                    PlayerProgressionData pData = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    if (pData.getClassData().isSubclassActive(SubclassType.ALCHEMIST)) {
+                        var ccfg = com.swampwanderer.combat.CombatCoreConfig.get();
+                        int rpgLvl = Math.max(1, pData.getRpgLevel());
+                        double prog = Math.min(1.0, Math.max(0.0, (rpgLvl - 1) / 49.0));
+                        double shareRatio = ccfg.alchemistPotionHealMinShare
+                            + (ccfg.alchemistPotionHealMaxShare - ccfg.alchemistPotionHealMinShare) * prog;
+                        float allyHeal = (float) (event.getAmount() * shareRatio);
+                        if (allyHeal > 0.05f) {
+                            double rad = ccfg.alchemistPotionHealRadius * (1.0 + stats.supportRadiusBonus());
+                            List<LivingEntity> nearby = sp.level().getEntitiesOfClass(
+                                LivingEntity.class,
+                                sp.getBoundingBox().inflate(rad),
+                                e -> e != sp && e.isAlive() && e.getHealth() < e.getMaxHealth()
+                            );
+                            boolean healedAny = false;
+                            IN_ALCHEMIST_POTION_SHARE.set(Boolean.TRUE);
+                            try {
+                                for (LivingEntity ally : nearby) {
+                                    if (ClassAllyHelper.isAlly(sp, ally)) {
+                                        ally.heal(allyHeal);
+                                        com.swampwanderer.combat.ThreatSystem.addHealThreat(sp, ally, allyHeal);
+                                        healedAny = true;
+                                        if (sp.level() instanceof ServerLevel sl) {
+                                            sl.sendParticles(
+                                                net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                                                ally.getX(), ally.getY() + ally.getBbHeight() * 0.7, ally.getZ(),
+                                                6, 0.3, 0.3, 0.3, 0.04
+                                            );
+                                        }
+                                    }
+                                }
+                            } finally {
+                                IN_ALCHEMIST_POTION_SHARE.set(Boolean.FALSE);
+                            }
+                            if (healedAny && sp.level() instanceof ServerLevel sl) {
+                                sl.playSound(
+                                    null, sp.getX(), sp.getY(), sp.getZ(),
+                                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                                    net.minecraft.sounds.SoundSource.PLAYERS,
+                                    0.6f, 1.3f
+                                );
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -492,6 +548,9 @@ public final class ClassCombatCoreHandler {
             return;
         }
         long now = player.level().getGameTime();
+        if (now % 20L != 0L) {
+            return;
+        }
         ClassStatCalculator.ComputedClassStats stats = getStats(player);
 
         // Tank out-of-combat regeneration (+8%/rank)
@@ -562,12 +621,37 @@ public final class ClassCombatCoreHandler {
         }
     }
 
+    private static boolean isHealingPotion(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof PotionItem)) {
+            return false;
+        }
+        String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        if (path.contains("healing_potion")) {
+            return true;
+        }
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+        if (contents != null) {
+            for (MobEffectInstance eff : contents.getAllEffects()) {
+                if (eff.getEffect().equals(MobEffects.HEAL)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @SubscribeEvent
     public static void onPotionStart(LivingEntityUseItemEvent.Start event) {
         if (event.getEntity() instanceof ServerPlayer sp && event.getItem().getItem() instanceof PotionItem) {
+            int baseDur = event.getDuration();
+            if (isHealingPotion(event.getItem())) {
+                baseDur = Math.min(baseDur, com.swampwanderer.combat.CombatCoreConfig.get().healingPotionDrinkTicks);
+            }
             double speedBonus = getStats(sp).drinkSpeedBonus();
-            if (speedBonus > 0.001) {
-                int newDur = Math.max(4, (int) Math.round(event.getDuration() / (1.0 + speedBonus)));
+            int newDur = speedBonus > 0.001
+                ? Math.max(4, (int) Math.round(baseDur / (1.0 + speedBonus)))
+                : Math.max(4, baseDur);
+            if (newDur != event.getDuration()) {
                 event.setDuration(newDur);
             }
         }
@@ -578,7 +662,11 @@ public final class ClassCombatCoreHandler {
         if (!(event.getEntity() instanceof ServerPlayer sp) || !(event.getItem().getItem() instanceof PotionItem)) {
             return;
         }
-        RECENT_POTION_DRINK_TICK.put(sp.getUUID(), sp.level().getGameTime());
+        long now = sp.level().getGameTime();
+        RECENT_POTION_DRINK_TICK.put(sp.getUUID(), now);
+        if (isHealingPotion(event.getItem())) {
+            RECENT_HEALING_POTION_TICK.put(sp.getUUID(), now);
+        }
         ClassStatCalculator.ComputedClassStats stats = getStats(sp);
 
         // Alchemist save potion chance (+5%/rank)
@@ -817,6 +905,7 @@ public final class ClassCombatCoreHandler {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
         RECENT_POTION_DRINK_TICK.remove(id);
+        RECENT_HEALING_POTION_TICK.remove(id);
         RECENT_SPELL_HEAL_TICK.remove(id);
         RECENT_SPELL_HEAL_BONUS.remove(id);
         RECENT_SPELL_HEAL_CASTER.remove(id);

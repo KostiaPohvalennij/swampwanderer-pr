@@ -61,9 +61,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID)
 public final class ProgressionEvents {
-    private static final Map<UUID, Integer> CRIT_EVENT_TICK = new HashMap<>();
-    private static final Map<UUID, int[]> BLOODLUST_STATE = new HashMap<>();
-    private static final Map<UUID, Integer> DUELIST_HIT_COUNT = new HashMap<>();
+    private static final Map<UUID, Integer> CRIT_EVENT_TICK = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<UUID, int[]> BLOODLUST_STATE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> DUELIST_HIT_COUNT = new java.util.concurrent.ConcurrentHashMap<>();
     private static final ResourceLocation BLOODLUST_DMG_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "spec_bloodlust_dmg");
     private static final ResourceLocation BLOODLUST_SPD_ID = ResourceLocation.fromNamespaceAndPath("swampwanderer", "spec_bloodlust_spd");
 
@@ -204,10 +204,16 @@ public final class ProgressionEvents {
         double weaponCrit = (player.getMainHandItem().getItem() instanceof TwinBogIronFangsItem
             || player.getOffhandItem().getItem() instanceof TwinBogIronFangsOffhandItem) ? 5.0 : 0.0;
         var reforgeBonuses = com.swampwanderer.reforge.ReforgeHelper.collectEquippedBonuses(player);
+        double externalCritPct = net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE
+            .getHolder(ResourceLocation.fromNamespaceAndPath("apothic_attributes", "crit_chance"))
+            .map(player::getAttribute)
+            .map(inst -> Math.max(0.0, inst.getValue() - inst.getBaseValue()) * 100.0)
+            .orElse(0.0);
         return ccRule.cumulativeBonus(PassiveStat.CRIT_CHANCE, data.getPassiveRank(PassiveStat.CRIT_CHANCE))
             + classCrit
             + mastery.bonusCritChance()
             + weaponCrit
+            + externalCritPct
             + reforgeBonuses.critChancePct()
             + com.swampwanderer.item.ShadowAssassinArmorItem.getSetCritChanceBonus(
                 com.swampwanderer.item.ShadowAssassinArmorItem.getEquippedSetTier(player))
@@ -497,8 +503,8 @@ public final class ProgressionEvents {
         if (event.getEntity() instanceof Player player && event.getSound() != null) {
             String path = event.getSound().value().getLocation().getPath();
             if (path.contains(".step") || path.endsWith("_step")) {
-                PlayerProgressionData data = player.level().isClientSide()
-                    ? com.swampwanderer.client.ProgressionClientState.getData()
+                PlayerProgressionData data = (player.level().isClientSide() && net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
+                    ? ClientDataBridge.getClientData(player)
                     : player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
                 double red = com.swampwanderer.classes.ClassStatCalculator.compute(
                     data.getClassData(), com.swampwanderer.classes.ClassConfigManager.get()
@@ -522,8 +528,8 @@ public final class ProgressionEvents {
             if (!isMovementVibration) {
                 return;
             }
-            PlayerProgressionData data = player.level().isClientSide()
-                ? com.swampwanderer.client.ProgressionClientState.getData()
+            PlayerProgressionData data = (player.level().isClientSide() && net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
+                ? ClientDataBridge.getClientData(player)
                 : player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
             double red = com.swampwanderer.classes.ClassStatCalculator.compute(
                 data.getClassData(), com.swampwanderer.classes.ClassConfigManager.get()
@@ -757,7 +763,7 @@ public final class ProgressionEvents {
         }
         ItemEntity itemEntity = event.getItemEntity();
         ItemStack stack = itemEntity.getItem();
-        if (stack.isEmpty()) {
+        if (stack.isEmpty() || itemEntity.hasPickUpDelay() || event.canPickup() == TriState.FALSE) {
             return;
         }
         if (stack.is(SwampWandererMod.SOUL_XP_SHARD.get())) {
@@ -778,10 +784,6 @@ public final class ProgressionEvents {
                 );
             }
             ProgressionNetwork.syncTo(player);
-            return;
-        }
-
-        if (itemEntity.hasPickUpDelay() || event.canPickup() == TriState.FALSE) {
             return;
         }
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
@@ -835,9 +837,20 @@ public final class ProgressionEvents {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        BLOODLUST_STATE.remove(event.getEntity().getUUID());
-        DUELIST_HIT_COUNT.remove(event.getEntity().getUUID());
-        EpicFightSkillBridge.clearPlayerAuxContainers(event.getEntity().getUUID());
+        UUID uid = event.getEntity().getUUID();
+        CRIT_EVENT_TICK.remove(uid);
+        BLOODLUST_STATE.remove(uid);
+        DUELIST_HIT_COUNT.remove(uid);
+        ProgressionNetwork.clearPlayerRateLimits(uid);
+        com.swampwanderer.reforge.ReforgeHelper.clearReforgeCache(uid);
+        EpicFightSkillBridge.clearPlayerAuxContainers(uid);
+    }
+
+    private static final class ClientDataBridge {
+        private static PlayerProgressionData getClientData(Player player) {
+            PlayerProgressionData d = com.swampwanderer.client.ProgressionClientState.getData();
+            return d != null ? d : player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        }
     }
 
     private static final ResourceLocation BLOODTHIRSTY_DMG_ID =

@@ -3,7 +3,6 @@ package com.swampwanderer.item;
 import com.swampwanderer.SwampWandererMod;
 import io.redspace.ironsspellbooks.entity.armor.GenericCustomArmorRenderer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -253,7 +252,9 @@ public class ClassGeoArmorItem extends ArmorItem implements GeoItem {
 
         if (role == ArmorRole.ALCHEMIST) {
             ArmorBalanceConfig cfg = ArmorBalanceConfig.get();
-            boolean setActive = Minecraft.getInstance().player != null && getEquippedSetTier(Minecraft.getInstance().player, role) >= tier;
+            net.minecraft.world.entity.player.Player localPlayer = net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
+                ? ClientPlayerBridge.getLocalPlayer() : null;
+            boolean setActive = localPlayer != null && getEquippedSetTier(localPlayer, role) >= tier;
             ChatFormatting setColor = setActive ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY;
             int redPct = (int) Math.round(cfg.getAlchemist(tier).poisonWitherReductionPct * 100);
             tooltip.add(Component.literal("Опір отруті/гнилі (4/4): -" + redPct + "% тривалості" + (tier >= 3 ? " + імунітет до своїх хмар" : ""))
@@ -294,6 +295,12 @@ public class ClassGeoArmorItem extends ArmorItem implements GeoItem {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return this.cache;
+    }
+
+    private static final class ClientPlayerBridge {
+        private static net.minecraft.world.entity.player.Player getLocalPlayer() {
+            return net.minecraft.client.Minecraft.getInstance().player;
+        }
     }
 
     private static final class RoleGeoModel extends GeoModel<ClassGeoArmorItem> {

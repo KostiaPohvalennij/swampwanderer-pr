@@ -154,6 +154,41 @@ public final class EpicFightSkillBridge {
         Internal.playGuardBreak(player);
     }
 
+    public static boolean isHoldingGuard(ServerPlayer player) {
+        return isLoaded() && player != null && Internal.isHoldingGuard(player);
+    }
+
+    public static void addStamina(ServerPlayer player, float amount) {
+        if (isLoaded() && player != null && amount > 0.0f) {
+            Internal.addStamina(player, amount);
+        }
+    }
+
+    public static boolean consumeStamina(ServerPlayer player, float amount) {
+        if (!isLoaded() || player == null || amount <= 0.0f) {
+            return true;
+        }
+        return Internal.consumeStamina(player, amount);
+    }
+
+    public static void applyNeutralizeStun(net.minecraft.world.entity.LivingEntity target, float seconds) {
+        if (isLoaded() && target != null) {
+            Internal.applyStun(target, yesman.epicfight.world.damagesource.StunType.NEUTRALIZE, seconds);
+        }
+    }
+
+    public static void applyShortStun(net.minecraft.world.entity.LivingEntity target, float seconds) {
+        if (isLoaded() && target != null) {
+            Internal.applyStun(target, yesman.epicfight.world.damagesource.StunType.SHORT, seconds);
+        }
+    }
+
+    public static void playHeavySwingAnimation(ServerPlayer player) {
+        if (isLoaded() && player != null) {
+            Internal.playHeavySwing(player);
+        }
+    }
+
     private static final class Internal {
         private static final Map<UUID, Map<ResourceLocation, SkillContainer>> AUX_CONTAINERS = new ConcurrentHashMap<>();
         private static final Map<UUID, Long> LAST_DOUBLE_TAP_MS = new ConcurrentHashMap<>();
@@ -162,6 +197,47 @@ public final class EpicFightSkillBridge {
             ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
             if (patch != null && yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED != null) {
                 patch.playAnimationSynchronized(yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED, 0.0f);
+            }
+        }
+
+        private static boolean isHoldingGuard(ServerPlayer player) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            return patch != null && patch.getHoldingSkill() instanceof yesman.epicfight.skill.guard.GuardSkill;
+        }
+
+        private static void addStamina(ServerPlayer player, float amount) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            if (patch != null) {
+                patch.setStamina(Math.min(patch.getMaxStamina(), patch.getStamina() + amount));
+            }
+        }
+
+        private static boolean consumeStamina(ServerPlayer player, float amount) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            if (patch == null) {
+                return true;
+            }
+            if (!patch.hasStamina(amount)) {
+                return false;
+            }
+            patch.setStamina(Math.max(0.0f, patch.getStamina() - amount));
+            return true;
+        }
+
+        private static void applyStun(net.minecraft.world.entity.LivingEntity target, yesman.epicfight.world.damagesource.StunType type, float seconds) {
+            var patch = EpicFightCapabilities.getEntityPatch(target, yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch.class);
+            if (patch != null) {
+                patch.applyStun(type, seconds);
+            }
+        }
+
+        private static void playHeavySwing(ServerPlayer player) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            if (patch != null) {
+                var anim = yesman.epicfight.gameasset.Animations.GREATSWORD_DASH;
+                if (anim != null) {
+                    patch.playAnimationSynchronized(anim, 0.05f);
+                }
             }
         }
 
@@ -296,10 +372,12 @@ public final class EpicFightSkillBridge {
                     if (applyClassStamina && classStats.blockStaminaReduction() > 0.001) {
                         factor *= (float) Math.max(0.20, 1.0 - classStats.blockStaminaReduction());
                     }
+                    factor *= (float) com.swampwanderer.combat.ArmorWeightSystem.getBlockStaminaMult(player);
                 } else if (skill.getCategory() == SkillCategories.DODGE) {
                     if (applyClassStamina && classStats.dodgeStaminaReduction() > 0.001) {
                         factor *= (float) Math.max(0.20, 1.0 - classStats.dodgeStaminaReduction());
                     }
+                    factor *= (float) com.swampwanderer.combat.ArmorWeightSystem.getDodgeStaminaMult(player);
                     double reforgeDodgeDiscount = com.swampwanderer.reforge.ReforgeHelper.collectEquippedBonuses(player).dodgeStaminaDiscount();
                     if (reforgeDodgeDiscount > 0.001) {
                         factor *= (float) Math.max(0.20, 1.0 - reforgeDodgeDiscount);
@@ -330,6 +408,45 @@ public final class EpicFightSkillBridge {
                     if (Math.abs(factor - 1.0f) > 0.001f) {
                         event.setStunTime(event.getStunTime() * factor);
                     }
+                } else if (event.getEntityPatch().getOriginal() instanceof net.minecraft.world.entity.LivingEntity mob
+                        && event.getStunType() == yesman.epicfight.world.damagesource.StunType.SHORT
+                        && !com.swampwanderer.combat.PostureCombatSystem.isApplyingInternalStun()
+                        && !com.swampwanderer.combat.PostureCombatSystem.isStaggered(mob)) {
+                    // Dampen weak random Epic Fight micro-stuns so Sekiro Posture Breaks remain meaningful
+                    event.setStunTime(event.getStunTime() * 0.25f);
+                }
+            });
+            EpicFightEventHooks.Entity.TAKE_DAMAGE_INCOME.registerEvent(event -> {
+                if (event.getEntityPatch().getOriginal() instanceof ServerPlayer defender && isHoldingGuard(defender)) {
+                    if (com.swampwanderer.combat.PostureCombatSystem.tryHandlePerfectGuard(
+                            defender, event.getDamageSource(), event.getDamage())) {
+                        event.setResult(yesman.epicfight.api.utils.AttackResult.ResultType.BLOCKED);
+                        event.setParried(true);
+                        event.cancel();
+                    }
+                }
+            });
+            EpicFightEventHooks.Entity.TAKE_DAMAGE_POST.registerEvent(event -> {
+                if (event.getEntityPatch() instanceof ServerPlayerPatch spp
+                        && spp.getOriginal() instanceof ServerPlayer defender
+                        && isHoldingGuard(defender)
+                        && !com.swampwanderer.combat.PostureCombatSystem.justPerfectGuarded(defender)
+                        && spp.getStamina() <= 0.5f) {
+                    ServerPlayer atk = event.getDamageSource().getEntity() instanceof ServerPlayer sp ? sp : null;
+                    com.swampwanderer.combat.PostureCombatSystem.triggerGuardBreak(defender, atk);
+                }
+            });
+            EpicFightEventHooks.Entity.ON_DODGE.registerEvent(event -> {
+                if (event.getEntityPatch().getOriginal() instanceof ServerPlayer sp) {
+                    PlayerProgressionData pData = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    boolean useMana = pData.isMulticlassEnderstep()
+                        && pData.getClassData().getCenterClass() != null
+                        && pData.getClassData().getCenterClass().isMulticlass();
+                    com.swampwanderer.combat.PostureCombatSystem.onPerfectDodge(
+                        sp,
+                        (float) com.swampwanderer.combat.CombatCoreConfig.get().perfectDodgeStaminaRefund,
+                        useMana
+                    );
                 }
             });
         }
@@ -752,6 +869,7 @@ public final class EpicFightSkillBridge {
                         casted = true;
                     }
                     if (casted) {
+                        player.getPersistentData().putLong("swampwanderer_last_dodge_tick", player.level().getGameTime());
                         com.swampwanderer.compat.IronsSpellbooksCompat.consumeMana(player, ENDERSTEP_MANA_COST);
                         com.swampwanderer.classes.ClassDuelistHandler.onPlayerDodge(player);
                     }
@@ -822,6 +940,7 @@ public final class EpicFightSkillBridge {
                 }
             }
             if (casted) {
+                player.getPersistentData().putLong("swampwanderer_last_dodge_tick", player.level().getGameTime());
                 com.swampwanderer.classes.ClassDuelistHandler.onPlayerDodge(player);
             }
         }
@@ -849,7 +968,10 @@ public final class EpicFightSkillBridge {
                 return;
             }
             if (clientArgs != null && clientArgs.getBoolean("hasShadowStepHold")) {
-                player.getPersistentData().putBoolean("swampwanderer_shadow_step_hold", clientArgs.getBoolean("shadowStepHold"));
+                boolean wantHold = clientArgs.getBoolean("shadowStepHold");
+                if (!wantHold || isPlayingShadowStep(patch)) {
+                    player.getPersistentData().putBoolean("swampwanderer_shadow_step_hold", wantHold);
+                }
                 return;
             }
             boolean cancelRequested = clientArgs != null && clientArgs.getBoolean("cancelShadowStep");
@@ -896,21 +1018,33 @@ public final class EpicFightSkillBridge {
                 float faceYaw = (clientArgs != null && clientArgs.contains("faceYaw", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
                     ? clientArgs.getFloat("faceYaw")
                     : player.getYRot();
+                if (!Float.isFinite(faceYaw)) {
+                    faceYaw = player.getYRot();
+                }
                 float moveYaw = (clientArgs != null && clientArgs.contains("moveYaw", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
                     ? clientArgs.getFloat("moveYaw")
                     : yRot;
+                if (!Float.isFinite(moveYaw)) {
+                    moveYaw = yRot;
+                }
                 patch.setModelYRot(faceYaw, true);
                 player.getPersistentData().putFloat("swampwanderer_shadow_step_yrot", moveYaw);
-                player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 18L);
                 com.swampwanderer.combat.WeaponAbilitySystem.run(player, LichKatanaCombat.ABILITY_SHADOW_STEP, () -> {
-                    boolean casted = dodgeSlot.requestCasting(patch, args);
-                    if (!casted) {
+                    boolean executed = dodgeSlot.requestCasting(patch, args);
+                    if (!executed) {
                         long now = System.currentTimeMillis();
                         long prev = LAST_DOUBLE_TAP_MS.getOrDefault(player.getUUID(), 0L);
                         if (now - prev >= 350L && patch.hasStamina(shadowStep.getConsumption())) {
                             LAST_DOUBLE_TAP_MS.put(player.getUUID(), now);
                             shadowStep.executeOnServer(dodgeSlot, args);
+                            executed = true;
                         }
+                    }
+                    if (executed) {
+                        long gameTime = player.level().getGameTime();
+                        int extraI = com.swampwanderer.combat.ArmorWeightSystem.getExtraDodgeIFrames(player);
+                        player.getPersistentData().putLong("swampwanderer_last_dodge_tick", gameTime);
+                        player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", gameTime + 18L + extraI);
                     }
                 });
                 return;
@@ -927,6 +1061,9 @@ public final class EpicFightSkillBridge {
             float stepFaceYaw = (clientArgs != null && clientArgs.contains("faceYaw", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
                 ? clientArgs.getFloat("faceYaw")
                 : player.getYRot();
+            if (!Float.isFinite(stepFaceYaw)) {
+                stepFaceYaw = player.getYRot();
+            }
             patch.setModelYRot(stepFaceYaw, true);
             final float finalYRot = yRot;
             com.swampwanderer.combat.WeaponAbilitySystem.run(player, LichKatanaCombat.ABILITY_STEP, () -> {
@@ -939,7 +1076,10 @@ public final class EpicFightSkillBridge {
                     int stepDist = (clientArgs != null && clientArgs.contains("stepDist", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
                         ? net.minecraft.util.Mth.clamp(clientArgs.getInt("stepDist"), 1, 4)
                         : 3;
-                    player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", player.level().getGameTime() + 10L);
+                    long gameTime = player.level().getGameTime();
+                    int extraI = com.swampwanderer.combat.ArmorWeightSystem.getExtraDodgeIFrames(player);
+                    player.getPersistentData().putLong("swampwanderer_last_dodge_tick", gameTime);
+                    player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", gameTime + 10L + extraI);
                     performBlackSmokeStepTeleport(player, dir, finalYRot, stepDist);
                 }
             });

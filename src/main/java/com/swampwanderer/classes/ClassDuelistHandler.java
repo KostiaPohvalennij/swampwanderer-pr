@@ -115,6 +115,54 @@ public final class ClassDuelistHandler {
         return player != null && IN_ARCANE_BLADE_ECHO.contains(player.getUUID());
     }
 
+    public static List<HudProcSnapshot> collectHudProcs(ServerPlayer player) {
+        List<HudProcSnapshot> out = new ArrayList<>();
+        if (player == null) {
+            return out;
+        }
+        UUID id = player.getUUID();
+        long now = player.level().getGameTime();
+        int rStacks = RHYTHM_STACKS.getOrDefault(id, 0);
+        Long rExp = RHYTHM_EXPIRE_TICK.get(id);
+        if (rStacks > 0 && rExp != null && rExp > now) {
+            out.add(new HudProcSnapshot("rhythm", "RT", rStacks, (int) (rExp - now), false));
+        }
+        Long altUntil = ALT_READY_UNTIL.get(id);
+        if (altUntil != null && altUntil > now) {
+            out.add(new HudProcSnapshot("alternation", "CH", 0, (int) (altUntil - now), false));
+        }
+        int fHits = FOCUS_HITS.getOrDefault(id, 0);
+        Long fExp = FOCUS_EXPIRE_TICK.get(id);
+        if (fHits > 0 && fExp != null && fExp > now) {
+            out.add(new HudProcSnapshot("focus", "FC", fHits, (int) (fExp - now), false));
+        }
+        Long bdEnd = BLADE_DANCE_END_TICK.get(id);
+        if (bdEnd != null && bdEnd > now) {
+            out.add(new HudProcSnapshot("blade_dance", "BD", 0, (int) (bdEnd - now), false));
+        }
+        int resStacks = RESONANCE_STACKS.getOrDefault(id, 0);
+        Long resExp = RESONANCE_EXPIRE_TICK.get(id);
+        if (resStacks > 0 && resExp != null && resExp > now) {
+            out.add(new HudProcSnapshot("resonance", "RS", resStacks, (int) (resExp - now), false));
+        }
+        Long cUntil = CONDUIT_READY_UNTIL.get(id);
+        if (cUntil != null && cUntil > now) {
+            out.add(new HudProcSnapshot("conduit", "PR", 0, (int) (cUntil - now), false));
+        }
+        int sCharges = SHARPEN_CHARGES.getOrDefault(id, 0);
+        Long sExp = SHARPEN_EXPIRE_TICK.get(id);
+        if (sCharges > 0 && sExp != null && sExp > now) {
+            out.add(new HudProcSnapshot("sharpen", "ZT", sCharges, (int) (sExp - now), false));
+        }
+        Long abEnd = ARCANE_BLADE_END_TICK.get(id);
+        if (abEnd != null && abEnd > now) {
+            out.add(new HudProcSnapshot("arcane_blade", "AB", 0, (int) (abEnd - now), false));
+        }
+        return out;
+    }
+
+    public record HudProcSnapshot(String id, String badge, int stacks, int ticksLeft, boolean isCooldown) {}
+
     public static boolean isArcaneEchoDamage(ServerPlayer attacker, DamageSource source) {
         if (attacker != null && IN_ARCANE_BLADE_ECHO.contains(attacker.getUUID())) {
             return true;

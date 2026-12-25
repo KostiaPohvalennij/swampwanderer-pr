@@ -42,6 +42,9 @@ public final class BloodsandBastionCombat {
     public static final byte ACTION_AIM_START = 3;
     public static final byte ACTION_THROW_RELEASE = 4;
 
+    public static final String ABILITY_THROW = "bloodsand_bastion:throw";
+    public static final String ABILITY_VISCOUS_ARMOR = "bloodsand_bastion:viscous_armor";
+
     public static final int THROW_COOLDOWN_TICKS = 40;      // 2.0s
     public static final float VISCOUS_DAMAGE_MULT = 0.40f;  // 60% damage absorption
 
@@ -165,7 +168,9 @@ public final class BloodsandBastionCombat {
         ServerLevel sl = player.serverLevel();
         long now = sl.getGameTime();
         long last = LAST_THROW_TICK.getOrDefault(player.getUUID(), -200L);
-        if (now - last < THROW_COOLDOWN_TICKS || PENDING_THROW_TICKS.containsKey(player.getUUID())) {
+        if (now - last < THROW_COOLDOWN_TICKS
+                || WeaponAbilitySystem.isOnCooldown(player, ABILITY_THROW)
+                || PENDING_THROW_TICKS.containsKey(player.getUUID())) {
             return;
         }
         // Play Epic Fight javelin/trident throw animation; projectile spawns ONLY once windup ticks elapse
@@ -179,8 +184,12 @@ public final class BloodsandBastionCombat {
         }
         ServerLevel sl = player.serverLevel();
         LAST_THROW_TICK.put(player.getUUID(), sl.getGameTime());
+        WeaponAbilitySystem.startCooldown(player, ABILITY_THROW, THROW_COOLDOWN_TICKS);
         SlimeTridentProjectileEntity proj = new SlimeTridentProjectileEntity(sl, player, player.getLookAngle());
-        sl.addFreshEntity(proj);
+        WeaponAbilitySystem.run(player, ABILITY_THROW, () -> {
+            WeaponAbilitySystem.tagEntity(proj, ABILITY_THROW);
+            sl.addFreshEntity(proj);
+        });
         setTridentThrown(player, true);
         sl.playSound(null, player.getX(), player.getY() + 1.2, player.getZ(),
             SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.95f, 0.95f);
@@ -201,7 +210,8 @@ public final class BloodsandBastionCombat {
             sl.sendParticles(ParticleTypes.ITEM_SLIME, player.getX(), player.getY() + 0.15, player.getZ(), 22, 0.85, 0.15, 0.85, 0.12);
             playGuardAnim(player);
         }
-        player.addEffect(new MobEffectInstance(SwampWandererMod.VISCOUS_ARMOR, 14, 0, false, true, true));
+        WeaponAbilitySystem.applyEffect(player, player, ABILITY_VISCOUS_ARMOR,
+            new MobEffectInstance(SwampWandererMod.VISCOUS_ARMOR, 14, 0, false, true, true));
     }
 
     private static void stopViscousArmor(ServerPlayer player) {
@@ -228,12 +238,57 @@ public final class BloodsandBastionCombat {
 
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("BloodsandBastion");
     private static final java.util.Set<Class<?>> LOGGED_GUARD_SKILLS = ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<Class<?>> PATCHED_GUARD_SKILLS = ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<Object> PATCHED_RANGED_CAPS = java.util.Collections.synchronizedSet(
+        java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>())
+    );
     private static final java.util.Set<String> LOGGED_ERRORS = ConcurrentHashMap.newKeySet();
+
+    private static volatile boolean guardFieldsResolved = false;
+    private static java.lang.reflect.Field GUARD_MOTIONS_FIELD;
+    private static java.lang.reflect.Field ADV_GUARD_MOTIONS_FIELD;
+    private static java.lang.reflect.Field GUARD_BREAK_MOTIONS_FIELD;
+    private static java.lang.reflect.Field RANGE_ANIM_MODS_FIELD;
+
+    private static void resolveGuardFieldsOnce() {
+        if (guardFieldsResolved) return;
+        synchronized (BloodsandBastionCombat.class) {
+            if (guardFieldsResolved) return;
+            try {
+                GUARD_MOTIONS_FIELD = yesman.epicfight.skill.guard.GuardSkill.class.getDeclaredField("guardMotions");
+                GUARD_MOTIONS_FIELD.setAccessible(true);
+                ADV_GUARD_MOTIONS_FIELD = yesman.epicfight.skill.guard.GuardSkill.class.getDeclaredField("advancedGuardMotions");
+                ADV_GUARD_MOTIONS_FIELD.setAccessible(true);
+                GUARD_BREAK_MOTIONS_FIELD = yesman.epicfight.skill.guard.GuardSkill.class.getDeclaredField("guardBreakMotions");
+                GUARD_BREAK_MOTIONS_FIELD.setAccessible(true);
+                RANGE_ANIM_MODS_FIELD = yesman.epicfight.world.capabilities.item.RangedWeaponCapability.class.getDeclaredField("rangeAnimationModifiers");
+                RANGE_ANIM_MODS_FIELD.setAccessible(true);
+            } catch (Throwable t) {
+                if (LOGGED_ERRORS.add("resolveGuardFields")) {
+                    LOGGER.warn("[BloodsandBastion] Failed to resolve Epic Fight guard reflection fields", t);
+                }
+            } finally {
+                guardFieldsResolved = true;
+            }
+        }
+    }
+
+    private static final class ClientGuardBridge {
+        private static boolean ensureBlockMotion(yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?> patch) {
+            if (patch.getAnimator() instanceof yesman.epicfight.api.client.animation.ClientAnimator clientAnim) {
+                if (clientAnim.getCompositeLivingMotion(yesman.epicfight.api.animation.LivingMotions.BLOCK) != yesman.epicfight.gameasset.Animations.SPEAR_GUARD) {
+                    clientAnim.addLivingAnimation(yesman.epicfight.api.animation.LivingMotions.BLOCK, yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     /**
      * Epic Fight 21.17.3.1 omits WeaponCategories.SPEAR from GuardSkill.guardMotions by default
      * (ImpactGuardSkill only puts SPEAR into advancedGuardMotions, NOT guardMotions!).
-     * Registers SPEAR -> SPEAR_GUARD_HIT on BOTH maps directly without any early-return trap.
+     * Registers SPEAR -> SPEAR_GUARD_HIT on BOTH maps directly with cached reflection fields.
      */
     @SuppressWarnings("unchecked")
     public static void ensureSpearGuardEnabled(Object playerPatchObj) {
@@ -244,53 +299,62 @@ public final class BloodsandBastionCombat {
             if (container == null || container.isEmpty()) return;
             var skill = container.getSkill();
             if (!(skill instanceof yesman.epicfight.skill.guard.GuardSkill)) return;
-            var categories = new yesman.epicfight.world.capabilities.item.WeaponCategory[]{
-                yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories.SPEAR,
-                yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories.TRIDENT
-            };
-            java.util.function.BiFunction<
-                yesman.epicfight.world.capabilities.item.CapabilityItem,
-                yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?>,
-                Object
-            > hitFn = (cap, pp) -> yesman.epicfight.gameasset.Animations.SPEAR_GUARD_HIT;
-            java.util.function.BiFunction<
-                yesman.epicfight.world.capabilities.item.CapabilityItem,
-                yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?>,
-                Object
-            > breakFn = (cap, pp) -> yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED;
 
             boolean changed = false;
-            for (String fieldName : new String[]{"guardMotions", "advancedGuardMotions", "guardBreakMotions"}) {
-                java.lang.reflect.Field f = yesman.epicfight.skill.guard.GuardSkill.class.getDeclaredField(fieldName);
-                f.setAccessible(true);
-                java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) f.get(skill);
-                if (map != null) {
-                    var fn = "guardBreakMotions".equals(fieldName) ? breakFn : hitFn;
-                    for (var cat : categories) {
-                        if (!map.containsKey(cat)) {
-                            map.put(cat, fn);
-                            changed = true;
+            boolean needSkillPatch = !PATCHED_GUARD_SKILLS.contains(skill.getClass());
+            var mainCap = patch.getHoldingItemCapability(net.minecraft.world.InteractionHand.MAIN_HAND);
+            boolean needCapPatch = (mainCap instanceof yesman.epicfight.world.capabilities.item.RangedWeaponCapability)
+                && !PATCHED_RANGED_CAPS.contains(mainCap);
+
+            if (needSkillPatch || needCapPatch) {
+                resolveGuardFieldsOnce();
+                if (needSkillPatch && GUARD_MOTIONS_FIELD != null && ADV_GUARD_MOTIONS_FIELD != null && GUARD_BREAK_MOTIONS_FIELD != null) {
+                    var categories = new yesman.epicfight.world.capabilities.item.WeaponCategory[]{
+                        yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories.SPEAR,
+                        yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories.TRIDENT
+                    };
+                    java.util.function.BiFunction<
+                        yesman.epicfight.world.capabilities.item.CapabilityItem,
+                        yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?>,
+                        Object
+                    > hitFn = (cap, pp) -> yesman.epicfight.gameasset.Animations.SPEAR_GUARD_HIT;
+                    java.util.function.BiFunction<
+                        yesman.epicfight.world.capabilities.item.CapabilityItem,
+                        yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?>,
+                        Object
+                    > breakFn = (cap, pp) -> yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED;
+
+                    java.lang.reflect.Field[] fields = { GUARD_MOTIONS_FIELD, ADV_GUARD_MOTIONS_FIELD, GUARD_BREAK_MOTIONS_FIELD };
+                    for (int i = 0; i < fields.length; i++) {
+                        java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) fields[i].get(skill);
+                        if (map != null) {
+                            var fn = (i == 2) ? breakFn : hitFn;
+                            for (var cat : categories) {
+                                if (!map.containsKey(cat)) {
+                                    map.put(cat, fn);
+                                    changed = true;
+                                }
+                            }
                         }
                     }
+                    PATCHED_GUARD_SKILLS.add(skill.getClass());
+                }
+
+                // Ensure RangedWeaponCapability (TridentCapability) provides LivingMotions.BLOCK -> SPEAR_GUARD
+                if (needCapPatch && RANGE_ANIM_MODS_FIELD != null) {
+                    java.util.Map<Object, Object> modMap = (java.util.Map<Object, Object>) RANGE_ANIM_MODS_FIELD.get(mainCap);
+                    if (modMap == null || !modMap.containsKey(yesman.epicfight.api.animation.LivingMotions.BLOCK)) {
+                        java.util.Map<Object, Object> mutable = new java.util.HashMap<>(modMap != null ? modMap : java.util.Map.of());
+                        mutable.put(yesman.epicfight.api.animation.LivingMotions.BLOCK, yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
+                        RANGE_ANIM_MODS_FIELD.set(mainCap, mutable);
+                        changed = true;
+                    }
+                    PATCHED_RANGED_CAPS.add(mainCap);
                 }
             }
 
-            // Ensure RangedWeaponCapability (TridentCapability) provides LivingMotions.BLOCK -> SPEAR_GUARD
-            var mainCap = patch.getHoldingItemCapability(net.minecraft.world.InteractionHand.MAIN_HAND);
-            if (mainCap instanceof yesman.epicfight.world.capabilities.item.RangedWeaponCapability rangedCap) {
-                java.lang.reflect.Field modField = yesman.epicfight.world.capabilities.item.RangedWeaponCapability.class.getDeclaredField("rangeAnimationModifiers");
-                modField.setAccessible(true);
-                java.util.Map<Object, Object> modMap = (java.util.Map<Object, Object>) modField.get(rangedCap);
-                if (modMap == null || !modMap.containsKey(yesman.epicfight.api.animation.LivingMotions.BLOCK)) {
-                    java.util.Map<Object, Object> mutable = new java.util.HashMap<>(modMap != null ? modMap : java.util.Map.of());
-                    mutable.put(yesman.epicfight.api.animation.LivingMotions.BLOCK, yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
-                    modField.set(rangedCap, mutable);
-                    changed = true;
-                }
-            }
-            if (patch.getAnimator() instanceof yesman.epicfight.api.client.animation.ClientAnimator clientAnim) {
-                if (clientAnim.getCompositeLivingMotion(yesman.epicfight.api.animation.LivingMotions.BLOCK) != yesman.epicfight.gameasset.Animations.SPEAR_GUARD) {
-                    clientAnim.addLivingAnimation(yesman.epicfight.api.animation.LivingMotions.BLOCK, yesman.epicfight.gameasset.Animations.SPEAR_GUARD);
+            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+                if (ClientGuardBridge.ensureBlockMotion(patch)) {
                     changed = true;
                 }
             }
@@ -404,7 +468,8 @@ public final class BloodsandBastionCombat {
                 continue;
             }
             // Keep Viscous Armor active while Shift + RMB is held
-            sp.addEffect(new MobEffectInstance(SwampWandererMod.VISCOUS_ARMOR, 14, 0, false, true, true));
+            WeaponAbilitySystem.applyEffect(sp, sp, ABILITY_VISCOUS_ARMOR,
+                new MobEffectInstance(SwampWandererMod.VISCOUS_ARMOR, 14, 0, false, true, true));
         }
     }
 

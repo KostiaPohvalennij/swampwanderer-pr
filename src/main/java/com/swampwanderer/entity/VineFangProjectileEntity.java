@@ -222,8 +222,14 @@ public class VineFangProjectileEntity extends Entity {
     }
 
     private void onHitMob(Player owner, LivingEntity target, Vec3 hitPos) {
-        target.hurt(this.damageSources().mobProjectile(this, owner), 6.0f);
-        target.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
+        com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+            owner, target, com.swampwanderer.item.TwinBogIronFangsItem.ABILITY_VINE_FANG,
+            this.damageSources().mobProjectile(this, owner), 6.0f
+        );
+        com.swampwanderer.combat.WeaponAbilitySystem.applyEffect(
+            owner, target, com.swampwanderer.item.TwinBogIronFangsItem.ABILITY_VINE_FANG,
+            new MobEffectInstance(MobEffects.POISON, 100, 1)
+        );
         this.level().playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 1.0f, 1.15f);
         if (this.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.ITEM_SLIME, hitPos.x, hitPos.y, hitPos.z, 10, 0.25, 0.25, 0.25, 0.08);

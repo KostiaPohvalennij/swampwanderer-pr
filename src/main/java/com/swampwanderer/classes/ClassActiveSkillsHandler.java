@@ -59,7 +59,6 @@ public final class ClassActiveSkillsHandler {
         ResourceLocation.fromNamespaceAndPath("swampwanderer", "class_rage_atk_spd");
 
     private record TauntEntry(UUID tankId, long endTick) {}
-    private record DownedEntry(long endTick, UUID healerId) {}
 
     private static final Map<UUID, Long> RAGE_END_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Double> RAGE_INCOMING_DEBUFF = new ConcurrentHashMap<>();
@@ -70,13 +69,38 @@ public final class ClassActiveSkillsHandler {
     private static final Map<UUID, Long> OVERLOAD_END_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> OVERHEAL_SHIELD_END_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> OVERHEAL_SHIELD_AMOUNT = new ConcurrentHashMap<>();
-    private static final Map<UUID, DownedEntry> DOWNED_PLAYERS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> STONE_END_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, String> LAST_RESONANCE_SCHOOL = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_RESONANCE_TICK = new ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> RESONANCE_GUARD = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private ClassActiveSkillsHandler() {}
+
+    public static boolean isMobTaunted(UUID mobId) {
+        return mobId != null && TAUNTED_MOBS.containsKey(mobId);
+    }
+
+    public static Map<String, Long> getActiveBuffRemainingTicks(ServerPlayer player) {
+        Map<String, Long> out = new java.util.LinkedHashMap<>();
+        if (player == null) {
+            return out;
+        }
+        UUID id = player.getUUID();
+        long now = player.level().getGameTime();
+        putRem(out, "rage", RAGE_END_TICK.get(id), now);
+        putRem(out, "taunt", TAUNT_END_TICK.get(id), now);
+        putRem(out, "bastion", BASTION_END_TICK.get(id), now);
+        putRem(out, "overload", OVERLOAD_END_TICK.get(id), now);
+        putRem(out, "stone", STONE_END_TICK.get(id), now);
+        putRem(out, "not_today", NOT_TODAY_INVULN_END.get(id), now);
+        return out;
+    }
+
+    private static void putRem(Map<String, Long> map, String key, Long endTick, long now) {
+        if (endTick != null && endTick > now) {
+            map.put(key, endTick - now);
+        }
+    }
 
     /**
      * Clears ALL temporary runtime buffs/states/shields belonging to this player on class switch/death/logout.
@@ -238,6 +262,7 @@ public final class ClassActiveSkillsHandler {
         for (Mob mob : mobs) {
             mob.setTarget(player);
             TAUNTED_MOBS.put(mob.getUUID(), new TauntEntry(player.getUUID(), end));
+            com.swampwanderer.combat.ThreatSystem.addTauntSpike(mob, player);
         }
         setCooldown(player, cd, ClassPerk.TANK_S35, now, cfg.specialFinal.tauntCooldownSec);
         ServerLevel srv = player.serverLevel();
@@ -284,38 +309,10 @@ public final class ClassActiveSkillsHandler {
         );
     }
 
-    // ── HEALER 50: "Друге дихання" (revive downed ally within window) ──
+    // ── HEALER 50: "Друге дихання" (revive downed ally via CoopDownedSystem) ──
     private static void tryActivateRevive(ServerPlayer healer, PlayerClassData cd, ClassConfig cfg, long now) {
         if (!checkCooldown(healer, cd, ClassPerk.HEALER_F50, now)) return;
-        ClassStatCalculator.ComputedClassStats stats = ClassStatCalculator.compute(cd, cfg);
-        double rad = cfg.specialFinal.reviveRadius * (1.0 + stats.supportRadiusBonus());
-        ServerPlayer target = null;
-        double bestD2 = rad * rad;
-        for (ServerPlayer cand : healer.serverLevel().getPlayers(p -> p != healer && p.isAlive())) {
-            DownedEntry entry = DOWNED_PLAYERS.get(cand.getUUID());
-            if (entry != null && entry.endTick() >= now && ClassAllyHelper.isAlly(healer, cand)) {
-                double d2 = healer.distanceToSqr(cand);
-                if (d2 <= bestD2) {
-                    bestD2 = d2;
-                    target = cand;
-                }
-            }
-        }
-        if (target == null) {
-            healer.displayClientMessage(Component.literal("Немає союзника у вікні спасіння поруч!").withStyle(ChatFormatting.YELLOW), true);
-            return;
-        }
-        DOWNED_PLAYERS.remove(target.getUUID());
-        target.removeEffect(SwampWandererMod.ROOT_STUN);
-        target.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
-        target.setHealth(Math.max(1.0f, target.getMaxHealth() * (float) cfg.specialFinal.reviveHpRatio));
-        setCooldown(healer, cd, ClassPerk.HEALER_F50, now, cfg.specialFinal.reviveCooldownSec);
-
-        ServerLevel srv = target.serverLevel();
-        srv.playSound(null, target.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0f, 1.15f);
-        srv.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, target.getX(), target.getY() + 1.0, target.getZ(), 32, 0.5, 0.7, 0.5, 0.25);
-        healer.displayClientMessage(Component.literal("Ви підняли союзника " + target.getScoreboardName() + "!").withStyle(ChatFormatting.GREEN), true);
-        target.displayClientMessage(Component.literal("Хілер підняв вас (Друге дихання)!").withStyle(ChatFormatting.GREEN), true);
+        com.swampwanderer.combat.CoopDownedSystem.tryHealerInstantRevive(healer, cd, cfg, now);
     }
 
     // ── ALCHEMIST 50: "Філософський камінь" ──
@@ -460,30 +457,9 @@ public final class ClassActiveSkillsHandler {
             return;
         }
 
-        // Healer 50: "Друге дихання" (6s downed window so nearby pure Healer can press N)
-        if (!DOWNED_PLAYERS.containsKey(player.getUUID())) {
-            for (ServerPlayer healer : player.serverLevel().getPlayers(p -> p != player && p.isAlive())) {
-                PlayerClassData hCd = healer.getData(ProgressionAttachments.PLAYER_PROGRESSION).getClassData();
-                if (!ClassStatCalculator.isFinalActive(hCd, ClassPerk.HEALER_F50) || hCd.isSkillOnCooldown(ClassPerk.HEALER_F50.id(), now)) {
-                    continue;
-                }
-                if (!ClassAllyHelper.isAlly(healer, player)) {
-                    continue;
-                }
-                ClassStatCalculator.ComputedClassStats hStats = ClassStatCalculator.compute(hCd, cfg);
-                double rad = cfg.specialFinal.reviveRadius * (1.0 + hStats.supportRadiusBonus());
-                if (healer.distanceToSqr(player) <= rad * rad) {
-                    event.setCanceled(true);
-                    player.setHealth(1.0f);
-                    long winTicks = Math.max(20L, Math.round(cfg.specialFinal.reviveWindowSec * 20.0));
-                    DOWNED_PLAYERS.put(player.getUUID(), new DownedEntry(now + winTicks, healer.getUUID()));
-                    player.addEffect(new MobEffectInstance(SwampWandererMod.ROOT_STUN, (int) winTicks, 0, false, true, true));
-                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, (int) winTicks, 5, false, false, false));
-                    player.displayClientMessage(Component.literal("Ви при смерті! Хілер має 6 с (N), щоб підняти вас.").withStyle(ChatFormatting.RED), true);
-                    healer.displayClientMessage(Component.literal("Союзник " + player.getScoreboardName() + " падає! Натисни N для підйому!").withStyle(ChatFormatting.GOLD), true);
-                    return;
-                }
-            }
+        // Two-phase co-op downed state (#15)
+        if (com.swampwanderer.combat.CoopDownedSystem.tryEnterDowned(player, event)) {
+            return;
         }
     }
 
@@ -496,9 +472,9 @@ public final class ClassActiveSkillsHandler {
         long now = victim.level().getGameTime();
 
         if (victim instanceof ServerPlayer sp) {
-            // Downed immunity during Healer 50 revive window
-            DownedEntry down = DOWNED_PLAYERS.get(sp.getUUID());
-            if (down != null && down.endTick() >= now && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            // Downed immunity during co-op downed state
+            if (com.swampwanderer.combat.CoopDownedSystem.isDowned(sp.getUUID())
+                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                 event.setCanceled(true);
                 return;
             }
@@ -618,14 +594,6 @@ public final class ClassActiveSkillsHandler {
             }
         }
 
-        DownedEntry down = DOWNED_PLAYERS.get(id);
-        if (down != null && now > down.endTick()) {
-            DOWNED_PLAYERS.remove(id);
-            if (player.isAlive()) {
-                player.hurt(player.damageSources().genericKill(), Float.MAX_VALUE);
-            }
-        }
-
         if (now % 40L == 0L) {
             Iterator<Map.Entry<UUID, TauntEntry>> it = TAUNTED_MOBS.entrySet().iterator();
             while (it.hasNext()) {
@@ -640,7 +608,7 @@ public final class ClassActiveSkillsHandler {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             clearActiveRuntimeStates(sp);
-            DOWNED_PLAYERS.remove(sp.getUUID());
+            com.swampwanderer.combat.CoopDownedSystem.onPlayerLoggedOut(sp);
         }
     }
 }

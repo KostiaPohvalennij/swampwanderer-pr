@@ -180,7 +180,10 @@ public class SlimeTridentProjectileEntity extends Projectile {
             boolean unpullable = BloodsandBastionCombat.isUnpullable(target);
             float dmg = unpullable ? BASE_THROW_DAMAGE * 3.0f : BASE_THROW_DAMAGE;
             target.setLastHurtByPlayer(owner);
-            target.hurt(owner.damageSources().playerAttack(owner), dmg);
+            com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+                owner, target, BloodsandBastionCombat.ABILITY_THROW,
+                owner.damageSources().playerAttack(owner), dmg
+            );
 
             sl.sendParticles(ParticleTypes.ITEM_SLIME, target.getX(), target.getY() + target.getBbHeight() * 0.55, target.getZ(), 16, 0.35, 0.45, 0.35, 0.12);
             sl.playSound(null, target.getX(), target.getY(), target.getZ(),

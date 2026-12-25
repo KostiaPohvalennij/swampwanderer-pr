@@ -2,7 +2,6 @@ package com.swampwanderer.block;
 
 import com.mojang.serialization.MapCodec;
 import com.swampwanderer.SwampWandererMod;
-import com.swampwanderer.client.LocationBarrierColorScreen;
 import com.swampwanderer.item.LocationBarrierWandItem;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -401,7 +400,9 @@ public class LocationBarrierBlock extends BaseEntityBlock {
 
     private static final class ClientOnly {
         private static void openColorScreen(BlockPos pos, int currentColor) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(new LocationBarrierColorScreen(pos, currentColor));
+            net.minecraft.client.Minecraft.getInstance().setScreen(
+                new com.swampwanderer.client.LocationBarrierColorScreen(pos, currentColor)
+            );
         }
     }
 }

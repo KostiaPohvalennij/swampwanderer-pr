@@ -103,59 +103,64 @@ public final class ClassAttributeApplier {
         return ResourceLocation.fromNamespaceAndPath("swampwanderer", path);
     }
 
+    private static double scalePos(double val, double aff) {
+        return val > 0.0 ? val * aff : val;
+    }
+
     public static void applyAttributes(Player player, PlayerClassData classData, ClassConfig cfg) {
         removeAllModifiers(player);
         if (player == null || classData == null || cfg == null || classData.getCenterClass() == null) {
             return;
         }
         ClassStatCalculator.ComputedClassStats s = ClassStatCalculator.compute(classData, cfg);
+        double aff = com.swampwanderer.combat.ArmorWeightSystem.computeClassGearAffinity(player, classData);
 
         applyMod(player, ResourceLocation.withDefaultNamespace("generic.max_health"),
-            "max_health_mult", Math.max(-0.90, s.maxHealthMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        double effectiveMeleeMult = s.meleeDamageMult() + (s.outgoingOffensiveDamageMult() - 1.0);
+            "max_health_mult", Math.max(-0.90, scalePos(s.maxHealthMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        double effectiveMeleeMult = scalePos(s.meleeDamageMult(), aff) + (s.outgoingOffensiveDamageMult() - 1.0);
         applyMod(player, ResourceLocation.withDefaultNamespace("generic.attack_damage"),
             "melee_damage_mult", Math.max(-0.90, effectiveMeleeMult), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.withDefaultNamespace("generic.attack_speed"),
-            "attack_speed_mult", Math.max(-0.70, s.attackSpeedMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "attack_speed_mult", Math.max(-0.70, scalePos(s.attackSpeedMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.withDefaultNamespace("generic.armor"),
-            "armor_mult", Math.max(-0.90, s.armorMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "armor_mult", Math.max(-0.90, scalePos(s.armorMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.withDefaultNamespace("generic.knockback_resistance"),
-            "knockback_res", s.knockbackResist(), AttributeModifier.Operation.ADD_VALUE);
+            "knockback_res", scalePos(s.knockbackResist(), aff), AttributeModifier.Operation.ADD_VALUE);
         applyMod(player, ResourceLocation.withDefaultNamespace("generic.movement_speed"),
-            "move_speed_mult", Math.max(-0.70, s.moveSpeedMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "move_speed_mult", Math.max(-0.70, scalePos(s.moveSpeedMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 
         applyMod(player, ResourceLocation.fromNamespaceAndPath("epicfight", "stamina"),
-            "stamina_mult", Math.max(-0.90, s.staminaMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "stamina_mult", Math.max(-0.90, scalePos(s.staminaMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("epicfight", "stamina_regen"),
-            "stamina_regen_mult", Math.max(-0.90, s.staminaRegenMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "stamina_regen_mult", Math.max(-0.90, scalePos(s.staminaRegenMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("epicfight", "armor_negation"),
-            "armor_negation", s.armorNegation(), AttributeModifier.Operation.ADD_VALUE);
+            "armor_negation", scalePos(s.armorNegation(), aff), AttributeModifier.Operation.ADD_VALUE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("epicfight", "stun_armor"),
-            "stun_armor_mult", Math.max(-0.90, s.stunArmorMult()), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            "stun_armor_mult", Math.max(-0.90, scalePos(s.stunArmorMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("epicfight", "impact"),
-            "impact_mult", s.impactMult(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "impact_mult", scalePos(s.impactMult(), aff), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("epicfight", "offhand_impact"),
-            "offhand_impact_mult", s.impactMult(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "offhand_impact_mult", scalePos(s.impactMult(), aff), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"),
-            "max_mana_mult", Math.max(-0.90, s.maxManaMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "max_mana_mult", Math.max(-0.90, scalePos(s.maxManaMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "mana_regen"),
-            "mana_regen_mult", Math.max(-0.90, s.manaRegenMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "mana_regen_mult", Math.max(-0.90, scalePos(s.manaRegenMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "spell_power"),
-            "spell_power_mult", Math.max(-0.90, s.spellPowerMult()), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "spell_power_mult", Math.max(-0.90, scalePos(s.spellPowerMult(), aff)), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "cooldown_reduction"),
-            "cooldown_reduction", s.cooldownReduction(), AttributeModifier.Operation.ADD_VALUE);
+            "cooldown_reduction", scalePos(s.cooldownReduction(), aff), AttributeModifier.Operation.ADD_VALUE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "cast_time_reduction"),
-            "cast_time_reduction", s.castTimeReduction(), AttributeModifier.Operation.ADD_VALUE);
+            "cast_time_reduction", scalePos(s.castTimeReduction(), aff), AttributeModifier.Operation.ADD_VALUE);
 
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "fire_spell_power"),
-            "fire_spell_power_mult", s.fireSpellPowerMult(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "fire_spell_power_mult", scalePos(s.fireSpellPowerMult(), aff), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "ice_spell_power"),
-            "ice_spell_power_mult", s.iceSpellPowerMult(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "ice_spell_power_mult", scalePos(s.iceSpellPowerMult(), aff), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "lightning_spell_power"),
-            "lightning_spell_power_mult", s.lightningSpellPowerMult(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "lightning_spell_power_mult", scalePos(s.lightningSpellPowerMult(), aff), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyMod(player, ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "nature_spell_power"),
-            "nature_spell_power_mult", s.natureSpellPowerMult(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            "nature_spell_power_mult", scalePos(s.natureSpellPowerMult(), aff), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 
         if (s.dynamicAttributeMods() != null && !s.dynamicAttributeMods().isEmpty()) {
             for (java.util.Map.Entry<ResourceLocation, Double> entry : s.dynamicAttributeMods().entrySet()) {

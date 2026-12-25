@@ -9,7 +9,8 @@
     "RangedAttributeAccessor",
     "TrueInvisibilityKeepMixin",
     "SpellPowerClassMixin",
-    "ItemStackNoBreakMixin"
+    "ItemStackNoBreakMixin",
+    "AnvilMenuNoTooExpensiveMixin"
   ],
   "client": [
     "InventoryScreenMixin",
@@ -21,7 +22,8 @@
     "InvisibleEquipmentMixin$VanillaArmorMixin",
     "InvisibleEquipmentMixin$VanillaHandItemMixin",
     "InvisibleEquipmentMixin$EpicFightArmorMixin",
-    "InvisibleEquipmentMixin$EpicFightHandItemMixin"
+    "InvisibleEquipmentMixin$EpicFightHandItemMixin",
+    "AnvilScreenNoTooExpensiveMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -2,11 +2,11 @@ package com.swampwanderer.reforge;
 
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 public class ReforgeStoneItem extends Item {
     private final String reforgeId;
@@ -34,7 +34,7 @@ public class ReforgeStoneItem extends Item {
             .withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.literal("Застосовується на Ковальському столі").withStyle(ChatFormatting.YELLOW));
 
-        if (Screen.hasShiftDown()) {
+        if (FMLEnvironment.dist.isClient() && ClientShiftBridge.hasShiftDown()) {
             tooltip.add(Component.literal("Бафи (Rare ×1.0):").withStyle(ChatFormatting.GRAY));
             for (String line : mod.describeBonuses(ItemRarity.RARE)) {
                 tooltip.add(Component.literal("  • " + line).withStyle(ChatFormatting.GREEN));
@@ -78,5 +78,11 @@ public class ReforgeStoneItem extends Item {
             case "cataclysmic" -> "+10% витрат мани всіх заклинань";
             default -> null;
         };
+    }
+
+    private static final class ClientShiftBridge {
+        private static boolean hasShiftDown() {
+            return net.minecraft.client.gui.screens.Screen.hasShiftDown();
+        }
     }
 }

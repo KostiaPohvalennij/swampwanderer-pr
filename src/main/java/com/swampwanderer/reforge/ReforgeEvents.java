@@ -329,7 +329,7 @@ public final class ReforgeEvents {
                 }
             }
             if (stack.getItem() instanceof ArmorItem) {
-                var player = net.minecraft.client.Minecraft.getInstance().player;
+                var player = event.getEntity();
                 if (player != null) {
                     double physDr = com.swampwanderer.event.ArmorDefenseHandler.getPhysicalDamageReduction(player) * 100.0;
                     double magDr = com.swampwanderer.event.ArmorDefenseHandler.getMagicDamageReduction(player) * 100.0;

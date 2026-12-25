@@ -25,6 +25,10 @@ public final class ClassAllyHelper {
         if (source == candidate) {
             return true;
         }
+        if (candidate instanceof ServerPlayer otherSp
+            && com.swampwanderer.combat.PvpDuelSystem.areInDuel(source.getUUID(), otherSp.getUUID())) {
+            return false;
+        }
         if (source.isAlliedTo(candidate)) {
             return true;
         }

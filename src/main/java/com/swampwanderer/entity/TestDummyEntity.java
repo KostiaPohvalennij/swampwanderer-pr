@@ -19,7 +19,10 @@ import net.minecraft.world.level.Level;
  */
 public class TestDummyEntity extends PathfinderMob {
     private static final String TAG_VIRTUAL_HP = "VirtualHp";
+    private static final String TAG_DUMMY_ARMOR = "DummyArmor";
+    private static final double[] ARMOR_TIERS = {0.0, 20.0, 50.0};
     private float virtualHp = -1.0f;
+    private double dummyArmor = 0.0;
 
     public TestDummyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -44,6 +47,31 @@ public class TestDummyEntity extends PathfinderMob {
             return 2000.0f;
         }
         return 1000.0f;
+    }
+
+    public double getDummyArmor() {
+        return this.dummyArmor;
+    }
+
+    public void setDummyArmor(double armor) {
+        this.dummyArmor = Math.max(0.0, Math.min(100.0, armor));
+        var inst = this.getAttribute(Attributes.ARMOR);
+        if (inst != null) {
+            inst.setBaseValue(this.dummyArmor);
+        }
+        updateHpLabel();
+    }
+
+    public double cycleDummyArmor() {
+        double next = ARMOR_TIERS[0];
+        for (int i = 0; i < ARMOR_TIERS.length; i++) {
+            if (Math.abs(this.dummyArmor - ARMOR_TIERS[i]) < 0.5) {
+                next = ARMOR_TIERS[(i + 1) % ARMOR_TIERS.length];
+                break;
+            }
+        }
+        setDummyArmor(next);
+        return next;
     }
 
     private void ensureInitialized() {
@@ -121,6 +149,15 @@ public class TestDummyEntity extends PathfinderMob {
                 com.swampwanderer.combat.DummyDamageMeter.resetForPlayer(sp, this, true);
                 return InteractionResult.SUCCESS;
             }
+            net.minecraft.world.item.ItemStack held = player.getMainHandItem();
+            if (held.isEmpty()
+                || held.getItem() instanceof net.minecraft.world.item.ArmorItem
+                || held.getItem() instanceof net.minecraft.world.item.ShieldItem
+                || held.is(net.minecraft.world.item.Items.IRON_INGOT)) {
+                double armor = cycleDummyArmor();
+                sp.displayClientMessage(Component.translatable("message.swampwanderer.dummy.armor_set", Math.round(armor)), true);
+                return InteractionResult.SUCCESS;
+            }
             com.swampwanderer.combat.DummyDamageMeter.resetForPlayer(sp, this, false);
             return InteractionResult.SUCCESS;
         }
@@ -140,6 +177,7 @@ public class TestDummyEntity extends PathfinderMob {
         super.addAdditionalSaveData(tag);
         ensureInitialized();
         tag.putFloat(TAG_VIRTUAL_HP, this.virtualHp);
+        tag.putDouble(TAG_DUMMY_ARMOR, this.dummyArmor);
     }
 
     @Override
@@ -150,7 +188,16 @@ public class TestDummyEntity extends PathfinderMob {
         } else {
             this.virtualHp = this.getTargetMaxHp();
         }
+        if (tag.contains(TAG_DUMMY_ARMOR)) {
+            this.dummyArmor = Math.max(0.0, Math.min(100.0, tag.getDouble(TAG_DUMMY_ARMOR)));
+        } else {
+            this.dummyArmor = 0.0;
+        }
         if (!this.level().isClientSide) {
+            var inst = this.getAttribute(Attributes.ARMOR);
+            if (inst != null) {
+                inst.setBaseValue(this.dummyArmor);
+            }
             syncRealHealthToVirtual();
             updateHpLabel();
         }
@@ -184,6 +231,10 @@ public class TestDummyEntity extends PathfinderMob {
         ensureInitialized();
         int cur = Math.max(0, Math.round(this.virtualHp));
         int max = Math.round(this.getTargetMaxHp());
-        this.setCustomName(Component.literal("Болванка: " + cur + "/" + max + " HP"));
+        if (this.dummyArmor > 0.5) {
+            this.setCustomName(Component.translatable("entity.swampwanderer.test_dummy.label_armor", cur, max, Math.round(this.dummyArmor)));
+        } else {
+            this.setCustomName(Component.translatable("entity.swampwanderer.test_dummy.label_plain", cur, max));
+        }
     }
 }

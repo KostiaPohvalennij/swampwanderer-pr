@@ -34,22 +34,14 @@ public class TwinBogIronFangsRenderer extends GeoItemRenderer<TwinBogIronFangsIt
 
     static boolean shouldHideHeldBlade(ItemDisplayContext ctx, boolean leftHand) {
         if (ctx != ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
-            && ctx != ItemDisplayContext.FIRST_PERSON_LEFT_HAND
-            && ctx != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
-            && ctx != ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+            && ctx != ItemDisplayContext.FIRST_PERSON_LEFT_HAND) {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             return false;
         }
-        int ownerId = mc.player.getId();
-        for (VineFangProjectileEntity p : mc.level.getEntitiesOfClass(
-                VineFangProjectileEntity.class, mc.player.getBoundingBox().inflate(48.0))) {
-            if (p.getOwnerId() == ownerId && p.isLeftHand() == leftHand) {
-                return true;
-            }
-        }
-        return false;
+        byte hiddenMask = InventoryTabsHandler.getClientVineFangHiddenMask(mc.player.getId());
+        return leftHand ? (hiddenMask & 2) != 0 : (hiddenMask & 1) != 0;
     }
 }
