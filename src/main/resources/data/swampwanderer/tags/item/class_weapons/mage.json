@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "swampwanderer:hive_crook",
+    { "id": "#irons_spellbooks:staves", "required": false },
+    { "id": "#irons_spellbooks:spellbooks", "required": false },
+    { "id": "#c:tools/staff", "required": false }
+  ]
+}

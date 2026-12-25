@@ -3,7 +3,6 @@ package com.swampwanderer.item;
 import com.swampwanderer.SwampWandererMod;
 import io.redspace.ironsspellbooks.entity.armor.GenericCustomArmorRenderer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -186,7 +185,9 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
         tooltip.add(Component.literal("Рівень покращення: " + roman + " / III").withStyle(tier == 1 ? ChatFormatting.AQUA : ChatFormatting.LIGHT_PURPLE));
         tooltip.add(Component.literal("Клас: Асасин (Легка броня)").withStyle(ChatFormatting.GRAY));
 
-        int activeTier = Minecraft.getInstance().player != null ? getEquippedSetTier(Minecraft.getInstance().player) : 0;
+        net.minecraft.world.entity.player.Player localPlayer = net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
+            ? ClientPlayerBridge.getLocalPlayer() : null;
+        int activeTier = localPlayer != null ? getEquippedSetTier(localPlayer) : 0;
         boolean setActive = activeTier > 0;
         int dodgePct = tier == 1 ? 10 : (tier == 2 ? 15 : 20);
         int critPct = tier == 1 ? 5 : (tier == 2 ? 10 : 15);
@@ -229,6 +230,12 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return this.cache;
+    }
+
+    private static final class ClientPlayerBridge {
+        private static net.minecraft.world.entity.player.Player getLocalPlayer() {
+            return net.minecraft.client.Minecraft.getInstance().player;
+        }
     }
 
     private static final class ShadowAssassinGeoModel extends GeoModel<ShadowAssassinArmorItem> {

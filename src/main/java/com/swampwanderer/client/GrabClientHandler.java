@@ -20,6 +20,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client-side handler for the interactive Grab + Punch system:
@@ -29,6 +31,8 @@ import org.lwjgl.glfw.GLFW;
  * - Renders a clean dual-timer HUD (total grab time + 1.5s punch window).
  */
 public final class GrabClientHandler {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GrabClientHandler.class);
+    private static boolean loggedConsumeAttackError = false;
     public static final KeyMapping GRAB_KEY = new KeyMapping(
         "key.swampwanderer.grab",
         KeyConflictContext.IN_GAME,
@@ -142,7 +146,10 @@ public final class GrabClientHandler {
                     if (com.swampwanderer.compat.EpicFightCompat.GRAB_PUNCH_LEFT != null) patch.getAnimator().stopPlaying(com.swampwanderer.compat.EpicFightCompat.GRAB_PUNCH_LEFT);
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[GrabClient] Failed to stop Epic Fight grab animations for holder entity {}", holderId, t);
+        }
     }
 
     @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -232,7 +239,13 @@ public final class GrabClientHandler {
                 while (yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL.consumeClick()) {}
                 while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
                 while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {}
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight bridge; per-tick log-once
+                if (!loggedConsumeAttackError) {
+                    loggedConsumeAttackError = true;
+                    LOGGER.warn("[GrabClient] Failed to consume Epic Fight key mappings during active grab", t);
+                }
+            }
         }
 
         @SubscribeEvent

@@ -28,6 +28,8 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Interactive Grab + Punch combat system:
@@ -41,6 +43,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class GrabCombatSystem {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GrabCombatSystem.class);
     public static final int MAX_GRAB_TICKS = 100;      // 5.0 seconds hard cap
     public static final int PUNCH_WINDOW_TICKS = 30;   // 1.5 seconds per-punch window
     public static final int PUNCH_COOLDOWN_TICKS = 12; // ~0.7s between punches matching 1.0s clip cadence
@@ -49,8 +52,12 @@ public final class GrabCombatSystem {
     public static final float PUNCH_DAMAGE = 6.0f;
 
     public static final byte ACTION_TOGGLE_GRAB = 0;
+    public static final String ABILITY_GRAB_PUNCH = "grab:punch";
+
     public static final byte ACTION_PUNCH = 1;
     public static final byte ACTION_RELEASE = 2;
+
+    private static final String TAG_GRAB_PREV_NOAI = "swampwanderer_grab_prev_noai";
 
     private static final class GrabSession {
         final UUID holderUuid;
@@ -140,6 +147,7 @@ public final class GrabCombatSystem {
         boolean wasNoAi = false;
         if (target instanceof Mob mob) {
             wasNoAi = mob.isNoAi();
+            mob.getPersistentData().putBoolean(TAG_GRAB_PREV_NOAI, wasNoAi);
             mob.setNoAi(true);
             mob.setTarget(null);
         }
@@ -240,7 +248,10 @@ public final class GrabCombatSystem {
         if (!session.noDamage) {
             Vec3 savedPos = target.position();
             float baseDmg = GrabConfig.get().punchDamage;
-            target.hurt(player.damageSources().playerAttack(player), heavy ? baseDmg * 1.35f : baseDmg);
+            WeaponAbilitySystem.dealDamage(
+                player, target, ABILITY_GRAB_PUNCH,
+                player.damageSources().playerAttack(player), heavy ? baseDmg * 1.35f : baseDmg
+            );
             if (target.isAlive()) {
                 target.setPos(savedPos.x, savedPos.y, savedPos.z);
                 target.setDeltaMovement(Vec3.ZERO);
@@ -298,8 +309,11 @@ public final class GrabCombatSystem {
         ServerLevel level = player.serverLevel();
         Entity ent = level.getEntity(session.targetId);
         if (ent instanceof LivingEntity target) {
-            if (target instanceof Mob mob && !session.targetWasNoAi) {
-                mob.setNoAi(false);
+            if (target instanceof Mob mob) {
+                if (!session.targetWasNoAi) {
+                    mob.setNoAi(false);
+                }
+                mob.getPersistentData().remove(TAG_GRAB_PREV_NOAI);
             }
             if (pushAway && target.isAlive()) {
                 Vec3 push = player.getLookAngle().normalize().scale(0.45);
@@ -410,6 +424,42 @@ public final class GrabCombatSystem {
     }
 
     @SubscribeEvent
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        var server = event.getServer();
+        for (UUID id : new ArrayList<>(SESSIONS.keySet())) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) {
+                release(p, false);
+            } else {
+                SESSIONS.remove(id);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Mob mob)) {
+            return;
+        }
+        var pd = mob.getPersistentData();
+        if (!pd.contains(TAG_GRAB_PREV_NOAI)) {
+            return;
+        }
+        UUID mobId = mob.getUUID();
+        boolean activelyHeld = false;
+        for (GrabSession s : SESSIONS.values()) {
+            if (mobId.equals(s.targetUuid)) {
+                activelyHeld = true;
+                break;
+            }
+        }
+        if (!activelyHeld) {
+            mob.setNoAi(pd.getBoolean(TAG_GRAB_PREV_NOAI));
+            pd.remove(TAG_GRAB_PREV_NOAI);
+        }
+    }
+
+    @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (event.getSource().getEntity() instanceof ServerPlayer sp) {
             GrabSession session = SESSIONS.get(sp.getUUID());
@@ -489,7 +539,10 @@ public final class GrabCombatSystem {
                 }
                 playHold(player, strikeRightHand);
                 return wasVanilla;
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to start Epic Fight grab stance for {}", player.getScoreboardName(), t);
+            }
             return false;
         }
 
@@ -504,7 +557,10 @@ public final class GrabCombatSystem {
                 if (anim != null) {
                     patch.playAnimationSynchronized(anim, 0.04f);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to play Epic Fight grab hold animation for {}", player.getScoreboardName(), t);
+            }
         }
 
         static void playPunch(ServerPlayer player, boolean strikeRightHand) {
@@ -518,7 +574,10 @@ public final class GrabCombatSystem {
                 if (anim != null) {
                     patch.playAnimationSynchronized(anim, 0.02f);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to play Epic Fight grab punch animation for {}", player.getScoreboardName(), t);
+            }
         }
 
         static void stopGrabStance(ServerPlayer player, boolean restoreVanilla) {
@@ -538,7 +597,10 @@ public final class GrabCombatSystem {
                 if (restoreVanilla && patch.isEpicFightMode()) {
                     patch.toVanillaMode(true);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to stop Epic Fight grab stance for {}", player.getScoreboardName(), t);
+            }
         }
 
         static void playHitReaction(LivingEntity target, boolean heavy) {
@@ -554,7 +616,10 @@ public final class GrabCombatSystem {
                 if (anim != null) {
                     patch.playAnimationSynchronized(anim, 0.0f);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight runtime combat bridge
+                LOGGER.warn("[GrabCombat] Failed to play Epic Fight hit reaction on {}", target.getType(), t);
+            }
         }
     }
 }

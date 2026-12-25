@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "swampwanderer:twin_bog_iron_fangs",
+    "swampwanderer:twin_bog_iron_fangs_offhand",
+    { "id": "#c:tools/dagger", "required": false },
+    { "id": "#epicfight:daggers", "required": false }
+  ]
+}

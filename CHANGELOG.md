@@ -7,28 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- **Queen Bee Boss Model (`queen_bee.geo.json`, `queen_bee.png`, `queen_bee.animation.json`, `scripts/build_queen_bee_model.py`)**:
-  - `128×128` Forest Dryad / Queen Bee boss rig (`26` bones, `70` cubes) with squarer `12×11` concept-matched face, tree-branch horns with glowing sparks and hanging honeycomb lanterns, fire-singed right wing pair (zero floating pixels), jaw-length bob haircut, seamless neck joint, harmonized woodland-emerald `128×128` textures, and non-clipping 3-layer A-line skirt animations.
-- **RPG Specializations, Magic, Quen, Dodge & Location Barrier (PR #3–#5 by `@KostiaPohvalennij`)**:
-  - **Black-Gold Inventory & Theme System** (`InventoryTabsHandler`, `InventoryThemeConfig`, `InventoryThemeScreen`, `InventoryScreenMixin`, `SwampJeiPlugin`).
-  - **Specialization Constellation** (`SpecializationType`, `WeaponMastery`): `4` base classes (*Warrior*, *Duelist*, *Mage*, *Battle Mage*) and `6` subclasses (*Berserk*, *Tank*, *Assassin* 10-perk stealth rework, *Alchemist*, *Elemental Mage*, *Healer*) with synergy multipliers and `64×64` vector icons.
-  - **Scroll-Unlocked Magic & Radial Menu** (`IronsSpellbooksCompat`, `SpellRadialScreen`) + **Quen Shield** (`QuenShieldEffect`, `QuenRenderer`, NBT persistence) + class-based **GoW / Ender Step Dodge**.
-  - **Twin Fangs Vine Grapple & Test Dummies** (`VineFangProjectileEntity`, `TestDummyEntity`, `SoulXpShardItem`).
-  - **Location Barrier System** (`LocationBarrierBlock`, `LocationBarrierWandItem`, `LocationBarrierCollisionMixin` full-Y column collision, `LocationBarrierColorScreen`).
-- **Google Antigravity Harness, Skills, Hooks & Logging Compliance**:
-  - Added shared logging and deterministic exit-code module (`scripts/log_utils.py` → `build/logs/hooks.jsonl`, `build/logs/build.log`, exit codes `0/1/2/3`).
-  - Expanded `.agents/hooks.json` and `scripts/validate_json_hook.py` across `PreToolUse` (JSON/BOM/manifest schema/`[0,128]` UV validation + PowerShell `-Encoding UTF8` BOM blocker + animation overwrite guard), `PostToolUse` (tool failure telemetry), and a `<0.2s` `Stop` integrity gate with `continuationActive` loop protection.
-  - Added focused `.agents/skills/geckolib-blockbench-pipeline/` skill and upgraded `.agents/skills/build-and-deploy/` with `--help` black-box CLIs, mutual negative triggers, compile-time AccessTransformer support (`build/at_classes`), and dynamic verification of all 6 `128×128` GeckoLib geometries in `verify_128_jar.py`.
-- **Custom Progression & Stats System (`com.swampwanderer.progression`, `com.swampwanderer.client`, `EpicFightSkillBridge`, PR #2)**:
-  - Full-screen FTB Quests-inspired progression UI, passive stats, active Epic Fight & Weapons of Miracles skill tree (`34` skills), interactive tree editor (`✎`), `/swampprogression` dev config, and Ukrainian/English localizations.
+- **Система класів і перків (`com.swampwanderer.classes`, `swampwanderer-classes.json` v13):**
+  - Замінено стару `SpecializationType` на конфіг-керовану систему: базові класи (*Воїн*, *Маг*, *Дуелянт*, *Бойовий маг*, *Мультиклас*) та підкласи (*Асасин*, *Берсерк*, *Танк*, *Маг стихій*, *Хілер*, *Алхімік*).
+  - Додано `ClassTraitPanel`, `ClassUniqueAbilityRegistry`, `ClassActiveSkillsHandler` (`C` / `N`), дзеркальні перки Дуелянта й Бойового мага (`ClassDuelistHandler`), анти-абуз перемикання класів через синергію ваги броні.
+- **Універсальна `WeaponAbilitySystem` та зброя босів:**
+  - `WeaponAbilitySystem` + `WeaponAbilityDamageSource` ізолюють шкоду, ману, КД і ефекти здібностей зброї від класових бонусів і перків.
+  - **Lich Black Katana & Lich Walker Revolver** (`LichKatanaCombat`, `ShadowStepAirFix`): комбо, продовження Shadow Step на утриманні (5% мани/с, `Alt+Scroll`), Квен, бекстаб, револьвер (6 патронів, заряджений постріл 25% мани, перезарядка після спустошення барабана).
+  - **Chimera Yamato** (`ChimeraYamatoCombat`, `JudgementCutEntity`, `LightningSlashProjectileEntity`, `ELECTROSHOCK`).
+  - **Bloodsand Bastion** (`BloodsandBastionCombat`, `SlimeTridentProjectileEntity`, `VISCOUS_ARMOR`): `SPEAR_GUARD`, купол Квена, прицілювання/кидок із притягуванням.
+  - **Hive Crook** (`HiveCrookItem`, `HiveCrookRadialScreen`): посох хілера з радіальним колесом 4 заклинань Iron's Spells.
+  - **Grab Gauntlet** (`GrabCombatSystem`, `GrabConfig`, dev-меню `F9`).
+- **3D-броня класів, вага та перековка:**
+  - Додано 17 комплектів 3D-броні (`geo/armor/`), `ArmorBalanceConfig` та `ArmorWeightSystem` (`light`/`medium`/`heavy`).
+  - Додано систему перековки (`com.swampwanderer.reforge`: `ReforgeModifier`, `ReforgeStoneItem`, `RecombobulatorItem`, `ReforgeSlotExpanderItem`) та незламну міцність зі штрафом `-50%` на `1` міцності (`ItemStackNoBreakMixin`, `DurabilityEvents`, зняття «Too Expensive!» на ковадлі).
+- **Roadmap Фази 1–5 (`docs/ROADMAP.md`):**
+  - **Фаза 1:** Dedicated Server Safety Pack, уніфікація під `WeaponAbilitySystem`, видалення `puffish_skills`.
+  - **Фаза 2:** `PostureCombatSystem` (постава/оглушення, `Perfect Guard / Parry`, `Guard Break`, `Riposte`, `Perfect Dodge`), заряджений важкий удар Берсерка (`BerserkHeavyAttackSystem`, `G`), `Hitstop` / тряска камери.
+  - **Фаза 3:** додаткове колесо вибору заклинань для посохів Iron's Spells, фоліанти-каталізатори (`GrimoireBuffConfig`), AoE-пасивка Алхіміка на зілля зцілення, модульний каркас `ElementalReactionSystem`.
+  - **Фаза 4:** `ThreatSystem`, двофазний нокдаун `CoopDownedSystem`, стартова підсвітка Хілера, дуелі 1v1 (`PvpDuelSystem`, `/duel`) та глобальний PvP-множник шкоди.
+  - **Фаза 5:** `SwampHudOverlay` (Party HUD, панель проків/КД, підказки клавіш), `HudLayoutEditorScreen`, `SwampClientSettingsScreen` (`O`), `DummyDamageMeter` + `DummyDamageHudOverlay` + `FloatingDamageRenderer`.
+- **UI та 3D-моделі:**
+  - Переробка інвентаря (`SharedBagGrid`, `MagicSlotsGrid`), магія у стилі Відьмака (`4×3` слоти, `+15%` бонус за 3 однакові школи), оновлені іконки, `InventoryThemeConfig`.
+  - `Queen Bee` (`128×128`) та `Lich Gunslinger v3` (`bbmodels/lich_gunslinger_v3/`, `256×256`, `glowmask` філактерія, кістка `hood` порожня під наступне завдання).
+- **Аудити та документація:** 5 звітів у `docs/reports/` (`PROJECT_STATE`, `SAVE_SAFETY`, `MULTIPLAYER`, `LOCALIZATION`, `PERFORMANCE`) та повністю переписані `AGENTS.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/MODPACK_MODS.md`.
 
-### Fixed
-- Guarded `EpicFightClientCompat` against null joint poses and singular `OpenMatrix4f` matrices, and isolated client-only boss/UI handlers (`ClientBossEvents`, `SwampWandererClientEvents`) for dedicated-server safety (PR #2, PR #4).
-- Upgraded `Lotus Explosive Bud` (`explosive_bud`) to `128×128` larger silhouette and refined `Forgotten Swamp Wanderer` weeping-blood bark mask gradient and extended skill telegraph timings.
-
-### Changed
-- Rebalanced **Forgotten Swamp Wanderer** skill cooldowns, Phase-2 transition window (`20 → 60` ticks), `SAKURA_BLOOM` Phase-2 restriction, and **Explosive Lotus Bud** damage (`35 → 25`) / fuse (`120 → 100` ticks) (PR #1).
-- Ported boss dual-blade animations onto the Epic Fight player biped rig (`twin_fangs_*`) and guarded `scripts/generate_twin_fangs_anims.py` behind `--force` (PR #1).
+### Removed
+- Вирізано меню 3D-редактора анімацій (`AnimationEditorScreen`, `ViewportSilhouetteRenderer`).
+- Видалено дублікат дерева прокачки `puffish_skills` із модпаку.
 
 ## [1.0.0] - 2026-12-07
 

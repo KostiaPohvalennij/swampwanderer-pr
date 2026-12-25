@@ -18,13 +18,17 @@ import com.swampwanderer.progression.ProgressionNetwork;
 import com.swampwanderer.progression.ProgressionNetwork.ActiveSkillActionPayload;
 import com.swampwanderer.progression.ProgressionNetwork.EquipBuiltInSpellPayload;
 import com.swampwanderer.progression.ProgressionNetwork.SaveDevConfigPayload;
-import com.swampwanderer.progression.ProgressionNetwork.SelectBridgePayload;
-import com.swampwanderer.progression.ProgressionNetwork.SelectSpecializationPayload;
+import com.swampwanderer.classes.ClassConfig;
+import com.swampwanderer.classes.ClassConfigManager;
+import com.swampwanderer.classes.ClassPerk;
+import com.swampwanderer.classes.ClassRules;
+import com.swampwanderer.classes.ClassStatCalculator;
+import com.swampwanderer.classes.ClassType;
+import com.swampwanderer.classes.PlayerClassData;
+import com.swampwanderer.classes.SubclassType;
+import com.swampwanderer.progression.ProgressionNetwork.SwitchClassSlotPayload;
+import com.swampwanderer.progression.ProgressionNetwork.UpgradeClassPerkPayload;
 import com.swampwanderer.progression.ProgressionNetwork.UpgradePassivePayload;
-import com.swampwanderer.progression.ProgressionNetwork.UpgradeSpecNodePayload;
-import com.swampwanderer.progression.SpecializationType;
-import com.swampwanderer.progression.SpecializationType.BaseClass;
-import com.swampwanderer.progression.SpecializationType.Subclass;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -72,7 +76,11 @@ public class ProgressionScreen extends Screen {
     private static final int[] MAGIC_FILTER_COLORS = {0xFF9EA4B3, 0xFFE06D53, 0xFF56C296, 0xFFB07CE8, 0xFFE6BA5C, 0xFF5AA9E6};
 
     private record UiClick(int x, int y, int w, int h, Runnable action) {}
-    private record HoverHint(int x, int y, int w, int h, Component text) {}
+    private record HoverHint(int x, int y, int w, int h, List<FormattedCharSequence> lines) {
+        HoverHint(int x, int y, int w, int h, Component text) {
+            this(x, y, w, h, List.of(text.getVisualOrderText()));
+        }
+    }
     private record CtxEntry(Component label, int accentColor, Runnable action) {}
 
     private Tab activeTab;
@@ -117,6 +125,10 @@ public class ProgressionScreen extends Screen {
     private int inspH;
     private int descScroll = 0;
     private int magicGridScroll = 0;
+    private ResourceLocation lastClickedMagicId = null;
+    private long lastClickedMagicMs = 0L;
+    private String selectedClassTreeId = "overview";
+    private byte editingClassSlot = -1;
     private ThemedButton dodgeStyleButton;
 
     private List<ActiveSkillView> cachedSkills = List.of();
@@ -264,8 +276,8 @@ public class ProgressionScreen extends Screen {
             int leftW = Math.min(220, Math.max(150, (int) (this.canvasW * 0.42f)));
             int rightX = this.canvasX + 6 + leftW + 8;
             this.inspX = rightX;
-            this.inspH = Math.min(116, Math.max(94, (int) (this.canvasH * 0.38f)));
-            this.inspY = this.canvasY + this.canvasH - this.inspH - 6;
+            this.inspY = this.canvasY + 6;
+            this.inspH = Math.max(120, this.canvasH - 12);
         }
     }
 
@@ -290,6 +302,8 @@ public class ProgressionScreen extends Screen {
         this.pendingAdvanceStat = null;
         this.descScroll = 0;
         this.magicGridScroll = 0;
+        this.selectedClassTreeId = "overview";
+        this.editingClassSlot = -1;
         updateLayoutBounds();
         rebuildGraphAndSelection();
         resetCameraForTab();
@@ -329,7 +343,7 @@ public class ProgressionScreen extends Screen {
             case PASSIVE -> ProgressionTreeLayout.buildPassiveTree(config);
             case ACTIVE -> ProgressionTreeLayout.buildActiveTree(this.cachedSkills, config);
             case MAGIC -> ProgressionTreeLayout.buildMagicTree(this.cachedMagicSpells, config);
-            case SPECIALIZATION -> ProgressionTreeLayout.buildSpecializationTree();
+            case SPECIALIZATION -> ProgressionTreeLayout.buildClassPerkTree(this.selectedClassTreeId);
         };
 
         if (this.pendingAdvanceStat != null) {
@@ -378,6 +392,18 @@ public class ProgressionScreen extends Screen {
             return;
         }
         if ("all".equals(this.focusCategory)) {
+            if (this.activeTab == Tab.ACTIVE && !this.currentGraph.nodes().isEmpty()) {
+                float sumX = 0.0f;
+                float sumY = 0.0f;
+                for (TreeNode n : this.currentGraph.nodes()) {
+                    sumX += n.x();
+                    sumY += n.y();
+                }
+                this.panX = -(sumX / this.currentGraph.nodes().size());
+                this.panY = -(sumY / this.currentGraph.nodes().size());
+                this.zoom = 1.0f;
+                return;
+            }
             this.panX = 0.0f;
             this.panY = 0.0f;
             this.zoom = 0.90f;
@@ -414,7 +440,7 @@ public class ProgressionScreen extends Screen {
         // Top navigation tabs integrated cleanly into FTB Quests top bar
         addRenderableWidget(new InventoryTabWidget(
             () -> 0, () -> 0, 4, 2, 62, 20,
-            ProgressionLocalization.tr("tab.swampwanderer.inventory"), false, 0xFFB89B62,
+            ProgressionLocalization.tr("tab.swampwanderer.inventory"), false, InventoryThemeConfig.border(),
             () -> {
                 InventoryTabsHandler.setCraftingMode(false);
                 if (this.minecraft != null && this.minecraft.player != null) {
@@ -424,7 +450,7 @@ public class ProgressionScreen extends Screen {
         ));
         addRenderableWidget(new InventoryTabWidget(
             () -> 0, () -> 0, 68, 2, 66, 20,
-            ProgressionLocalization.tr("tab.swampwanderer.crafting"), false, 0xFFD49A4A,
+            ProgressionLocalization.tr("tab.swampwanderer.crafting"), false, InventoryThemeConfig.accent(),
             () -> {
                 InventoryTabsHandler.setCraftingMode(true);
                 if (this.minecraft != null && this.minecraft.player != null) {
@@ -434,7 +460,7 @@ public class ProgressionScreen extends Screen {
         ));
         addRenderableWidget(new InventoryTabWidget(
             () -> 0, () -> 0, 136, 2, 74, 20,
-            ProgressionLocalization.tr("tab.swampwanderer.progression_short"), true, 0xFFD4AF37,
+            ProgressionLocalization.tr("tab.swampwanderer.progression_short"), true, InventoryThemeConfig.accent(),
             () -> {}
         ));
 
@@ -541,9 +567,9 @@ public class ProgressionScreen extends Screen {
         }
 
         this.dodgeStyleButton = new ThemedButton(
-            RAIL_W + 8,
-            TOP_BAR_H + 6,
-            156,
+            RAIL_W + 6,
+            TOP_BAR_H + 24,
+            168,
             16,
             Component.literal("Ухилення"),
             btn -> PacketDistributor.sendToServer(
@@ -596,8 +622,8 @@ public class ProgressionScreen extends Screen {
                 : FLOATING_INSP_W;
             int btnW = (this.activeTab == Tab.MAGIC && !this.editMode) ? Math.max(70, (inspW - 18) / 2) : bw;
             if (this.activeTab == Tab.MAGIC && !this.editMode) {
-                this.upgradeButton = addRenderableWidget(new ThemedButton(bx, this.inspY + this.inspH - 22, btnW, 17, Component.literal("..."), btn -> onInspectorUpgrade()));
-                this.equipButton = addRenderableWidget(new ThemedButton(bx + btnW + 6, this.inspY + this.inspH - 22, btnW, 17, Component.literal("..."), btn -> onInspectorEquip()));
+                this.upgradeButton = addRenderableWidget(new ThemedButton(bx, this.inspY + this.inspH - 32, btnW, 18, Component.literal("..."), btn -> onInspectorUpgrade()));
+                this.equipButton = addRenderableWidget(new ThemedButton(bx + btnW + 6, this.inspY + this.inspH - 32, btnW, 18, Component.literal("..."), btn -> onInspectorEquip()));
             } else {
                 this.upgradeButton = addRenderableWidget(new ThemedButton(bx, this.inspY + this.inspH - 42, bw, 17, Component.literal("..."), btn -> onInspectorUpgrade()));
                 this.equipButton = addRenderableWidget(new ThemedButton(bx, this.inspY + this.inspH - 22, bw, 17, Component.literal("..."), btn -> onInspectorEquip()));
@@ -817,43 +843,18 @@ public class ProgressionScreen extends Screen {
             PacketDistributor.sendToServer(new ActiveSkillActionPayload(
                 node.magicSpell().id(), ActiveSkillActionPayload.ACTION_UPGRADE_MAGIC
             ));
-        } else if (node.kind() == NodeKind.SPEC_BASE) {
-            BaseClass base = ProgressionTreeLayout.specBase(node);
-            if (base != null) {
-                BaseClass curBase = ProgressionClientState.getBaseClass();
-                BaseClass nextBase = (curBase == base) ? null : base;
-                PacketDistributor.sendToServer(new SelectSpecializationPayload(
-                    nextBase == null ? "" : nextBase.id(),
-                    ""
-                ));
-            }
-        } else if (node.kind() == NodeKind.SPEC_SUB) {
-            Subclass sub = ProgressionTreeLayout.specSubclass(node);
-            if (sub != null) {
-                BaseClass curBase = ProgressionClientState.getBaseClass();
-                if (curBase != null && !SpecializationType.isCompatible(curBase, sub)) {
-                    return;
-                }
-                if (!ProgressionClientState.isSubclassActive(sub)
-                    && !SpecializationType.canUnlockSubclass(ProgressionClientState.getRpgLevel())) {
-                    return;
-                }
-                PacketDistributor.sendToServer(new SelectSpecializationPayload(
-                    curBase == null ? "" : curBase.id(),
-                    sub.id()
-                ));
-            }
+        } else if (node.kind() == NodeKind.SPEC_BASE || node.kind() == NodeKind.SPEC_SUB) {
+            // Equipping is performed only by selecting a class slot on the right panel first.
+            return;
         } else if (node.kind() == NodeKind.SPEC_PERK) {
-            BaseClass perkBase = ProgressionTreeLayout.specPerkBase(node);
-            Subclass perkSub = ProgressionTreeLayout.specPerkSub(node);
-            int perkRank = ProgressionTreeLayout.specPerkRank(node);
-            if (perkBase != null) {
-                if (perkRank == ProgressionClientState.getBaseClassRank(perkBase) + 1) {
-                    PacketDistributor.sendToServer(new ProgressionNetwork.UpgradeAnySpecPayload(true, perkBase.id()));
-                }
-            } else if (perkSub != null) {
-                if (perkRank == ProgressionClientState.getSubclassRank(perkSub) + 1) {
-                    PacketDistributor.sendToServer(new ProgressionNetwork.UpgradeAnySpecPayload(false, perkSub.id()));
+            ClassPerk perk = ProgressionTreeLayout.specPerk(node);
+            if (perk != null && perk.isImplementedInCurrentStage()) {
+                int rank = ProgressionClientState.getClassData().getPerkRank(perk.id());
+                ClassConfig cfg = ClassConfigManager.get();
+                if (rank < perk.maxRank()
+                    && ProgressionClientState.getRpgLevel() >= perk.requiredLevel()
+                    && ProgressionClientState.getSkillPoints() >= perk.pointCost(cfg)) {
+                    PacketDistributor.sendToServer(new UpgradeClassPerkPayload(perk.id()));
                 }
             }
         }
@@ -864,19 +865,7 @@ public class ProgressionScreen extends Screen {
         if (node == null) {
             return;
         }
-        if (node.kind() == NodeKind.SPEC_BASE) {
-            BaseClass base = ProgressionTreeLayout.specBase(node);
-            if (base != null && base == ProgressionClientState.getBaseClass()) {
-                PacketDistributor.sendToServer(new UpgradeSpecNodePayload(UpgradeSpecNodePayload.TARGET_BASE));
-            }
-            return;
-        }
-        if (node.kind() == NodeKind.SPEC_SUB) {
-            Subclass sub = ProgressionTreeLayout.specSubclass(node);
-            if (sub != null && ProgressionClientState.isSubclassActive(sub)) {
-                byte target = sub.isMageGroup() ? UpgradeSpecNodePayload.TARGET_SUBCLASS : UpgradeSpecNodePayload.TARGET_BRIDGE;
-                PacketDistributor.sendToServer(new UpgradeSpecNodePayload(target));
-            }
+        if (node.kind() == NodeKind.SPEC_BASE || node.kind() == NodeKind.SPEC_SUB || node.kind() == NodeKind.SPEC_PERK) {
             return;
         }
         if (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null) {
@@ -921,6 +910,7 @@ public class ProgressionScreen extends Screen {
         } else {
             hoveredNode = renderTreeCanvas(g, mouseX, mouseY);
             if (this.activeTab == Tab.SPECIALIZATION) {
+                renderClassModeOverlay(g, mouseX, mouseY);
                 renderSpecializationSlots(g, mouseX, mouseY);
             }
         }
@@ -939,18 +929,89 @@ public class ProgressionScreen extends Screen {
         }
     }
 
+    private boolean isNodeEligibleForSlot(TreeNode node, byte slot) {
+        if (node == null || slot < 0) {
+            return false;
+        }
+        if (slot == SwitchClassSlotPayload.SLOT_CENTER) {
+            return node.kind() == NodeKind.SPEC_BASE && ProgressionTreeLayout.specBase(node) != null;
+        }
+        if (node.kind() != NodeKind.SPEC_SUB) {
+            return false;
+        }
+        SubclassType sub = ProgressionTreeLayout.specSubclass(node);
+        if (sub == null) {
+            return false;
+        }
+        return slot == SwitchClassSlotPayload.SLOT_WARRIOR ? sub.isWarriorGroup() : sub.isMageGroup();
+    }
+
+    private void renderClassModeOverlay(GuiGraphics g, int mouseX, int mouseY) {
+        int ox = this.canvasX + 6;
+        int oy = this.canvasY + 6;
+        int h = 16;
+
+        if (!"overview".equals(this.selectedClassTreeId)) {
+            String lbl = "← До класів";
+            int w = Math.max(76, this.font.width(lbl) + 12);
+            boolean hov = ProgressionUi.contains(ox, oy, w, h, mouseX, mouseY);
+            int bg = hov ? InventoryThemeConfig.buttonTop(true, false) : InventoryThemeConfig.buttonBottom(false, false);
+            int border = hov ? InventoryThemeConfig.accent() : InventoryThemeConfig.border();
+            g.fill(ox, oy, ox + w, oy + h, bg);
+            g.fill(ox, oy, ox + w, oy + 1, border);
+            g.fill(ox, oy + h - 1, ox + w, oy + h, border);
+            g.fill(ox, oy, ox + 1, oy + h, border);
+            g.fill(ox + w - 1, oy, ox + w, oy + h, border);
+            g.drawString(this.font, lbl, ox + (w - this.font.width(lbl)) / 2, oy + 4, hov ? InventoryThemeConfig.accent() : InventoryThemeConfig.text());
+            this.customClicks.add(new UiClick(ox, oy, w, h, () -> {
+                this.selectedClassTreeId = "overview";
+                this.selectedNodeId = null;
+                this.panX = 0.0f;
+                this.panY = 0.0f;
+                this.descScroll = 0;
+                rebuildGraphAndSelection();
+                syncInspectorButtons();
+            }));
+            return;
+        }
+
+        if (this.editingClassSlot != -1) {
+            String lbl = switch (this.editingClassSlot) {
+                case SwitchClassSlotPayload.SLOT_CENTER -> "Оберіть клас для центру (ПКМ — скас.)";
+                case SwitchClassSlotPayload.SLOT_WARRIOR -> "Оберіть підклас Воїна (ПКМ — скас.)";
+                case SwitchClassSlotPayload.SLOT_MAGE -> "Оберіть підклас Мага (ПКМ — скас.)";
+                default -> "Оберіть клас";
+            };
+            int maxW = Math.max(120, this.canvasW - 12);
+            int w = Math.min(maxW, this.font.width(lbl) + 12);
+            String shown = this.font.width(lbl) > w - 8 ? this.font.plainSubstrByWidth(lbl, w - 8) : lbl;
+            g.fill(ox, oy, ox + w, oy + h, InventoryThemeConfig.panelTop());
+            int border = InventoryThemeConfig.accent();
+            g.fill(ox, oy, ox + w, oy + 1, border);
+            g.fill(ox, oy + h - 1, ox + w, oy + h, border);
+            g.fill(ox, oy, ox + 1, oy + h, border);
+            g.fill(ox + w - 1, oy, ox + w, oy + h, border);
+            g.drawString(this.font, shown, ox + 6, oy + 4, InventoryThemeConfig.accent());
+            this.customClicks.add(new UiClick(ox, oy, w, h, () -> {
+                this.editingClassSlot = -1;
+            }));
+        }
+    }
+
     private void renderSpecializationSlots(GuiGraphics g, int mouseX, int mouseY) {
-        BaseClass curBase = ProgressionClientState.getBaseClass();
-        Subclass curMage = ProgressionClientState.getActiveMageSubclass();
-        Subclass curWar = ProgressionClientState.getActiveWarriorSubclass();
-        boolean isMulticlass = curBase != null && curBase.isHybridMulticlass();
+        PlayerClassData cd = ProgressionClientState.getClassData();
+        ClassType curBase = cd.getCenterClass();
+        SubclassType storedMage = cd.getStoredMageSubclass();
+        SubclassType storedWar = cd.getStoredWarriorSubclass();
+        boolean mageLocked = cd.isMageSlotLocked();
+        boolean warLocked = cd.isWarriorSlotLocked();
+        boolean isMulticlass = curBase != null && curBase.isMulticlass();
 
         int panelW = 54;
         int px = this.width - RAIL_W - panelW;
         int py = this.canvasY;
         int panelH = this.height - py;
 
-        // Solid dark background + vertical separator line from main canvas
         g.fill(px, py, px + panelW, py + panelH, InventoryThemeConfig.panelBottom());
         g.fill(px, py, px + 1, py + panelH, InventoryThemeConfig.border());
 
@@ -969,95 +1030,108 @@ public class ProgressionScreen extends Screen {
         int syMid = cyMid - radius;
         int sy2 = cy2 - radius;
 
-        int topLineCol = curBase != null ? InventoryThemeConfig.accentSoft(0xCC) : 0xFF3A3D4A;
-        int botLineCol = isMulticlass ? InventoryThemeConfig.accentSoft(0xCC) : 0xFF2B2D36;
+        int topLineCol = !warLocked ? InventoryThemeConfig.accentSoft(0xCC) : InventoryThemeConfig.border();
+        int botLineCol = !mageLocked ? InventoryThemeConfig.accentSoft(0xCC) : InventoryThemeConfig.border();
         g.fill(cx - 1, cy1 + radius + 2, cx + 1, cyMid - radius - 2, topLineCol);
         g.fill(cx - 1, cyMid + radius + 2, cx + 1, cy2 - radius - 2, botLineCol);
 
-        // Top Circle: Subclass 1
-        Subclass slot1Sub = (curBase == BaseClass.WARRIOR) ? curWar : curMage;
-        boolean slot1Locked = curBase == null;
-        String slot1Hint = (curBase == BaseClass.WARRIOR)
-            ? "Слот підкласу\n§7Асасин, Берсерк або Танк (Рів. 5+)"
-            : (isMulticlass
-                ? "Підклас 1 (Магія)\n§7Алхімік, Хілер або Маг Стихій (Рів. 5+)"
-                : "Слот підкласу\n§7Алхімік, Хілер або Маг Стихій (Рів. 5+)");
+        // Top slot: Warrior subclass (keeps stored subclass even when locked!)
         renderSpecEquipSlot(
             g, sx, sy1, slotSize,
-            slot1Sub != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + slot1Sub.id() + ".png") : null,
-            slot1Sub != null ? slot1Sub.fillColor() : InventoryThemeConfig.border(),
-            slot1Sub != null ? (ProgressionClientState.getSubclassRank(slot1Sub) + "/" + slot1Sub.maxRank()) : "",
-            slot1Locked,
-            slot1Locked
-                ? Component.literal("Слот підкласу 1\n§cСпочатку оберіть клас посередині")
-                : (slot1Sub != null
-                    ? Component.literal("Підклас: " + ProgressionLocalization.tr(slot1Sub.titleKey()).getString() + " (" + ProgressionClientState.getSubclassRank(slot1Sub) + "/" + slot1Sub.maxRank() + ")\n§7ЛКМ: інспектор • ПКМ: зняти")
-                    : Component.literal(slot1Hint)),
+            storedWar != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + storedWar.id() + ".png") : null,
+            storedWar != null && !warLocked ? InventoryThemeConfig.hpText() : InventoryThemeConfig.border(),
+            warLocked && storedWar != null ? "🔒" : "",
+            warLocked,
+            this.editingClassSlot == SwitchClassSlotPayload.SLOT_WARRIOR,
+            warLocked
+                ? Component.literal("Слот Воїна (заблоковано)\n" + (storedWar != null ? "Збережено: " + storedWar.displayName() + " (неактивний)" : "Оберіть Воїна / Мультиклас"))
+                : (storedWar != null
+                    ? Component.literal("Воїн: " + storedWar.displayName() + "\nЛКМ: обрати слот для вставки • ПКМ: зняти")
+                    : Component.literal("Слот підкласу Воїна\nЛКМ: обрати слот для вставки")),
             mouseX, mouseY,
             () -> {
-                if (slot1Sub != null) {
-                    this.selectedNodeId = "spec:sub:" + slot1Sub.id();
+                if (!warLocked) {
+                    this.editingClassSlot = this.editingClassSlot == SwitchClassSlotPayload.SLOT_WARRIOR
+                        ? -1 : SwitchClassSlotPayload.SLOT_WARRIOR;
+                    this.selectedClassTreeId = "overview";
+                    this.selectedNodeId = null;
+                    this.panX = 0.0f;
+                    this.panY = 0.0f;
                     this.descScroll = 0;
+                    rebuildGraphAndSelection();
                     syncInspectorButtons();
                 }
             },
             () -> {
-                if (slot1Sub != null) {
-                    PacketDistributor.sendToServer(new SelectSpecializationPayload(curBase == null ? "" : curBase.id(), slot1Sub.id()));
+                if (storedWar != null && !warLocked) {
+                    this.editingClassSlot = -1;
+                    PacketDistributor.sendToServer(new SwitchClassSlotPayload(SwitchClassSlotPayload.SLOT_WARRIOR, ""));
                 }
             }
         );
 
-        // Middle Circle: Base Class / Multiclass
+        // Center slot: Base class / Multiclass
         renderSpecEquipSlot(
             g, sx, syMid, slotSize,
             curBase != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_base_" + curBase.id() + ".png") : null,
-            curBase != null ? curBase.ringColor() : InventoryThemeConfig.border(),
-            curBase != null ? (ProgressionClientState.getBaseClassRank(curBase) + "/" + curBase.maxRank()) : "",
+            curBase != null ? InventoryThemeConfig.accent() : InventoryThemeConfig.border(),
+            "",
             false,
+            this.editingClassSlot == SwitchClassSlotPayload.SLOT_CENTER,
             curBase != null
-                ? Component.literal((isMulticlass ? "Мультиклас: " : "Клас: ") + ProgressionLocalization.tr(curBase.titleKey()).getString() + " (" + ProgressionClientState.getBaseClassRank(curBase) + "/" + curBase.maxRank() + ")\n§7ЛКМ: інспектор • ПКМ: зняти")
-                : Component.literal("Слот класу / мультикласу\n§7Оберіть Воїна, Мага, Дуелянта або Бойового Мага"),
+                ? Component.literal((isMulticlass ? "Мультиклас: " : "Клас: ") + curBase.displayName() + "\nЛКМ: обрати слот для вставки • ПКМ: зняти")
+                : Component.literal("Центральний слот\nЛКМ: обрати слот для вставки"),
             mouseX, mouseY,
             () -> {
-                if (curBase != null) {
-                    this.selectedNodeId = "spec:base:" + curBase.id();
-                    this.descScroll = 0;
-                    syncInspectorButtons();
-                }
+                this.editingClassSlot = this.editingClassSlot == SwitchClassSlotPayload.SLOT_CENTER
+                    ? -1 : SwitchClassSlotPayload.SLOT_CENTER;
+                this.selectedClassTreeId = "overview";
+                this.selectedNodeId = null;
+                this.panX = 0.0f;
+                this.panY = 0.0f;
+                this.descScroll = 0;
+                rebuildGraphAndSelection();
+                syncInspectorButtons();
             },
             () -> {
                 if (curBase != null) {
-                    PacketDistributor.sendToServer(new SelectSpecializationPayload("", ""));
+                    this.editingClassSlot = -1;
+                    PacketDistributor.sendToServer(new SwitchClassSlotPayload(SwitchClassSlotPayload.SLOT_CENTER, ""));
                 }
             }
         );
 
-        // Bottom Circle: Subclass 2 (Multiclass only; locked with padlock for Warrior/Mage)
-        Subclass slot2Sub = isMulticlass ? curWar : null;
-        boolean slot2Locked = !isMulticlass;
+        // Bottom slot: Mage subclass (keeps stored subclass even when locked!)
         renderSpecEquipSlot(
             g, sx, sy2, slotSize,
-            slot2Sub != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + slot2Sub.id() + ".png") : null,
-            slot2Sub != null ? slot2Sub.fillColor() : InventoryThemeConfig.border(),
-            slot2Sub != null ? (ProgressionClientState.getSubclassRank(slot2Sub) + "/" + slot2Sub.maxRank()) : "",
-            slot2Locked,
-            slot2Locked
-                ? Component.literal("Підклас 2 (Заблоковано 🔒)\n§cДоступно лише при виборі мультикласу (Дуелянт / Бойовий Маг)")
-                : (slot2Sub != null
-                    ? Component.literal("Підклас 2: " + ProgressionLocalization.tr(slot2Sub.titleKey()).getString() + " (" + ProgressionClientState.getSubclassRank(slot2Sub) + "/" + slot2Sub.maxRank() + ")\n§7ЛКМ: інспектор • ПКМ: зняти")
-                    : Component.literal("Підклас 2 (Бій)\n§7Асасин, Берсерк або Танк (Рів. 5+)")),
+            storedMage != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + storedMage.id() + ".png") : null,
+            storedMage != null && !mageLocked ? InventoryThemeConfig.manaText() : InventoryThemeConfig.border(),
+            mageLocked && storedMage != null ? "🔒" : "",
+            mageLocked,
+            this.editingClassSlot == SwitchClassSlotPayload.SLOT_MAGE,
+            mageLocked
+                ? Component.literal("Слот Мага (заблоковано)\n" + (storedMage != null ? "Збережено: " + storedMage.displayName() + " (неактивний)" : "Оберіть Мага / Мультиклас"))
+                : (storedMage != null
+                    ? Component.literal("Маг: " + storedMage.displayName() + "\nЛКМ: обрати слот для вставки • ПКМ: зняти")
+                    : Component.literal("Слот підкласу Мага\nЛКМ: обрати слот для вставки")),
             mouseX, mouseY,
             () -> {
-                if (slot2Sub != null) {
-                    this.selectedNodeId = "spec:sub:" + slot2Sub.id();
+                if (!mageLocked) {
+                    this.editingClassSlot = this.editingClassSlot == SwitchClassSlotPayload.SLOT_MAGE
+                        ? -1 : SwitchClassSlotPayload.SLOT_MAGE;
+                    this.selectedClassTreeId = "overview";
+                    this.selectedNodeId = null;
+                    this.panX = 0.0f;
+                    this.panY = 0.0f;
                     this.descScroll = 0;
+                    rebuildGraphAndSelection();
                     syncInspectorButtons();
                 }
             },
             () -> {
-                if (slot2Sub != null) {
-                    PacketDistributor.sendToServer(new SelectSpecializationPayload(curBase.id(), slot2Sub.id()));
+                if (storedMage != null && !mageLocked) {
+                    this.editingClassSlot = -1;
+                    PacketDistributor.sendToServer(new SwitchClassSlotPayload(SwitchClassSlotPayload.SLOT_MAGE, ""));
                 }
             }
         );
@@ -1065,7 +1139,7 @@ public class ProgressionScreen extends Screen {
 
     private void renderSpecEquipSlot(
         GuiGraphics g, int x, int y, int size,
-        ResourceLocation tex, int borderColor, String rankLabel, boolean locked,
+        ResourceLocation tex, int borderColor, String rankLabel, boolean locked, boolean slotSelected,
         Component tip, int mouseX, int mouseY,
         Runnable onLeft, Runnable onRight
     ) {
@@ -1073,9 +1147,13 @@ public class ProgressionScreen extends Screen {
         int cy = y + size / 2;
         int radius = size / 2;
         boolean hovered = ProgressionUi.contains(x, y, size, size, mouseX, mouseY);
-        int ringCol = locked ? 0xFF3B3E4A : (hovered ? InventoryThemeConfig.accent() : borderColor);
-        if (hovered && !locked) {
-            drawCircleRing(g, cx, cy, radius + 2, 1.0f, 0x66FFFFFF);
+        int ringCol = locked ? InventoryThemeConfig.disabledBorder()
+            : ((slotSelected || hovered) ? InventoryThemeConfig.accent() : borderColor);
+        if (slotSelected && !locked) {
+            drawCircleRing(g, cx, cy, radius + 4, 1.5f, InventoryThemeConfig.accentSoft(0x99));
+            drawCircleRing(g, cx, cy, radius + 2, 1.3f, InventoryThemeConfig.accent());
+        } else if (hovered && !locked) {
+            drawCircleRing(g, cx, cy, radius + 2, 1.0f, InventoryThemeConfig.accentSoft(0x77));
         }
         drawCircleRing(g, cx, cy, radius, 1.4f, ringCol);
 
@@ -1083,10 +1161,10 @@ public class ProgressionScreen extends Screen {
             int iconSize = Math.round(size * 0.68f);
             g.blit(tex, cx - iconSize / 2, cy - iconSize / 2, iconSize, iconSize, 0.0f, 0.0f, 64, 64, 64, 64);
             if (!rankLabel.isEmpty()) {
-                g.drawCenteredString(this.font, rankLabel, cx, y + size + 2, 0xFFF2F4F8);
+                g.drawCenteredString(this.font, rankLabel, cx, y + size + 2, InventoryThemeConfig.textBright());
             }
         } else {
-            g.drawCenteredString(this.font, locked ? "🔒" : "+", cx, cy - 4, locked ? 0xFF6B6F7E : 0xFF9EA4B3);
+            g.drawCenteredString(this.font, locked ? "🔒" : "+", cx, cy - 4, locked ? InventoryThemeConfig.textDim() : InventoryThemeConfig.text());
         }
 
         this.hoverHints.add(new HoverHint(x, y, size, size, tip));
@@ -1101,7 +1179,7 @@ public class ProgressionScreen extends Screen {
         for (int i = this.hoverHints.size() - 1; i >= 0; i--) {
             HoverHint hint = this.hoverHints.get(i);
             if (ProgressionUi.contains(hint.x, hint.y, hint.w, hint.h, mouseX, mouseY)) {
-                g.renderComponentTooltip(this.font, List.of(hint.text), mouseX, mouseY);
+                g.renderTooltip(this.font, hint.lines, mouseX, mouseY);
                 return true;
             }
         }
@@ -1116,11 +1194,9 @@ public class ProgressionScreen extends Screen {
         boolean canEdit = ProgressionNetwork.canUseDevMenu(player);
         int rightReserve = 24 + 54 + (canEdit ? 42 : 0);
         int badgeX = this.width - rightReserve - w - 10;
-        int bg = 0xFF1B1C24;
-        int accent = 0xFFD4AF37;
-        g.fill(badgeX, 5, badgeX + w + 8, 19, bg);
-        g.fill(badgeX, 5, badgeX + w + 8, 6, accent);
-        g.drawString(this.font, ptsText, badgeX + 4, 8, 0xFFF2F4F8);
+        g.fill(badgeX, 5, badgeX + w + 8, 19, InventoryThemeConfig.panelAlt());
+        g.fill(badgeX, 5, badgeX + w + 8, 6, InventoryThemeConfig.accent());
+        g.drawString(this.font, ptsText, badgeX + 4, 8, InventoryThemeConfig.textBright());
 
         int rpgLvl = ProgressionClientState.getRpgLevel();
         int rpgXp = ProgressionClientState.getRpgXp();
@@ -1129,19 +1205,19 @@ public class ProgressionScreen extends Screen {
         int lw = this.font.width(lvlText);
         int lvlX = badgeX - lw - 14;
         if (lvlX > 260) {
-            g.fill(lvlX, 5, lvlX + lw + 8, 19, 0xFF1D1729);
-            g.fill(lvlX, 5, lvlX + lw + 8, 6, 0xFFB07CE8);
+            g.fill(lvlX, 5, lvlX + lw + 8, 19, InventoryThemeConfig.xpBarTrack());
+            g.fill(lvlX, 5, lvlX + lw + 8, 6, InventoryThemeConfig.xpBarFill());
             float pct = Math.max(0.0f, Math.min(1.0f, (float) rpgXp / Math.max(1, rpgNext)));
             int barW = Math.round((lw + 6) * pct);
             if (barW > 0) {
-                g.fill(lvlX + 1, 17, lvlX + 1 + barW, 19, 0xFFB07CE8);
+                g.fill(lvlX + 1, 17, lvlX + 1 + barW, 19, InventoryThemeConfig.xpBarFill());
             }
-            g.drawString(this.font, lvlText, lvlX + 4, 8, 0xFFEAD8FF);
+            g.drawString(this.font, lvlText, lvlX + 4, 8, InventoryThemeConfig.xpText());
         }
 
         if (this.editMode && isTreeTab()) {
-            g.fill(RAIL_W + 1, TOP_BAR_H + 1, this.width - RAIL_W - 1, TOP_BAR_H + 20, 0xE61C1E26);
-            g.fill(RAIL_W + 1, TOP_BAR_H + 20, this.width - RAIL_W - 1, TOP_BAR_H + 21, 0xFF5A4932);
+            g.fill(RAIL_W + 1, TOP_BAR_H + 1, this.width - RAIL_W - 1, TOP_BAR_H + 20, InventoryThemeConfig.panelOverlay(0xE6));
+            g.fill(RAIL_W + 1, TOP_BAR_H + 20, this.width - RAIL_W - 1, TOP_BAR_H + 21, InventoryThemeConfig.border());
         }
     }
 
@@ -1297,8 +1373,8 @@ public class ProgressionScreen extends Screen {
     ) {
         boolean selected = key.equals(this.focusCategory);
         boolean hovered = !this.pickerOpen && ProgressionUi.contains(x, y, w, h, mouseX, mouseY);
-        int bg = selected ? 0xFF2B2E3A : (hovered ? 0xFF23252F : 0xFF1A1C23);
-        int border = selected ? accentColor : (hovered ? 0xFF4C4F5E : 0xFF2C2E38);
+        int bg = selected ? InventoryThemeConfig.buttonTop(true, false) : (hovered ? InventoryThemeConfig.buttonTop(false, true) : InventoryThemeConfig.panelAlt());
+        int border = selected ? InventoryThemeConfig.accent() : (hovered ? InventoryThemeConfig.border() : InventoryThemeConfig.borderDim());
 
         g.fill(x, y, x + w, y + h, bg);
         g.fill(x, y, x + 2, y + h, accentColor);
@@ -1307,7 +1383,7 @@ public class ProgressionScreen extends Screen {
         g.fill(x + w - 1, y, x + w, y + h, border);
 
         String clipped = this.font.plainSubstrByWidth(label.getString(), w - 10);
-        g.drawString(this.font, clipped, x + 6, y + 5, selected ? 0xFFF2F4F8 : 0xFFB0B4C0);
+        g.drawString(this.font, clipped, x + 6, y + 5, selected ? InventoryThemeConfig.textBright() : InventoryThemeConfig.textDim());
 
         this.customClicks.add(new UiClick(x, y, w, h, () -> {
             this.focusCategory = key;
@@ -1381,7 +1457,7 @@ public class ProgressionScreen extends Screen {
             int border = active ? InventoryThemeConfig.accent() : (hov ? InventoryThemeConfig.accentSoft(0xCC) : InventoryThemeConfig.border());
             g.fillGradient(fx, fy, fx + tabW, fy + tabH, bgTop, bgBottom);
             g.fill(fx + 1, fy + 1, fx + tabW - 1, fy + 2, InventoryThemeConfig.accentSoft(0x28));
-            g.fill(fx + 1, fy + tabH - 2, fx + tabW - 1, fy + tabH - 1, 0x88000000);
+            g.fill(fx + 1, fy + tabH - 2, fx + tabW - 1, fy + tabH - 1, InventoryThemeConfig.shadow(0x88));
             g.fill(fx, fy, fx + tabW, fy + 1, border);
             g.fill(fx, fy + tabH - 1, fx + tabW, fy + tabH, border);
             g.fill(fx, fy, fx + 1, fy + tabH, border);
@@ -1396,9 +1472,10 @@ public class ProgressionScreen extends Screen {
             fx += tabW + 3;
         }
 
+        int barX = leftX + leftW - 9;
         int gridX = leftX + 6;
         int gridY = leftY + 29;
-        int gridW = leftW - 18;
+        int gridW = Math.max(80, barX - gridX - 3);
         int gridH = Math.max(40, (leftY + leftH - 22) - gridY);
 
         List<MagicSpellView> filtered = new ArrayList<>();
@@ -1412,16 +1489,18 @@ public class ProgressionScreen extends Screen {
             filtered.add(spell);
         }
 
-        int cellW = 34;
-        int cellH = 34;
         int gap = 4;
-        int cols = Math.max(3, (gridW + gap) / (cellW + gap));
+        int minCell = 32;
+        int cols = Math.max(3, (gridW + gap) / (minCell + gap));
+        int cellW = Math.max(26, (gridW - (cols - 1) * gap) / cols);
+        int cellH = Math.max(32, Math.min(40, cellW));
+        int usedGridW = cols * cellW + (cols - 1) * gap;
+        int gridStartX = gridX + Math.max(0, (gridW - usedGridW) / 2);
         int rows = Math.max(1, (filtered.size() + cols - 1) / cols);
         int totalH = rows * (cellH + gap) - gap;
         int maxScroll = Math.max(0, totalH - gridH);
         this.magicGridScroll = Math.max(0, Math.min(maxScroll, this.magicGridScroll));
 
-        // Auto-select first visible spell if nothing is selected so "Select node" never appears
         TreeNode selNode = getSelectedNode();
         if ((selNode == null || selNode.kind() != NodeKind.MAGIC_SPELL) && !filtered.isEmpty()) {
             this.selectedNodeId = ProgressionTreeLayout.magicSpellNodeId(filtered.get(0).id());
@@ -1436,7 +1515,7 @@ public class ProgressionScreen extends Screen {
             MagicSpellView spell = filtered.get(i);
             int col = i % cols;
             int row = i / cols;
-            int cx = gridX + col * (cellW + gap);
+            int cx = gridStartX + col * (cellW + gap);
             int cy = gridY + row * (cellH + gap) - this.magicGridScroll;
             if (cy + cellH < gridY || cy > gridY + gridH) {
                 continue;
@@ -1450,8 +1529,18 @@ public class ProgressionScreen extends Screen {
             boolean isSel = spell.id().equals(selectedSpellId);
             boolean hovered = ProgressionUi.contains(cx, Math.max(gridY, cy), cellW, Math.min(cy + cellH, gridY + gridH) - Math.max(gridY, cy), mouseX, mouseY);
 
-            int bg = isSel ? 0xFF2B2438 : (learned ? 0xFF1E2926 : (scrollUnlocked ? (hovered ? 0xFF232530 : 0xFF16171E) : 0xFF0D0E12));
-            int border = isSel ? 0xFFFFD875 : (equipped ? 0xFF67F0B2 : (learned ? spell.accentColor() : (scrollUnlocked ? 0xFF4C5062 : 0xFF282A34)));
+            int bg = isSel
+                ? InventoryThemeConfig.buttonTop(true, false)
+                : (learned
+                    ? InventoryThemeConfig.statusPositiveBg()
+                    : (scrollUnlocked
+                        ? (hovered ? InventoryThemeConfig.buttonTop(false, true) : InventoryThemeConfig.slotBg())
+                        : InventoryThemeConfig.disabledBgBottom()));
+            int border = isSel
+                ? InventoryThemeConfig.accent()
+                : (equipped
+                    ? InventoryThemeConfig.statusPositive()
+                    : (learned ? InventoryThemeConfig.border() : (scrollUnlocked ? InventoryThemeConfig.slotBorder() : InventoryThemeConfig.disabledBorder())));
             g.fill(cx, cy, cx + cellW, cy + cellH, bg);
             g.fill(cx, cy, cx + cellW, cy + 1, border);
             g.fill(cx, cy + cellH - 1, cx + cellW, cy + cellH, border);
@@ -1459,90 +1548,107 @@ public class ProgressionScreen extends Screen {
             g.fill(cx + cellW - 1, cy, cx + cellW, cy + cellH, border);
 
             if (!scrollUnlocked) {
-                g.drawCenteredString(this.font, "?", cx + cellW / 2, cy + 12, 0xFF7D6129);
+                g.drawCenteredString(this.font, "?", cx + cellW / 2, cy + (cellH - 8) / 2, InventoryThemeConfig.textMuted());
             } else {
                 if (spell.texture() != null) {
                     if (!learned) {
                         g.setColor(0.55f, 0.55f, 0.62f, 1.0f);
                     }
-                    g.blit(spell.texture(), cx + 9, cy + 4, 16, 16, 0.0f, 0.0f, 16, 16, 16, 16);
+                    int iconX = cx + (cellW - 16) / 2;
+                    int iconY = cy + Math.max(3, (cellH - 26) / 2);
+                    g.blit(spell.texture(), iconX, iconY, 16, 16, 0.0f, 0.0f, 16, 16, 16, 16);
                     g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
                 }
 
                 int rank = ProgressionClientState.getMagicRank(spell.id());
                 String rankStr = rank + "/" + rule.maxLevel();
-                g.drawCenteredString(this.font, rankStr, cx + cellW / 2, cy + 23, learned ? 0xFFD8E4FF : 0xFF9EA4B3);
+                g.drawCenteredString(this.font, rankStr, cx + cellW / 2, cy + cellH - 10, learned ? InventoryThemeConfig.textBright() : InventoryThemeConfig.textDim());
             }
 
             if (equipped) {
-                g.fill(cx + 2, cy + 2, cx + 6, cy + 6, 0xFF67F0B2);
+                g.fill(cx + 2, cy + 2, cx + 6, cy + 6, InventoryThemeConfig.statusPositive());
             }
 
             if (cy + cellH > gridY && cy < gridY + gridH) {
                 int cy1 = Math.max(gridY, cy);
                 int cy2 = Math.min(gridY + gridH, cy + cellH);
                 this.customClicks.add(new UiClick(cx, cy1, cellW, cy2 - cy1, () -> {
+                    long now = System.currentTimeMillis();
+                    boolean isDoubleClick = spell.id().equals(this.lastClickedMagicId) && (now - this.lastClickedMagicMs) <= 350L;
+                    this.lastClickedMagicId = spell.id();
+                    this.lastClickedMagicMs = now;
                     this.selectedNodeId = ProgressionTreeLayout.magicSpellNodeId(spell.id());
                     this.descScroll = 0;
                     syncInspectorButtons();
+
+                    if (Screen.hasShiftDown() && scrollUnlocked) {
+                        int rawRank = ProgressionClientState.getMagicRank(spell.id());
+                        int effectiveMax = ClassRules.getEffectiveMagicMaxLevel(ProgressionClientState.getData(), spell.id(), rule.maxLevel());
+                        boolean maxed = learned && rawRank >= effectiveMax;
+                        boolean prereqsMet = areMagicPrerequisitesMet(spell.id(), config);
+                        if (!maxed && ProgressionClientState.getMagicPoints() >= rule.pointCost() && (learned || prereqsMet)) {
+                            PacketDistributor.sendToServer(new ActiveSkillActionPayload(spell.id(), ActiveSkillActionPayload.ACTION_UPGRADE_MAGIC));
+                        }
+                    } else if (isDoubleClick && learned) {
+                        int existingSlot = ProgressionClientState.findSpellSlot(spell.id());
+                        if (existingSlot >= 0) {
+                            PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(existingSlot, EquipBuiltInSpellPayload.EMPTY_ID));
+                        } else {
+                            PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(-1, spell.id()));
+                        }
+                    }
                 }));
             }
             if (hovered) {
-                this.hoverHints.add(new HoverHint(cx, cy, cellW, cellH,
-                    scrollUnlocked
-                        ? spell.displayName().copy().append(" • ").append(spell.roleName())
-                        : Component.literal("???")
-                ));
+                int maxTipW = Math.max(120, Math.min(220, this.width - 24));
+                List<FormattedCharSequence> tipLines = scrollUnlocked
+                    ? MagicSlotsGrid.buildSpellTooltip(
+                        this.font, spell, config, maxTipW,
+                        "ЛКМ — обрати · Shift+ЛКМ — покращити · 2×ЛКМ — у слот/зняти"
+                    )
+                    : MagicSlotsGrid.wrapComponents(this.font, List.of(
+                        Component.literal("Ще не вивчено").withStyle(ChatFormatting.GOLD),
+                        Component.literal("Потрібен сувій заклинання Iron's Spells").withStyle(ChatFormatting.GRAY)
+                    ), maxTipW);
+                this.hoverHints.add(new HoverHint(cx, cy, cellW, cellH, tipLines));
             }
         }
         g.disableScissor();
 
-        int barX = gridX + gridW + 3;
-        g.fill(barX, gridY, barX + 4, gridY + gridH, 0xFF121318);
-        if (maxScroll > 0) {
-            int thumbH = Math.max(16, Math.round((gridH / (float) totalH) * gridH));
-            int thumbY = gridY + Math.round((this.magicGridScroll / (float) maxScroll) * (gridH - thumbH));
-            g.fill(barX, thumbY, barX + 4, thumbY + thumbH, 0xFFB07CE8);
-        }
+        boolean gridSbHov = ProgressionUi.contains(barX, gridY, 5, gridH, mouseX, mouseY);
+        ProgressionUi.drawScrollbar(g, barX, gridY, 5, gridH, this.magicGridScroll, maxScroll, gridH, totalH, gridSbHov);
 
         // Left panel footer: points available
-        g.fill(leftX + 1, leftY + leftH - 18, leftX + leftW - 1, leftY + leftH - 1, 0xFF161820);
+        g.fill(leftX + 1, leftY + leftH - 18, leftX + leftW - 1, leftY + leftH - 1, InventoryThemeConfig.panelAlt());
         g.drawString(
             this.font,
             ProgressionLocalization.tr("screen.swampwanderer.points.magic", ProgressionClientState.getMagicPoints()),
-            leftX + 8, leftY + leftH - 13, 0xFFE8C868
+            leftX + 8, leftY + leftH - 13, InventoryThemeConfig.accent()
         );
 
-        // Right Top Panel: Witcher 3 4x3 Slotted Groups + Central Grimoire Diamond
+        // Right Panel (Witcher 3 style): full-height 4 groups x 3 slots (2x2), NO permanent description panel
         int rightX = leftX + leftW + 8;
         int rightW = Math.max(150, this.canvasX + this.canvasW - rightX - 6);
-        int topH = Math.max(120, this.inspY - leftY - 6);
-        ProgressionUi.drawPanelFrame(g, rightX, leftY, rightW, topH);
+        ProgressionUi.drawPanelFrame(g, rightX, leftY, rightW, leftH);
 
         int unlockedSlots = ProgressionClientState.getUnlockedSpellSlotCount();
-        int selectedSlot = ProgressionClientState.getSelectedSpellSlot();
-        // 4 groups of 3 slots evenly spaced in a balanced 2x2 grid
-        int slotAreaTop = leftY + 22;
-        int slotAreaH = Math.max(76, topH - 28);
-        g.drawString(
-            this.font,
-            Component.literal("Слоти"),
-            rightX + 8, leftY + 7, 0xFFD4AF37
-        );
+        String slotHeader = "Магічні слоти (" + unlockedSlots + "/" + MagicSlotsGrid.TOTAL_SLOTS + ")";
+        g.drawString(this.font, slotHeader, rightX + 8, leftY + 7, InventoryThemeConfig.text());
+        if (selNode != null && selNode.kind() == NodeKind.MAGIC_SPELL && selNode.magicSpell() != null) {
+            MagicSpellView selSpell = selNode.magicSpell();
+            String selName = ProgressionClientState.isMagicScrollUnlocked(selSpell.id())
+                ? selSpell.displayName().getString()
+                : "Ще не вивчено";
+            int maxSelW = Math.max(40, rightW - this.font.width(slotHeader) - 24);
+            String clipped = this.font.plainSubstrByWidth(selName, maxSelW);
+            g.drawString(this.font, clipped, rightX + rightW - this.font.width(clipped) - 8, leftY + 7, InventoryThemeConfig.accent());
+        }
 
-        int slotCols = 6;
-        int slotRows = 2;
-        int padX = 10;
-        int padY = 6;
-        int slotGap = 6;
-        int maxWSize = (rightW - padX * 2 - (slotCols - 1) * slotGap) / slotCols;
-        int maxHSize = (slotAreaH - padY * 2 - (slotRows - 1) * slotGap) / slotRows;
-        int slotSize = Math.max(24, Math.min(maxWSize, maxHSize));
-        int slotsGridW = slotCols * slotSize + (slotCols - 1) * slotGap;
-        int slotsGridH = slotRows * slotSize + (slotRows - 1) * slotGap;
-        int startX = rightX + Math.max(padX, (rightW - slotsGridW) / 2);
-        int startY = slotAreaTop + Math.max(padY, (slotAreaH - slotsGridH) / 2);
-        int iconSize = Math.max(16, slotSize - 8);
+        int slotAreaTop = leftY + 28;
+        int slotAreaH = Math.max(60, leftH - 68);
+        MagicSlotsGrid.Layout slotsLayout = MagicSlotsGrid.computeWitcherGroups2x2Layout(
+            rightX + 8, slotAreaTop, rightW - 16, slotAreaH, 32
+        );
 
         boolean selectedIsLearned = selectedSpellId != null && (
             config.getMagicRule(selectedSpellId).mode() == SkillAvailability.ALWAYS_ACTIVE
@@ -1550,122 +1656,78 @@ public class ProgressionScreen extends Screen {
             || ProgressionClientState.isMagicLearned(selectedSpellId)
         );
 
-        for (int slotIdx = 0; slotIdx < 12; slotIdx++) {
-            int sc = slotIdx % slotCols;
-            int sr = slotIdx / slotCols;
-            int sx = startX + sc * (slotSize + slotGap);
-            int sy = startY + sr * (slotSize + slotGap);
+        List<FormattedCharSequence> hoveredSlotTip = MagicSlotsGrid.render(
+            g, this.font, slotsLayout, this.magicById, this.width, mouseX, mouseY,
+            "ЛКМ — призначити/обрати · ПКМ — зняти",
+            "ЛКМ — призначити обране заклинання"
+        );
+        for (int slotIdx = 0; slotIdx < MagicSlotsGrid.TOTAL_SLOTS; slotIdx++) {
             final int finalSlotIdx = slotIdx;
-            boolean unlocked = slotIdx < unlockedSlots;
-            boolean hovered = ProgressionUi.contains(sx, sy, slotSize, slotSize, mouseX, mouseY);
-            ResourceLocation eqId = unlocked ? ProgressionClientState.getEquippedSpellInSlot(slotIdx) : null;
-            MagicSpellView eqView = eqId != null ? this.magicById.get(eqId) : null;
-            boolean isActiveSlot = unlocked && slotIdx == selectedSlot;
-
-            int border = !unlocked ? 0xFF2B261C : (isActiveSlot ? 0xFFFFD875 : (eqView != null ? eqView.accentColor() : 0xFF5A451E));
-            ProgressionUi.drawRecessedSlot(g, sx, sy, slotSize, border);
-            if (isActiveSlot) {
-                g.fill(sx + 1, sy + 1, sx + slotSize - 1, sy + slotSize - 1, 0x26FFD875);
-            } else if (hovered && unlocked) {
-                g.fill(sx + 1, sy + 1, sx + slotSize - 1, sy + slotSize - 1, 0x1EFFFFFF);
-            }
-
-            if (!unlocked) {
-                g.drawCenteredString(this.font, "x", sx + slotSize / 2, sy + slotSize / 2 - 4, 0xFF555866);
-                this.hoverHints.add(new HoverHint(sx, sy, slotSize, slotSize,
-                    ProgressionLocalization.tr("stat.swampwanderer.spell_slots")
-                ));
-            } else if (eqView != null && eqView.texture() != null) {
-                int ix = sx + (slotSize - iconSize) / 2;
-                int iy = sy + (slotSize - iconSize) / 2;
-                g.blit(eqView.texture(), ix, iy, iconSize, iconSize, 0.0f, 0.0f, 16, 16, 16, 16);
-                this.hoverHints.add(new HoverHint(sx, sy, slotSize, slotSize,
-                    eqView.displayName().copy().append(" (ПКМ — зняти)")
-                ));
-                this.customClicks.add(new UiClick(sx, sy, slotSize, slotSize, () -> {
-                    if (selectedIsLearned && !selectedSpellId.equals(eqId)) {
-                        PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, selectedSpellId));
-                    } else {
+            int sx = slotsLayout.slotX(slotIdx);
+            int sy = slotsLayout.slotY(slotIdx);
+            int ss = slotsLayout.slotSize();
+            if (slotIdx < unlockedSlots) {
+                ResourceLocation eqId = ProgressionClientState.getEquippedSpellInSlot(slotIdx);
+                if (eqId != null) {
+                    this.customClicks.add(new UiClick(sx, sy, ss, ss, () -> {
+                        if (selectedIsLearned && !selectedSpellId.equals(eqId)) {
+                            PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, selectedSpellId));
+                        } else {
+                            ProgressionClientState.setSelectedSpellSlotLocal(finalSlotIdx);
+                            this.selectedNodeId = ProgressionTreeLayout.magicSpellNodeId(eqId);
+                            this.descScroll = 0;
+                            syncInspectorButtons();
+                        }
+                    }));
+                    this.customRightClicks.add(new UiClick(sx, sy, ss, ss, () ->
+                        PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, EquipBuiltInSpellPayload.EMPTY_ID))
+                    ));
+                } else {
+                    this.customClicks.add(new UiClick(sx, sy, ss, ss, () -> {
                         ProgressionClientState.setSelectedSpellSlotLocal(finalSlotIdx);
-                        this.selectedNodeId = ProgressionTreeLayout.magicSpellNodeId(eqId);
-                        this.descScroll = 0;
-                        syncInspectorButtons();
-                    }
-                }));
-                this.customRightClicks.add(new UiClick(sx, sy, slotSize, slotSize, () ->
-                    PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, EquipBuiltInSpellPayload.EMPTY_ID))
-                ));
-            } else {
-                g.drawCenteredString(this.font, String.valueOf(slotIdx + 1), sx + slotSize / 2, sy + slotSize / 2 - 4, 0xFF7D6129);
-                this.hoverHints.add(new HoverHint(sx, sy, slotSize, slotSize,
-                    ProgressionLocalization.tr("tooltip.swampwanderer.slot_empty", slotIdx + 1)
-                ));
-                this.customClicks.add(new UiClick(sx, sy, slotSize, slotSize, () -> {
-                    ProgressionClientState.setSelectedSpellSlotLocal(finalSlotIdx);
-                    if (selectedIsLearned) {
-                        PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, selectedSpellId));
-                    }
-                }));
+                        if (selectedIsLearned) {
+                            PacketDistributor.sendToServer(new EquipBuiltInSpellPayload(finalSlotIdx, selectedSpellId));
+                        }
+                    }));
+                }
             }
         }
+        if (hoveredSlotTip != null) {
+            this.hoverHints.add(new HoverHint(mouseX - 1, mouseY - 1, 2, 2, hoveredSlotTip));
+        }
 
-        // Right Bottom Panel: Selected Spell Inspector
-        ProgressionUi.drawPanelFrame(g, this.inspX, this.inspY, rightW, this.inspH);
-        if (selNode != null && selNode.kind() == NodeKind.MAGIC_SPELL && selNode.magicSpell() != null) {
-            MagicSpellView spell = selNode.magicSpell();
-            ActiveRule rule = config.getMagicRule(spell.id());
-            int rank = ProgressionClientState.getMagicRank(spell.id());
-            boolean learned = rule.mode() == SkillAvailability.ALWAYS_ACTIVE
-                || rule.mode() == SkillAvailability.STARTER_LEARNED
-                || ProgressionClientState.isMagicLearned(spell.id());
-
-            boolean scrollUnlocked = ProgressionClientState.isMagicScrollUnlocked(spell.id());
-            if (!scrollUnlocked) {
-                g.drawString(this.font, "???", this.inspX + 8, this.inspY + 8, 0xFF7D6129);
-                g.fill(this.inspX + 8, this.inspY + 29, this.inspX + 30, this.inspY + 51, 0xFF0A0A0E);
-                g.drawCenteredString(this.font, "?", this.inspX + 19, this.inspY + 36, 0xFF7D6129);
-                g.drawString(this.font, "??? • ???", this.inspX + 36, this.inspY + 36, 0xFF6B5B3E);
-                g.drawString(this.font, "???", this.inspX + 8, this.inspY + 57, 0xFF838794);
-                g.drawString(this.font, "Потрібен світок Iron's Spells", this.inspX + 8, this.inspY + 70, 0xFFFFB84D);
-            } else {
-                g.drawString(this.font, spell.displayName(), this.inspX + 8, this.inspY + 8, 0xFFD4AF37);
-                g.fill(this.inspX + 8, this.inspY + 29, this.inspX + 30, this.inspY + 51, 0xFF0A0A0E);
-                if (spell.texture() != null) {
-                    g.blit(spell.texture(), this.inspX + 11, this.inspY + 32, 16, 16, 0.0f, 0.0f, 16, 16, 16, 16);
-                }
-                g.drawString(
-                    this.font,
-                    spell.roleName().copy().append(" • ").append(spell.schoolName())
-                        .append(" • ").append(ProgressionLocalization.tr("screen.swampwanderer.active.rank", rank, rule.maxLevel())),
-                    this.inspX + 36, this.inspY + 36, spell.accentColor()
-                );
-
-                int descY = this.inspY + 55;
-                int descH = Math.max(16, (this.inspY + this.inspH - 26) - descY);
-                Component desc = spell.description().getString().isBlank()
-                    ? ProgressionLocalization.tr("screen.swampwanderer.no_magic_description")
-                    : spell.description();
-                List<FormattedCharSequence> lines = this.font.split(desc, rightW - 16);
-                int maxDescScroll = Math.max(0, lines.size() * 10 - descH);
-                this.descScroll = Math.max(0, Math.min(maxDescScroll, this.descScroll));
-                g.enableScissor(this.inspX + 6, descY, this.inspX + rightW - 6, descY + descH);
-                for (int i = 0; i < lines.size(); i++) {
-                    int dy = descY + i * 10 - this.descScroll;
-                    if (dy + 10 >= descY && dy <= descY + descH) {
-                        g.drawString(this.font, lines.get(i), this.inspX + 8, dy, learned ? 0xFFB8BCC8 : 0xFF838794);
-                    }
-                }
-                g.disableScissor();
-            }
+        // Compact bottom action bar (buttons only, NO description panel)
+        int barTop = leftY + leftH - 36;
+        g.fill(rightX + 6, barTop, rightX + rightW - 6, barTop + 1, InventoryThemeConfig.divider());
+        String actionHint = "Shift+ЛКМ: покр. · 2×ЛКМ: слот · ПКМ: зняти";
+        int hintW = this.font.width(actionHint);
+        int availHintW = Math.max(40, rightW - 12);
+        if (hintW <= availHintW) {
+            g.drawCenteredString(this.font, actionHint, rightX + rightW / 2, leftY + leftH - 11, InventoryThemeConfig.textMuted());
         } else {
-            g.drawCenteredString(
-                this.font,
-                ProgressionLocalization.tr("screen.swampwanderer.select_node"),
-                this.inspX + rightW / 2,
-                this.inspY + this.inspH / 2 - 4,
-                0xFF7B8090
-            );
+            float s = Math.max(0.68f, availHintW / (float) hintW);
+            g.pose().pushPose();
+            g.pose().translate(rightX + rightW * 0.5f, leftY + leftH - 10, 0.0f);
+            g.pose().scale(s, s, 1.0f);
+            g.drawString(this.font, actionHint, -hintW / 2, 0, InventoryThemeConfig.textMuted(), false);
+            g.pose().popPose();
         }
+
+        // Always render themed "Покращити" / "Зняти" buttons cleanly ON TOP
+        RenderSystem.disableDepthTest();
+        int btnW = Math.max(70, (rightW - 18) / 2);
+        int btnY = leftY + leftH - 32;
+        if (this.upgradeButton != null && this.upgradeButton.visible) {
+            this.upgradeButton.setPosition(rightX + 6, btnY);
+            this.upgradeButton.setWidth(btnW);
+            this.upgradeButton.render(g, mouseX, mouseY, 0.0f);
+        }
+        if (this.equipButton != null && this.equipButton.visible) {
+            this.equipButton.setPosition(rightX + 12 + btnW, btnY);
+            this.equipButton.setWidth(btnW);
+            this.equipButton.render(g, mouseX, mouseY, 0.0f);
+        }
+        RenderSystem.enableDepthTest();
     }
 
     private TreeNode renderTreeCanvas(GuiGraphics g, int mouseX, int mouseY) {
@@ -1673,34 +1735,44 @@ public class ProgressionScreen extends Screen {
         int y1 = this.canvasY;
         int x2 = x1 + this.canvasW;
         int y2 = y1 + this.canvasH;
+        int footerH = 16;
+        int viewY2 = Math.max(y1 + 20, y2 - footerH);
 
         float centerX = x1 + this.canvasW * 0.5f + this.panX * this.zoom;
-        float centerY = y1 + this.canvasH * 0.5f + this.panY * this.zoom;
+        float centerY = y1 + (viewY2 - y1) * 0.5f + this.panY * this.zoom;
 
         TreeNode hovered = null;
         boolean insideCanvas = !this.pickerOpen
             && !(this.chaptersOpen && mouseX <= RAIL_W + DRAWER_W + 2)
             && !(getSelectedNode() != null && ProgressionUi.contains(this.inspX, this.inspY, FLOATING_INSP_W, this.inspH, mouseX, mouseY))
-            && ProgressionUi.contains(x1, y1, this.canvasW, this.canvasH, mouseX, mouseY);
+            && ProgressionUi.contains(x1, y1, this.canvasW, viewY2 - y1, mouseX, mouseY);
         ProgressionConfig config = activeConfig();
 
-        g.enableScissor(x1, y1, x2, y2);
+        g.enableScissor(x1, y1, x2, viewY2);
 
-        // Solid deep matte dark background with subtle edge depth vignette
-        g.fillGradient(x1, y1, x2, y2, 0xFF0B0B10, 0xFF060609);
-        g.fill(x1, y1, x2, y1 + 4, 0x55000000);
-        g.fill(x1, y2 - 4, x2, y2, 0x55000000);
-        g.fill(x1, y1, x1 + 4, y2, 0x44000000);
-        g.fill(x2 - 4, y1, x2, y2, 0x44000000);
+        // Deep matte themed background with subtle edge vignette
+        g.fillGradient(x1, y1, x2, viewY2, InventoryThemeConfig.panelBottom(), InventoryThemeConfig.slotBg());
+        g.fill(x1, y1, x2, y1 + 4, InventoryThemeConfig.shadow(0x55));
+        g.fill(x1, viewY2 - 4, x2, viewY2, InventoryThemeConfig.shadow(0x55));
+        g.fill(x1, y1, x1 + 4, viewY2, InventoryThemeConfig.shadow(0x44));
+        g.fill(x2 - 4, y1, x2, viewY2, InventoryThemeConfig.shadow(0x44));
 
         if (this.currentGraph.nodes().isEmpty()) {
-            Component emptyMsg = ProgressionLocalization.tr(
-                this.activeTab == Tab.PASSIVE
-                    ? "screen.swampwanderer.passives.empty"
-                    : "screen.swampwanderer.no_skills"
-            );
-            g.drawCenteredString(this.font, emptyMsg, x1 + this.canvasW / 2, y1 + this.canvasH / 2 - 4, 0xFFD0D4DE);
+            int cardW = Math.min(240, this.canvasW - 24);
+            int cardH = 56;
+            int cardX = x1 + (this.canvasW - cardW) / 2;
+            int cardY = y1 + (viewY2 - y1 - cardH) / 2;
+            ProgressionUi.drawBoxFrame(g, cardX, cardY, cardW, cardH);
+            Component title = this.activeTab == Tab.ACTIVE
+                ? Component.literal("Активні навички")
+                : ProgressionLocalization.tr("tab.swampwanderer.passive");
+            Component emptyMsg = this.activeTab == Tab.ACTIVE
+                ? Component.literal("Поки що немає активних навичок")
+                : ProgressionLocalization.tr("screen.swampwanderer.passives.empty");
+            g.drawCenteredString(this.font, title, cardX + cardW / 2, cardY + 14, InventoryThemeConfig.accent());
+            g.drawCenteredString(this.font, emptyMsg, cardX + cardW / 2, cardY + 32, InventoryThemeConfig.textDim());
             g.disableScissor();
+            renderTreeFooterBar(g, x1, viewY2, x2, y2);
             return null;
         }
 
@@ -1725,12 +1797,12 @@ public class ProgressionScreen extends Screen {
                 if (specClassEdge) {
                     boolean edgeFocus = hoveredForEdges == parent || hoveredForEdges == node
                         || parent.nodeId().equals(this.selectedNodeId) || node.nodeId().equals(this.selectedNodeId);
-                    lineColor = edgeFocus ? (activeEdge ? 0xDD56C96E : 0xDDFFD875) : 0x16FFFFFF;
+                    lineColor = edgeFocus ? (activeEdge ? InventoryThemeConfig.statusPositive() : InventoryThemeConfig.accent()) : InventoryThemeConfig.borderSoft(0x33);
                     thickness = edgeFocus ? 2.0f : 1.0f;
                 } else {
                     lineColor = activeEdge
-                        ? 0xFF56C96E
-                        : (nextEdge ? 0xFFC29842 : 0xFF565B6B);
+                        ? InventoryThemeConfig.statusPositive()
+                        : (nextEdge ? InventoryThemeConfig.accent() : InventoryThemeConfig.disabledBorder());
                     thickness = activeEdge ? 2.2f : 1.5f;
                 }
                 ProgressionUi.drawDependencyLine(g, sx1, sy1, sx2, sy2, lineColor, thickness, drawArrows);
@@ -1744,7 +1816,7 @@ public class ProgressionScreen extends Screen {
             if (srcNode != null) {
                 float sx = centerX + srcNode.x() * this.zoom;
                 float sy = centerY + srcNode.y() * this.zoom;
-                int previewColor = this.linkingChildSkillId != null ? 0xFFF2C264 : 0xFFE06C6C;
+                int previewColor = this.linkingChildSkillId != null ? InventoryThemeConfig.accent() : InventoryThemeConfig.statusNegative();
                 ProgressionUi.drawDependencyLine(g, mouseX, mouseY, sx, sy, previewColor, 2.0f, true);
             }
         }
@@ -1757,7 +1829,7 @@ public class ProgressionScreen extends Screen {
             int bx1 = Math.round(nx) - half;
             int by1 = Math.round(ny) - half;
             int size = half * 2;
-            if (by1 + size < y1 - 16 || by1 > y2 + 16 || bx1 + size < x1 - 40 || bx1 > x2 + 40) {
+            if (by1 + size < y1 - 16 || by1 > viewY2 + 16 || bx1 + size < x1 - 40 || bx1 > x2 + 40) {
                 continue;
             }
 
@@ -1770,13 +1842,27 @@ public class ProgressionScreen extends Screen {
         }
 
         g.disableScissor();
+        renderTreeFooterBar(g, x1, viewY2, x2, y2);
+        return hovered;
+    }
 
+    private void renderTreeFooterBar(GuiGraphics g, int x1, int barY, int x2, int y2) {
+        g.fill(x1, barY, x2, y2, InventoryThemeConfig.panelAlt());
+        g.fill(x1, barY, x2, barY + 1, InventoryThemeConfig.border());
         Component hint = ProgressionLocalization.tr(
             this.editMode ? "screen.swampwanderer.edit_hint" : "screen.swampwanderer.tree.hint"
         );
-        g.drawString(this.font, hint, x1 + 6, y2 - 12, 0xFFA2A7B6);
-
-        return hovered;
+        int maxTextW = Math.max(40, x2 - x1 - 16);
+        String rightBadge = (this.activeTab == Tab.ACTIVE && !this.editMode)
+            ? ("Навичок: " + this.currentGraph.nodes().size())
+            : "";
+        if (!rightBadge.isEmpty()) {
+            int rw = this.font.width(rightBadge);
+            g.drawString(this.font, rightBadge, x2 - rw - 8, barY + 4, InventoryThemeConfig.textMuted());
+            maxTextW -= rw + 12;
+        }
+        String clipped = this.font.plainSubstrByWidth(hint.getString(), maxTextW);
+        g.drawString(this.font, clipped, x1 + 6, barY + 4, InventoryThemeConfig.textDim());
     }
 
     private void renderTreeNode(
@@ -1803,51 +1889,65 @@ public class ProgressionScreen extends Screen {
             int cx = x + size / 2;
             int cy = y + size / 2;
             int radius = Math.max(10, size / 2);
-            BaseClass curBase = ProgressionClientState.getBaseClass();
-            Subclass curSub = ProgressionClientState.getSubclass();
+            PlayerClassData cd = ProgressionClientState.getClassData();
             boolean compatible = true;
-            if (node.kind() == NodeKind.SPEC_BASE) {
-                compatible = true;
-            } else {
-                Subclass sub = ProgressionTreeLayout.specSubclass(node);
-                compatible = curBase == null || sub == null || SpecializationType.isCompatible(curBase, sub);
+            if (node.kind() == NodeKind.SPEC_SUB) {
+                SubclassType sub = ProgressionTreeLayout.specSubclass(node);
+                compatible = sub != null && (sub.isWarriorGroup() ? !cd.isWarriorSlotLocked() : !cd.isMageSlotLocked());
             }
-            if (selected) {
+            boolean slotMode = this.editingClassSlot != -1 && "overview".equals(this.selectedClassTreeId);
+            boolean eligible = slotMode && isNodeEligibleForSlot(node, this.editingClassSlot);
+            int reqLv = node.kind() == NodeKind.SPEC_BASE
+                ? ProgressionTreeLayout.specBase(node).requiredLevel()
+                : ProgressionTreeLayout.specSubclass(node).requiredLevel();
+            boolean lvOk = ProgressionClientState.getRpgLevel() >= reqLv;
+
+            if (slotMode && eligible) {
+                int glowCol = lvOk ? InventoryThemeConfig.accent() : InventoryThemeConfig.statusWarning();
+                drawCircleRing(g, cx, cy, radius + 5, 1.5f, InventoryThemeConfig.withAlpha(glowCol, 0x88));
+                drawCircleRing(g, cx, cy, radius + 2, 1.4f, glowCol);
+            } else if (selected) {
                 drawCircleRing(g, cx, cy, radius + 3, 1.2f, InventoryThemeConfig.accentSoft(0xCC));
-            } else if (hovered) {
-                drawCircleRing(g, cx, cy, radius + 2, 1.0f, 0x66FFFFFF);
+            } else if (hovered && (!slotMode || eligible)) {
+                drawCircleRing(g, cx, cy, radius + 2, 1.0f, InventoryThemeConfig.accentSoft(0x66));
             }
-            int ringCol = unlocked ? InventoryThemeConfig.accent() : (compatible ? node.accentColor() : dimArgb(node.accentColor(), 0.38f));
+            int ringCol = (slotMode && !eligible)
+                ? InventoryThemeConfig.borderDim()
+                : (slotMode && eligible
+                    ? (lvOk ? InventoryThemeConfig.accent() : InventoryThemeConfig.statusWarning())
+                    : (unlocked ? InventoryThemeConfig.accent() : (compatible ? node.accentColor() : dimArgb(node.accentColor(), 0.38f))));
             drawCircleRing(g, cx, cy, radius, 1.4f, ringCol);
             if (node.texture() != null) {
                 int iconSize = Math.max(10, Math.round(size * 0.68f));
-                if (!compatible) {
+                if (slotMode && !eligible) {
+                    g.setColor(0.30f, 0.30f, 0.34f, 0.75f);
+                } else if (!compatible && !slotMode) {
                     g.setColor(0.45f, 0.45f, 0.50f, 1.0f);
                 }
                 g.blit(node.texture(), cx - iconSize / 2, cy - iconSize / 2, iconSize, iconSize, 0.0f, 0.0f, 64, 64, 64, 64);
                 g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
             }
-            if (unlocked) {
+            if (unlocked && !(slotMode && !eligible)) {
                 ProgressionUi.drawFtbCheckmark(g, x + size, y);
             }
             return;
         }
 
         if (selected) {
-            g.fill(x - 3, y - 3, x + size + 3, y + size + 3, 0x55FFD875);
+            g.fill(x - 3, y - 3, x + size + 3, y + size + 3, InventoryThemeConfig.accentSoft(0x55));
         } else if (categoryFocusMatch) {
-            g.fill(x - 2, y - 2, x + size + 2, y + size + 2, ((node.accentColor() & 0x00FFFFFF) | 0x44000000));
+            g.fill(x - 2, y - 2, x + size + 2, y + size + 2, InventoryThemeConfig.withAlpha(node.accentColor(), 0x44));
         } else if (hovered && (node.selectable() || (node.kind() == NodeKind.CATEGORY_HUB && node.passiveStat() != null))) {
-            g.fill(x - 2, y - 2, x + size + 2, y + size + 2, 0x35FFFFFF);
+            g.fill(x - 2, y - 2, x + size + 2, y + size + 2, InventoryThemeConfig.hoverFill());
         }
 
-        int bg = equipped ? 0xD81D3028
-            : (unlocked ? 0xD8233029
-            : (nextPassiveStep ? 0xD8292732 : 0xD824262E));
-        int border = selected ? 0xFFFFD875
-            : (equipped ? 0xFF67F0B2
-            : (unlocked ? 0xFF56C96E
-            : (nextPassiveStep ? 0xFFD6A848 : 0xFF4C5060)));
+        int bg = equipped ? InventoryThemeConfig.statusPositiveBg()
+            : (unlocked ? InventoryThemeConfig.statusPositiveBg()
+            : (nextPassiveStep ? InventoryThemeConfig.buttonTop(false, false) : InventoryThemeConfig.slotBg()));
+        int border = selected ? InventoryThemeConfig.accent()
+            : (equipped ? InventoryThemeConfig.statusPositive()
+            : (unlocked ? InventoryThemeConfig.statusPositive()
+            : (nextPassiveStep ? InventoryThemeConfig.accent() : InventoryThemeConfig.disabledBorder())));
 
         g.fill(x, y, x + size, y + size, bg);
         g.fill(x, y, x + size, y + 1, border);
@@ -1871,15 +1971,37 @@ public class ProgressionScreen extends Screen {
             }
             g.blit(node.texture(), x + pad, y + pad, iconSize, iconSize, 0.0f, 0.0f, 16, 16, 16, 16);
             g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-        } else if (node.kind() == NodeKind.SPEC_PERK && node.texture() != null) {
-            int pad = Math.max(2, Math.round(size * 0.10f));
-            int iconSize = Math.max(8, size - pad * 2);
-            if (!unlocked && !this.editMode) {
-                g.setColor(0.55f, 0.55f, 0.62f, 1.0f);
+        } else if (node.kind() == NodeKind.SPEC_PERK) {
+            ClassPerk perk = ProgressionTreeLayout.specPerk(node);
+            if (perk != null) {
+                int rank = ProgressionClientState.getClassData().getPerkRank(perk.id());
+                String badge;
+                int badgeCol;
+                if (perk.kind() == ClassPerk.Kind.PASSIVE) {
+                    badge = rank + "/" + perk.maxRank();
+                    badgeCol = rank >= perk.maxRank() ? InventoryThemeConfig.statusPositive()
+                        : (rank > 0 ? InventoryThemeConfig.accent() : InventoryThemeConfig.textBright());
+                } else {
+                    badge = perk.requiredLevel() + "р";
+                    badgeCol = InventoryThemeConfig.statusWarning();
+                }
+                g.drawCenteredString(this.font, badge, x + size / 2, y + size / 2 - 4, badgeCol);
+                String shortLbl = perk.shortLabel();
+                int lw = this.font.width(shortLbl);
+                g.drawString(this.font, shortLbl, x + (size - lw) / 2, y + size + 2, InventoryThemeConfig.textDim());
+                if (rank >= perk.maxRank() && perk.kind() == ClassPerk.Kind.PASSIVE) {
+                    ProgressionUi.drawFtbCheckmark(g, x + size, y);
+                }
             }
-            g.blit(node.texture(), x + pad, y + pad, iconSize, iconSize, 0.0f, 0.0f, 64, 64, 64, 64);
+        } else if (node.kind() == NodeKind.PASSIVE_STAT && node.texture() != null) {
+            int pad = Math.max(2, Math.round(size * 0.12f));
+            int iconSize = Math.max(8, size - pad * 2);
+            // Slightly dim passive emblem behind the readable level number
+            float shade = unlocked ? 0.68f : (nextPassiveStep ? 0.58f : 0.42f);
+            g.setColor(shade, shade, shade, 1.0f);
+            g.blit(node.texture(), x + pad, y + pad, iconSize, iconSize, 0.0f, 0.0f, 16, 16, 16, 16);
             g.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-        } else if ((node.kind() == NodeKind.PASSIVE_STAT || (node.kind() == NodeKind.CATEGORY_HUB && node.passiveStat() != null)) && node.texture() != null) {
+        } else if (node.kind() == NodeKind.CATEGORY_HUB && node.passiveStat() != null && node.texture() != null) {
             int pad = Math.max(2, Math.round(size * 0.12f));
             int iconSize = Math.max(8, size - pad * 2);
             g.blit(node.texture(), x + pad, y + pad, iconSize, iconSize, 0.0f, 0.0f, 16, 16, 16, 16);
@@ -1894,13 +2016,36 @@ public class ProgressionScreen extends Screen {
 
         if (node.kind() == NodeKind.CATEGORY_HUB) {
             if (node.passiveStat() != null) {
-                g.drawCenteredString(this.font, node.label(), x + size / 2, y - 11, node.accentColor());
+                int maxTitleW = Math.max(66, Math.round(114 * this.zoom));
+                List<FormattedCharSequence> titleLines = this.font.split(node.label(), maxTitleW);
+                int showLines = Math.min(2, titleLines.size());
+                for (int i = 0; i < showLines; i++) {
+                    FormattedCharSequence line = titleLines.get(i);
+                    int lw = this.font.width(line);
+                    g.drawString(this.font, line, x + size / 2 - lw / 2, y - 10 - (showLines - 1 - i) * 9, InventoryThemeConfig.text(), true);
+                }
+                int rank = ProgressionClientState.getPassiveRank(node.passiveStat());
+                int max = config.getPassiveRule(node.passiveStat()).maxLevel();
+                String prog = rank + "/" + max;
+                int pw = this.font.width(prog);
+                g.fill(x + size / 2 - pw / 2 - 2, y + size + 1, x + size / 2 + pw / 2 + 2, y + size + 11, InventoryThemeConfig.panelOverlay(0xCC));
+                g.drawCenteredString(this.font, prog, x + size / 2, y + size + 2, rank >= max ? InventoryThemeConfig.statusPositive() : InventoryThemeConfig.accent());
             } else {
-                g.drawCenteredString(this.font, node.label(), x + size / 2, y + size + 2, node.accentColor());
+                g.drawCenteredString(this.font, node.label(), x + size / 2, y + size + 2, InventoryThemeConfig.text());
             }
         }
 
         if (node.kind() == NodeKind.PASSIVE_STAT) {
+            // Crisp readable level number pill right on the passive node
+            String lvlStr = String.valueOf(node.passiveStepRank());
+            int lw = this.font.width(lvlStr);
+            int cx = x + size / 2;
+            int cy = y + size / 2;
+            g.fill(cx - lw / 2 - 2, cy - 5, cx + lw / 2 + 2, cy + 5, InventoryThemeConfig.panelOverlay(0xCC));
+            int numCol = unlocked
+                ? InventoryThemeConfig.statusPositive()
+                : (nextPassiveStep ? InventoryThemeConfig.accent() : InventoryThemeConfig.textBright());
+            g.drawCenteredString(this.font, lvlStr, cx, cy - 4, numCol);
             if (unlocked) {
                 ProgressionUi.drawFtbCheckmark(g, x + size, y);
             }
@@ -1909,14 +2054,14 @@ public class ProgressionScreen extends Screen {
                 ProgressionUi.drawFtbCheckmark(g, x + size, y);
             }
             if (equipped) {
-                g.fill(x + 2, y + 2, x + 6, y + 6, 0xFF67F0B2);
+                g.fill(x + 2, y + 2, x + 6, y + 6, InventoryThemeConfig.statusPositive());
             }
         } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
             if (unlocked) {
                 ProgressionUi.drawFtbCheckmark(g, x + size, y);
             }
             if (equipped) {
-                g.fill(x + 2, y + 2, x + 6, y + 6, 0xFF67F0B2);
+                g.fill(x + 2, y + 2, x + 6, y + 6, InventoryThemeConfig.statusPositive());
             }
         }
     }
@@ -1949,24 +2094,16 @@ public class ProgressionScreen extends Screen {
                 || ProgressionClientState.isMagicLearned(node.magicSpell().id());
         }
         if (node.kind() == NodeKind.SPEC_BASE) {
-            BaseClass b = ProgressionTreeLayout.specBase(node);
-            return b != null && b == ProgressionClientState.getBaseClass();
+            ClassType b = ProgressionTreeLayout.specBase(node);
+            return b != null && b == ProgressionClientState.getCenterClass();
         }
         if (node.kind() == NodeKind.SPEC_SUB) {
-            Subclass s = ProgressionTreeLayout.specSubclass(node);
+            SubclassType s = ProgressionTreeLayout.specSubclass(node);
             return s != null && ProgressionClientState.isSubclassActive(s);
         }
         if (node.kind() == NodeKind.SPEC_PERK) {
-            int rk = ProgressionTreeLayout.specPerkRank(node);
-            BaseClass pb = ProgressionTreeLayout.specPerkBase(node);
-            if (pb != null) {
-                return rk <= ProgressionClientState.getBaseClassRank(pb);
-            }
-            Subclass ps = ProgressionTreeLayout.specPerkSub(node);
-            if (ps != null) {
-                return rk <= ProgressionClientState.getSubclassRank(ps);
-            }
-            return false;
+            ClassPerk perk = ProgressionTreeLayout.specPerk(node);
+            return perk != null && ProgressionClientState.getClassData().getPerkRank(perk.id()) > 0;
         }
         return false;
     }
@@ -2054,17 +2191,17 @@ public class ProgressionScreen extends Screen {
         int x2 = x1 + FLOATING_INSP_W;
         int y2 = y1 + this.inspH;
 
-        g.fill(x1 - 1, y1 - 1, x2 + 1, y2 + 1, 0xFF0C0D11);
-        g.fill(x1, y1, x2, y2, 0xF5191A21);
-        g.fill(x1, y1, x2, y1 + 1, 0xFF424552);
-        g.fill(x1, y2 - 1, x2, y2, 0xFF424552);
-        g.fill(x1, y1, x1 + 1, y2, 0xFF424552);
-        g.fill(x2 - 1, y1, x2, y2, 0xFF424552);
+        g.fill(x1 - 1, y1 - 1, x2 + 1, y2 + 1, InventoryThemeConfig.outlineDark());
+        g.fill(x1, y1, x2, y2, InventoryThemeConfig.panelOverlay(0xF5));
+        g.fill(x1, y1, x2, y1 + 1, InventoryThemeConfig.border());
+        g.fill(x1, y2 - 1, x2, y2, InventoryThemeConfig.border());
+        g.fill(x1, y1, x1 + 1, y2, InventoryThemeConfig.border());
+        g.fill(x2 - 1, y1, x2, y2, InventoryThemeConfig.border());
 
         // Close floating ViewQuest card button
         int closeX = x2 - 15;
         int closeY = y1 + 4;
-        ProgressionUi.drawMiniButton(g, this.font, closeX, closeY, 11, 11, "x", true, mouseX, mouseY, 0xFF3E292E);
+        ProgressionUi.drawMiniButton(g, this.font, closeX, closeY, 11, 11, "x", true, mouseX, mouseY, InventoryThemeConfig.statusNegativeBg());
         this.customClicks.add(new UiClick(closeX, closeY, 11, 11, () -> {
             this.selectedNodeId = null;
             this.linkingChildSkillId = null;
@@ -2075,11 +2212,11 @@ public class ProgressionScreen extends Screen {
         int iconBox = 30;
         int ix = x1 + 7;
         int iy = y1 + 7;
-        g.fill(ix, iy, ix + iconBox, iy + iconBox, 0xFF121318);
-        g.fill(ix, iy, ix + iconBox, iy + 1, node.accentColor());
-        g.fill(ix, iy + iconBox - 1, ix + iconBox, iy + iconBox, node.accentColor());
-        g.fill(ix, iy, ix + 1, iy + iconBox, node.accentColor());
-        g.fill(ix + iconBox - 1, iy, ix + iconBox, iy + iconBox, node.accentColor());
+        g.fill(ix, iy, ix + iconBox, iy + iconBox, InventoryThemeConfig.slotBg());
+        g.fill(ix, iy, ix + iconBox, iy + 1, InventoryThemeConfig.border());
+        g.fill(ix, iy + iconBox - 1, ix + iconBox, iy + iconBox, InventoryThemeConfig.border());
+        g.fill(ix, iy, ix + 1, iy + iconBox, InventoryThemeConfig.border());
+        g.fill(ix + iconBox - 1, iy, ix + iconBox, iy + iconBox, InventoryThemeConfig.border());
 
         if (node.kind() == NodeKind.ACTIVE_SKILL && node.texture() != null) {
             g.blit(node.texture(), ix + 3, iy + 3, 24, 24, 0.0f, 0.0f, 128, 128, 128, 128);
@@ -2103,11 +2240,11 @@ public class ProgressionScreen extends Screen {
         int titleW = FLOATING_INSP_W - (titleX - x1) - 18;
         List<FormattedCharSequence> titleLines = this.font.split(inspTitle, titleW);
         for (int i = 0; i < Math.min(3, titleLines.size()); i++) {
-            g.drawString(this.font, titleLines.get(i), titleX, iy + 2 + i * 10, 0xFFF2F4F8);
+            g.drawString(this.font, titleLines.get(i), titleX, iy + 2 + i * 10, InventoryThemeConfig.textBright());
         }
 
         int curY = iy + iconBox + 6;
-        g.fill(x1 + 6, curY, x2 - 6, curY + 1, 0xFF2E303A);
+        g.fill(x1 + 6, curY, x2 - 6, curY + 1, InventoryThemeConfig.divider());
         curY += 5;
 
         if (this.editMode && isEditableNode(node)) {
@@ -2227,80 +2364,115 @@ public class ProgressionScreen extends Screen {
                 ? ProgressionLocalization.tr("screen.swampwanderer.no_magic_description")
                 : view.description();
         } else if (node.kind() == NodeKind.SPEC_BASE || node.kind() == NodeKind.SPEC_SUB) {
-            BaseClass curBase = ProgressionClientState.getBaseClass();
-            Subclass curSub = ProgressionClientState.getSubclass();
+            PlayerClassData cd = ProgressionClientState.getClassData();
+            ClassConfig classCfg = ClassConfigManager.get();
+            ClassType curBase = cd.getCenterClass();
             boolean isActive = isNodeUnlocked(node, config);
+            int reqLv = node.kind() == NodeKind.SPEC_BASE
+                ? ProgressionTreeLayout.specBase(node).requiredLevel()
+                : ProgressionTreeLayout.specSubclass(node).requiredLevel();
+            boolean slotLocked = node.kind() == NodeKind.SPEC_SUB && (
+                ProgressionTreeLayout.specSubclass(node).isWarriorGroup()
+                    ? cd.isWarriorSlotLocked()
+                    : cd.isMageSlotLocked()
+            );
+            boolean lockedByLevel = !isActive && ProgressionClientState.getRpgLevel() < reqLv;
+
             g.drawString(
                 this.font,
                 Component.literal(node.kind() == NodeKind.SPEC_BASE
-                    ? (ProgressionTreeLayout.specBase(node).isHybridMulticlass() ? "Мультиклас" : "Базовий клас")
-                    : "Підспеціалізація"),
+                    ? (ProgressionTreeLayout.specBase(node).isMulticlass() ? "Мультиклас" : "Базовий клас")
+                    : (ProgressionTreeLayout.specSubclass(node).isWarriorGroup() ? "Підклас Воїна" : "Підклас Мага")),
                 x1 + 7, curY, node.accentColor()
             );
             curY += 11;
-            boolean lockedByLevel = node.kind() == NodeKind.SPEC_SUB
-                && !isActive
-                && !SpecializationType.canUnlockSubclass(ProgressionClientState.getRpgLevel());
+
             String statusText = isActive
-                ? "Статус: Обрано"
-                : (lockedByLevel ? "Статус: Потрібен Рів. " + SpecializationType.SUBCLASS_UNLOCK_LEVEL : "Статус: Доступно");
-            int statusCol = isActive ? 0xFF67F0B2 : (lockedByLevel ? 0xFFE89A4A : 0xFF9EA4B3);
+                ? "Статус: Активний"
+                : (slotLocked ? "Слот заблоковано"
+                    : (lockedByLevel ? "Потрібен Рів. " + reqLv + "+" : "Статус: Доступно"));
+            int statusCol = isActive ? InventoryThemeConfig.statusPositive()
+                : ((slotLocked || lockedByLevel) ? InventoryThemeConfig.statusWarning() : InventoryThemeConfig.textDim());
             g.drawString(this.font, Component.literal(statusText), x1 + 7, curY, statusCol);
             curY += 11;
-            if (node.kind() == NodeKind.SPEC_BASE) {
-                BaseClass b = ProgressionTreeLayout.specBase(node);
-                int rk = ProgressionClientState.getBaseClassRank(b);
-                String lbl = rk > 0 ? (SpecializationType.getNodeTitle(b, rk) + " (" + rk + "/" + b.maxRank() + ")") : ("Перки: 0/" + b.maxRank());
-                g.drawString(this.font, Component.literal(lbl), x1 + 7, curY, InventoryThemeConfig.accent());
-                curY += 11;
-            } else if (node.kind() == NodeKind.SPEC_SUB) {
-                Subclass s = ProgressionTreeLayout.specSubclass(node);
-                int rk = ProgressionClientState.getSubclassRank(s);
-                String lbl = rk > 0 ? (SpecializationType.getNodeTitle(s, rk) + " (" + rk + "/" + s.maxRank() + ")") : ("Перки: 0/" + s.maxRank());
-                g.drawString(this.font, Component.literal(lbl), x1 + 7, curY, InventoryThemeConfig.accent());
-                curY += 11;
-            }
-            boolean anySubActive = ProgressionClientState.getActiveMageSubclass() != null || ProgressionClientState.getActiveWarriorSubclass() != null;
-            if (curBase != null && anySubActive) {
-                String ratioStr = curBase.isHybridMulticlass() ? "Спадок: 50% • Гілки: 60% (без дебафів)" : "Спадок: 50% • Підклас: 100%";
+
+            ClassStatCalculator.ComputedClassStats cs = ClassStatCalculator.compute(cd, classCfg);
+            if (curBase != null) {
+                String ratioStr = curBase.isMulticlass()
+                    ? String.format(Locale.ROOT, "Воїн: %d%% • Маг: %d%% (без бази/дебафів)",
+                        (int) Math.round(cs.warriorSubScale() * 100.0), (int) Math.round(cs.mageSubScale() * 100.0))
+                    : String.format(Locale.ROOT, "База: %d%% • Підклас: %d%%",
+                        (int) Math.round(Math.max(cs.warriorBaseScale(), cs.mageBaseScale()) * 100.0),
+                        (int) Math.round(Math.max(cs.warriorSubScale(), cs.mageSubScale()) * 100.0));
                 g.drawString(this.font, Component.literal(ratioStr), x1 + 7, curY, InventoryThemeConfig.accent());
                 curY += 11;
             }
-            String descKey = node.kind() == NodeKind.SPEC_BASE
-                ? ProgressionTreeLayout.specBase(node).descKey()
-                : ProgressionTreeLayout.specSubclass(node).descKey();
-            StringBuilder sb = new StringBuilder(ProgressionLocalization.tr(descKey).getString());
-            List<String> buffs = SpecializationType.buildBuffSummaryLines(ProgressionClientState.getData());
-            if (!buffs.isEmpty()) {
-                sb.append("\n\n§rАктивні ефекти:");
-                for (String b : buffs) {
-                    String col = b.startsWith("Дебаф") ? "§c" : "§a";
-                    sb.append("\n").append(col).append("• ").append(b);
-                }
-            }
-            description = Component.literal(sb.toString());
+
+            List<ClassTraitPanel.TraitLine> traits = node.kind() == NodeKind.SPEC_BASE
+                ? ClassTraitPanel.buildForBaseClass(ProgressionTreeLayout.specBase(node), cd, classCfg)
+                : ClassTraitPanel.buildForSubclass(ProgressionTreeLayout.specSubclass(node), cd, classCfg);
+            int actionTop = y2 - 10;
+            int descH = Math.max(12, actionTop - curY - 2);
+            int maxScroll = ClassTraitPanel.render(g, this.font, traits, x1 + 7, curY, FLOATING_INSP_W - 14, descH, this.descScroll);
+            this.descScroll = Math.max(0, Math.min(maxScroll, this.descScroll));
+            return;
         } else if (node.kind() == NodeKind.SPEC_PERK) {
-            BaseClass pb = ProgressionTreeLayout.specPerkBase(node);
-            Subclass ps = ProgressionTreeLayout.specPerkSub(node);
-            int rk = ProgressionTreeLayout.specPerkRank(node);
-            boolean unlocked = isNodeUnlocked(node, config);
-            String ownerName = pb != null ? ProgressionLocalization.tr(pb.titleKey()).getString()
-                : (ps != null ? ProgressionLocalization.tr(ps.titleKey()).getString() : "");
-            g.drawString(this.font, Component.literal(ownerName + " • Перк " + rk), x1 + 7, curY, node.accentColor());
+            ClassPerk perk = ProgressionTreeLayout.specPerk(node);
+            if (perk == null) {
+                return;
+            }
+            PlayerClassData cd = ProgressionClientState.getClassData();
+            ClassConfig classCfg = ClassConfigManager.get();
+            int rank = cd.getPerkRank(perk.id());
+            int cost = perk.pointCost(classCfg);
+            double scale = ClassStatCalculator.getTreeScale(cd, classCfg, perk.treeId());
+            int rpgLv = ProgressionClientState.getRpgLevel();
+
+            g.drawString(this.font, Component.literal("Ранг: " + rank + "/" + perk.maxRank() + " • Ціна: " + cost + " очк."), x1 + 7, curY, InventoryThemeConfig.accent());
             curY += 11;
-            g.drawString(
-                this.font,
-                Component.literal(unlocked ? "Статус: Вивчено" : "Статус: Доступно після попереднього"),
-                x1 + 7, curY, unlocked ? 0xFF67F0B2 : 0xFF9EA4B3
-            );
+            String reqStr = "Рів. " + perk.requiredLevel() + "+";
+            String scaleStr = scale > 0.0
+                ? String.format(Locale.ROOT, "Активний (%d%%)", (int) Math.round(scale * 100.0))
+                : "Неактивне дерево (збережеться)";
+            int scaleCol = scale > 0.0 ? InventoryThemeConfig.statusPositive() : InventoryThemeConfig.textDim();
+            g.drawString(this.font, Component.literal(reqStr + " • " + scaleStr), x1 + 7, curY, rpgLv >= perk.requiredLevel() ? scaleCol : InventoryThemeConfig.statusWarning());
             curY += 11;
-            List<String> buffs = pb != null
-                ? SpecializationType.buildPerkSummaryLines(pb, rk)
-                : SpecializationType.buildPerkSummaryLines(ps, rk);
-            StringBuilder sb = new StringBuilder();
-            for (String b : buffs) {
-                if (!sb.isEmpty()) sb.append("\n");
-                sb.append("§a• ").append(b);
+
+            StringBuilder sb = new StringBuilder(perk.description());
+            if (perk.kind() == ClassPerk.Kind.PASSIVE) {
+                double perRank = perk.valuePerRank(classCfg);
+                double curRaw = rank * perRank;
+                double nextRaw = Math.min(perk.maxRank(), rank + 1) * perRank;
+                if (scale > 0.0 && Math.abs(scale - 1.0) > 0.001) {
+                    sb.append("\n\nПоточне: +").append(perk.formatValue(curRaw * scale))
+                        .append(" (база +").append(perk.formatValue(curRaw)).append(")");
+                    if (rank < perk.maxRank()) {
+                        sb.append("\nНаступне: +").append(perk.formatValue(nextRaw * scale))
+                            .append(" (база +").append(perk.formatValue(nextRaw)).append(")");
+                    }
+                } else {
+                    sb.append("\n\nПоточне: +").append(perk.formatValue(curRaw));
+                    if (rank < perk.maxRank()) {
+                        sb.append("\nНаступне: +").append(perk.formatValue(nextRaw));
+                    }
+                }
+            } else {
+                boolean isMulti = cd.getCenterClass() != null && cd.getCenterClass().isMulticlass();
+                ClassPerk prereq = perk.prerequisitePerk();
+                if (perk.kind() == ClassPerk.Kind.FINAL_50) {
+                    if (prereq != null && cd.getPerkRank(prereq.id()) < 1) {
+                        sb.append("\n\nВимога: спочатку вивчіть «").append(prereq.title()).append("».");
+                    } else if (isMulti && !"duelist".equals(perk.treeId()) && !"battle_mage".equals(perk.treeId())) {
+                        sb.append("\n\nНеактивний у мультикласі (куплений ранг збережеться).");
+                    }
+                }
+                if (this.minecraft != null && this.minecraft.level != null) {
+                    long cdEnd = cd.getSkillCooldownEndTick(perk.id());
+                    long now = this.minecraft.level.getGameTime();
+                    if (cdEnd > now) {
+                        sb.append(String.format(Locale.ROOT, "\nПерезарядка: %.1f с", (cdEnd - now) / 20.0));
+                    }
+                }
             }
             description = Component.literal(sb.toString());
         } else {
@@ -2317,7 +2489,7 @@ public class ProgressionScreen extends Screen {
         for (int i = 0; i < descLines.size(); i++) {
             int dy = curY + i * 10 - this.descScroll;
             if (dy + 10 >= curY && dy <= curY + descH) {
-                g.drawString(this.font, descLines.get(i), x1 + 7, dy, 0xFFB5B9C6);
+                g.drawString(this.font, descLines.get(i), x1 + 7, dy, InventoryThemeConfig.textDim());
             }
         }
         g.disableScissor();
@@ -2641,18 +2813,24 @@ public class ProgressionScreen extends Screen {
 
     private void syncInspectorButtons() {
         if (this.dodgeStyleButton != null) {
-            BaseClass curBase = ProgressionClientState.getBaseClass();
+            ClassType curBase = ProgressionClientState.getCenterClass();
             boolean showDodgeToggle = this.activeTab == Tab.SPECIALIZATION
                 && !this.pickerOpen
                 && curBase != null
-                && curBase.isHybridMulticlass();
+                && curBase.isMulticlass();
             this.dodgeStyleButton.visible = showDodgeToggle;
             if (showDodgeToggle) {
-                this.dodgeStyleButton.setMessage(Component.literal(
+                Component msg = Component.literal(
                     ProgressionClientState.isMulticlassEnderstep()
-                        ? "✦ Ухилення: Ендерстеп (Мана)"
-                        : "✦ Ухилення: Степ/Кувирок (Стам.)"
-                ));
+                        ? "✦ Ухил.: Ендерстеп (Мана)"
+                        : "✦ Ухил.: Степ/Кувирок (Стам.)"
+                );
+                this.dodgeStyleButton.setMessage(msg);
+                int dynW = Math.min(Math.max(120, this.canvasW - 12), Math.max(150, this.font.width(msg) + 14));
+                this.dodgeStyleButton.setWidth(dynW);
+                this.dodgeStyleButton.setX(this.canvasX + 6);
+                boolean hasTopOverlay = !"overview".equals(this.selectedClassTreeId) || this.editingClassSlot != -1;
+                this.dodgeStyleButton.setY(hasTopOverlay ? this.canvasY + 26 : this.canvasY + 6);
             }
         }
         TreeNode node = getSelectedNode();
@@ -2722,12 +2900,22 @@ public class ProgressionScreen extends Screen {
         } else if (node.kind() == NodeKind.MAGIC_SPELL && node.magicSpell() != null) {
             MagicSpellView view = node.magicSpell();
             ActiveRule rule = config.getMagicRule(view.id());
+            boolean scrollUnlocked = ProgressionClientState.isMagicScrollUnlocked(view.id());
+            if (!scrollUnlocked) {
+                this.upgradeButton.active = false;
+                this.upgradeButton.setMessage(Component.literal("Ще не вивчено"));
+                if (this.equipButton != null) {
+                    this.equipButton.active = false;
+                    this.equipButton.setMessage(ProgressionLocalization.tr("button.swampwanderer.locked"));
+                }
+                return;
+            }
             boolean alwaysActive = rule.mode() == SkillAvailability.ALWAYS_ACTIVE;
             boolean starter = rule.mode() == SkillAvailability.STARTER_LEARNED;
             boolean learned = alwaysActive || starter || ProgressionClientState.isMagicLearned(view.id());
             boolean prereqsMet = areMagicPrerequisitesMet(view.id(), config);
             int rawRank = ProgressionClientState.getMagicRank(view.id());
-            int effectiveMax = SpecializationType.getEffectiveMagicMaxLevel(ProgressionClientState.getData(), view.id(), rule.maxLevel());
+            int effectiveMax = ClassRules.getEffectiveMagicMaxLevel(ProgressionClientState.getData(), view.id(), rule.maxLevel());
             int rank = Math.min(rawRank, effectiveMax);
             int pts = ProgressionClientState.getMagicPoints();
 
@@ -2751,41 +2939,36 @@ public class ProgressionScreen extends Screen {
                 ));
             }
         } else if (node.kind() == NodeKind.SPEC_BASE || node.kind() == NodeKind.SPEC_SUB) {
-            boolean isActive = isNodeUnlocked(node, config);
-            BaseClass curBase = ProgressionClientState.getBaseClass();
-            boolean incompatible = node.kind() == NodeKind.SPEC_SUB
-                && curBase != null
-                && !SpecializationType.isCompatible(curBase, ProgressionTreeLayout.specSubclass(node));
-            boolean lockedByLevel = node.kind() == NodeKind.SPEC_SUB
-                && !isActive
-                && !SpecializationType.canUnlockSubclass(ProgressionClientState.getRpgLevel());
-            this.upgradeButton.active = !lockedByLevel && !incompatible;
-            this.upgradeButton.setMessage(Component.literal(
-                isActive ? "✕ Зняти"
-                    : (incompatible ? "🔒 Несумісно"
-                        : (lockedByLevel ? "🔒 Рів. " + SpecializationType.SUBCLASS_UNLOCK_LEVEL + "+" : "✦ Обрати"))
-            ));
+            if (this.upgradeButton != null) {
+                this.upgradeButton.visible = false;
+            }
             if (this.equipButton != null) {
                 this.equipButton.visible = false;
             }
         } else if (node.kind() == NodeKind.SPEC_PERK) {
-            BaseClass pb = ProgressionTreeLayout.specPerkBase(node);
-            Subclass ps = ProgressionTreeLayout.specPerkSub(node);
-            int rk = ProgressionTreeLayout.specPerkRank(node);
-            int curRk = 0;
-            if (pb != null) {
-                curRk = ProgressionClientState.getBaseClassRank(pb);
-            } else if (ps != null) {
-                curRk = ProgressionClientState.getSubclassRank(ps);
+            ClassPerk perk = ProgressionTreeLayout.specPerk(node);
+            if (perk != null) {
+                ClassConfig classCfg = ClassConfigManager.get();
+                int rank = ProgressionClientState.getClassData().getPerkRank(perk.id());
+                int cost = perk.pointCost(classCfg);
+                boolean maxed = rank >= perk.maxRank();
+                boolean stageOk = perk.isImplementedInCurrentStage();
+                ClassPerk prereq = perk.prerequisitePerk();
+                boolean prereqOk = prereq == null || ProgressionClientState.getClassData().getPerkRank(prereq.id()) >= 1;
+                boolean lvOk = ProgressionClientState.getRpgLevel() >= perk.requiredLevel();
+                boolean ptsOk = ProgressionClientState.getSkillPoints() >= cost;
+                this.upgradeButton.active = stageOk && !maxed && prereqOk && lvOk && ptsOk;
+                this.upgradeButton.setMessage(Component.literal(
+                    !stageOk ? "⏳ Етап 4"
+                        : (maxed ? "✓ Макс."
+                            : (!prereqOk ? "🔒 Потр. 35р."
+                                : (!lvOk ? "🔒 Рів. " + perk.requiredLevel() + "+"
+                                    : (!ptsOk ? "🔒 " + cost + " очк."
+                                        : "▲ Покращити (" + cost + " очк.)"))))
+                ));
+            } else {
+                this.upgradeButton.active = false;
             }
-            boolean learned = rk <= curRk;
-            boolean nextStep = (pb != null || ps != null) && rk == curRk + 1;
-            boolean canAfford = ProgressionClientState.getSkillPoints() >= 1;
-            this.upgradeButton.active = nextStep && canAfford;
-            this.upgradeButton.setMessage(Component.literal(
-                learned ? "✓ Вивчено"
-                    : (nextStep ? "▲ Вивчити (1 очк.)" : "🔒 Потрібен вузол " + (rk - 1))
-            ));
             if (this.equipButton != null) {
                 this.equipButton.visible = false;
             }
@@ -2939,6 +3122,52 @@ public class ProgressionScreen extends Screen {
                     return true;
                 }
             }
+            if (this.activeTab == Tab.SPECIALIZATION && button == 1) {
+                if (this.editingClassSlot != -1) {
+                    this.editingClassSlot = -1;
+                    playClick();
+                    return true;
+                }
+                if ("overview".equals(this.selectedClassTreeId) && hit != null) {
+                    if (hit.kind() == NodeKind.SPEC_BASE) {
+                        ClassType base = ProgressionTreeLayout.specBase(hit);
+                        if (base == ClassType.WARRIOR || base == ClassType.MAGE || base == ClassType.DUELIST || base == ClassType.BATTLE_MAGE) {
+                            this.selectedClassTreeId = base.id();
+                            this.selectedNodeId = null;
+                            this.panX = 0.0f;
+                            this.panY = 0.0f;
+                            this.descScroll = 0;
+                            rebuildGraphAndSelection();
+                            syncInspectorButtons();
+                            playClick();
+                            return true;
+                        }
+                    } else if (hit.kind() == NodeKind.SPEC_SUB) {
+                        SubclassType sub = ProgressionTreeLayout.specSubclass(hit);
+                        if (sub != null) {
+                            this.selectedClassTreeId = sub.id();
+                            this.selectedNodeId = null;
+                            this.panX = 0.0f;
+                            this.panY = 0.0f;
+                            this.descScroll = 0;
+                            rebuildGraphAndSelection();
+                            syncInspectorButtons();
+                            playClick();
+                            return true;
+                        }
+                    }
+                } else if (!"overview".equals(this.selectedClassTreeId) && hit == null) {
+                    this.selectedClassTreeId = "overview";
+                    this.selectedNodeId = null;
+                    this.panX = 0.0f;
+                    this.panY = 0.0f;
+                    this.descScroll = 0;
+                    rebuildGraphAndSelection();
+                    syncInspectorButtons();
+                    playClick();
+                    return true;
+                }
+            }
             if (button == 0) {
                 this.draggingCanvas = true;
                 this.totalDragDistance = 0.0;
@@ -3013,6 +3242,27 @@ public class ProgressionScreen extends Screen {
             if (this.totalDragDistance < 5.0
                 && ProgressionUi.contains(this.canvasX, this.canvasY, this.canvasW, this.canvasH, mouseX, mouseY)) {
                 TreeNode clicked = findNodeAt(mouseX, mouseY);
+                if (this.activeTab == Tab.SPECIALIZATION && "overview".equals(this.selectedClassTreeId) && this.editingClassSlot != -1) {
+                    if (clicked != null && isNodeEligibleForSlot(clicked, this.editingClassSlot)) {
+                        int reqLv = clicked.kind() == NodeKind.SPEC_BASE
+                            ? ProgressionTreeLayout.specBase(clicked).requiredLevel()
+                            : ProgressionTreeLayout.specSubclass(clicked).requiredLevel();
+                        if (ProgressionClientState.getRpgLevel() >= reqLv) {
+                            String targetId = clicked.kind() == NodeKind.SPEC_BASE
+                                ? ProgressionTreeLayout.specBase(clicked).id()
+                                : ProgressionTreeLayout.specSubclass(clicked).id();
+                            PacketDistributor.sendToServer(new SwitchClassSlotPayload(this.editingClassSlot, targetId));
+                            this.editingClassSlot = -1;
+                            this.selectedNodeId = null;
+                            playClick();
+                            syncInspectorButtons();
+                            return true;
+                        }
+                    }
+                    this.editingClassSlot = -1;
+                    playClick();
+                    return true;
+                }
                 if (clicked != null && clicked.selectable()) {
                     playClick();
                     this.selectedNodeId = clicked.nodeId();
@@ -3064,13 +3314,13 @@ public class ProgressionScreen extends Screen {
             return true;
         }
         if (this.activeTab == Tab.MAGIC && !this.editMode) {
-            int leftW = Math.min(230, Math.max(150, (int) (this.canvasW * 0.43f)));
+            int leftW = Math.min(220, Math.max(150, (int) (this.canvasW * 0.42f)));
             int leftX = this.canvasX + 6;
             if (ProgressionUi.contains(leftX, this.canvasY + 6, leftW, this.canvasH - 12, mouseX, mouseY)) {
                 this.magicGridScroll = Math.max(0, this.magicGridScroll - (int) (scrollY * 22));
                 return true;
             }
-            if (ProgressionUi.contains(this.inspX, this.inspY, this.width - RAIL_W - 6 - this.inspX, this.inspH, mouseX, mouseY)) {
+            if (ProgressionUi.contains(this.inspX, this.inspY, this.canvasX + this.canvasW - 6 - this.inspX, this.inspH, mouseX, mouseY)) {
                 this.descScroll = Math.max(0, this.descScroll - (int) (scrollY * 14));
                 return true;
             }

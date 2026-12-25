@@ -1,9 +1,12 @@
 package com.swampwanderer.client;
 
+import com.swampwanderer.classes.ClassConfigManager;
+import com.swampwanderer.classes.ClassType;
+import com.swampwanderer.classes.PlayerClassData;
+import com.swampwanderer.classes.SubclassType;
 import com.swampwanderer.progression.PassiveStat;
 import com.swampwanderer.progression.PlayerProgressionData;
 import com.swampwanderer.progression.ProgressionConfig;
-import com.swampwanderer.progression.SpecializationType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -19,13 +22,16 @@ public final class ProgressionClientState {
 
     private ProgressionClientState() {}
 
-    public static void applySync(CompoundTag dataTag, CompoundTag configTag) {
+    public static void applySync(CompoundTag dataTag, CompoundTag configTag, String classConfigJson) {
         Minecraft mc = Minecraft.getInstance();
         HolderLookup.Provider provider = mc.player != null
             ? mc.player.registryAccess()
             : (mc.level != null ? mc.level.registryAccess() : null);
         DATA.deserializeNBT(provider, dataTag);
         CONFIG.fromTag(configTag);
+        if (classConfigJson != null && !classConfigJson.isBlank()) {
+            ClassConfigManager.applySyncedJson(classConfigJson);
+        }
     }
 
     public static ProgressionConfig getConfig() {
@@ -126,8 +132,32 @@ public final class ProgressionClientState {
         }
     }
 
-    public static SpecializationType.BaseClass getBaseClass() {
-        return DATA.getBaseClass();
+    public static PlayerClassData getClassData() {
+        return DATA.getClassData();
+    }
+
+    public static ClassType getCenterClass() {
+        return DATA.getClassData().getCenterClass();
+    }
+
+    public static SubclassType getActiveMageSubclass() {
+        return DATA.getClassData().getActiveMageSubclass();
+    }
+
+    public static SubclassType getActiveWarriorSubclass() {
+        return DATA.getClassData().getActiveWarriorSubclass();
+    }
+
+    public static SubclassType getStoredMageSubclass() {
+        return DATA.getClassData().getStoredMageSubclass();
+    }
+
+    public static SubclassType getStoredWarriorSubclass() {
+        return DATA.getClassData().getStoredWarriorSubclass();
+    }
+
+    public static boolean isSubclassActive(SubclassType sub) {
+        return DATA.getClassData().isSubclassActive(sub);
     }
 
     public static boolean isMulticlassEnderstep() {
@@ -140,46 +170,6 @@ public final class ProgressionClientState {
 
     public static PlayerProgressionData getData() {
         return DATA;
-    }
-
-    public static SpecializationType.Subclass getSubclass() {
-        return DATA.getSubclass();
-    }
-
-    public static SpecializationType.Subclass getActiveMageSubclass() {
-        return DATA.getActiveMageSubclass();
-    }
-
-    public static SpecializationType.Subclass getActiveWarriorSubclass() {
-        return DATA.getActiveWarriorSubclass();
-    }
-
-    public static boolean isSubclassActive(SpecializationType.Subclass sub) {
-        return DATA.isSubclassActive(sub);
-    }
-
-    public static int getBaseClassRank() {
-        return DATA.getBaseClassRank();
-    }
-
-    public static int getBaseClassRank(SpecializationType.BaseClass base) {
-        return DATA.getBaseClassRank(base);
-    }
-
-    public static int getSubclassRank() {
-        return DATA.getSubclassRank();
-    }
-
-    public static int getSubclassRank(SpecializationType.Subclass sub) {
-        return DATA.getSubclassRank(sub);
-    }
-
-    public static SpecializationType.Subclass getBridgeSubclass() {
-        return DATA.getBridgeSubclass();
-    }
-
-    public static int getBridgeRank() {
-        return DATA.getBridgeRank();
     }
 
     public static int getUnlockedExtraBagSlots() {

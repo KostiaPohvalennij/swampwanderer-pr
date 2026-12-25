@@ -34,6 +34,7 @@ public final class ProgressionConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "swampwanderer-progression.json";
     private static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int DEFAULT_MAGIC_GROUP_SYNERGY_PERCENT = 15;
 
     public enum SkillAvailability {
         LEARNABLE,
@@ -165,6 +166,7 @@ public final class ProgressionConfig {
     private final Map<ResourceLocation, ActiveRule> magicRules = new HashMap<>();
     private boolean customActiveTreeEnabled = false;
     private boolean customMagicTreeEnabled = false;
+    private int magicGroupSynergyPercent = DEFAULT_MAGIC_GROUP_SYNERGY_PERCENT;
     private final Map<ResourceLocation, ActiveNodeLayout> activeTreeLayout = new LinkedHashMap<>();
     private final Map<ResourceLocation, ActiveNodeLayout> magicTreeLayout = new LinkedHashMap<>();
 
@@ -173,6 +175,7 @@ public final class ProgressionConfig {
     }
 
     public void resetDefaults() {
+        magicGroupSynergyPercent = DEFAULT_MAGIC_GROUP_SYNERGY_PERCENT;
         for (PassiveStat stat : PassiveStat.values()) {
             passiveRules.put(stat, new PassiveRule(true, stat.defaultPerLevel(), stat.defaultMaxLevel(), 1));
         }
@@ -342,6 +345,14 @@ public final class ProgressionConfig {
         }
     }
 
+    public int getMagicGroupSynergyPercent() {
+        return magicGroupSynergyPercent;
+    }
+
+    public void setMagicGroupSynergyPercent(int pct) {
+        this.magicGroupSynergyPercent = Math.max(0, Math.min(200, pct));
+    }
+
     public List<ResourceLocation> getMagicPrerequisites(ResourceLocation spellId) {
         if (!customMagicTreeEnabled || spellId == null) {
             return List.of();
@@ -415,6 +426,7 @@ public final class ProgressionConfig {
         root.put("magics", writeRulesTag(magicRules));
         root.putBoolean("customMagicTree", customMagicTreeEnabled);
         root.put("magicTree", writeTreeTag(magicTreeLayout));
+        root.putInt("magicGroupSynergyPercent", magicGroupSynergyPercent);
         return root;
     }
 
@@ -496,6 +508,9 @@ public final class ProgressionConfig {
         if (root.contains("magicTree", Tag.TAG_COMPOUND)) {
             readTreeTag(root.getCompound("magicTree"), magicTreeLayout);
         }
+        magicGroupSynergyPercent = root.contains("magicGroupSynergyPercent")
+            ? Math.max(0, Math.min(200, root.getInt("magicGroupSynergyPercent")))
+            : DEFAULT_MAGIC_GROUP_SYNERGY_PERCENT;
     }
 
     private static void readRulesTag(CompoundTag tag, Map<ResourceLocation, ActiveRule> dest) {
@@ -573,6 +588,7 @@ public final class ProgressionConfig {
         root.add("magics", writeRulesJson(magicRules));
         root.addProperty("customMagicTree", customMagicTreeEnabled);
         root.add("magicTree", writeTreeJson(magicTreeLayout));
+        root.addProperty("magicGroupSynergyPercent", magicGroupSynergyPercent);
         return root;
     }
 
@@ -659,6 +675,9 @@ public final class ProgressionConfig {
         if (root.has("magicTree") && root.get("magicTree").isJsonObject()) {
             readTreeJson(root.getAsJsonObject("magicTree"), magicTreeLayout);
         }
+        if (root.has("magicGroupSynergyPercent")) {
+            setMagicGroupSynergyPercent(root.get("magicGroupSynergyPercent").getAsInt());
+        }
     }
 
     private static void readRulesJson(JsonObject json, Map<ResourceLocation, ActiveRule> dest) {
@@ -734,8 +753,9 @@ public final class ProgressionConfig {
             String raw = Files.readString(path, StandardCharsets.UTF_8);
             JsonObject obj = JsonParser.parseString(raw).getAsJsonObject();
             int schemaVersion = obj.has("schemaVersion") ? obj.get("schemaVersion").getAsInt() : 1;
+            boolean needsSynergySave = !obj.has("magicGroupSynergyPercent");
             fromJson(obj);
-            if (schemaVersion < CURRENT_SCHEMA_VERSION) {
+            if (schemaVersion < CURRENT_SCHEMA_VERSION || needsSynergySave) {
                 saveToDisk();
             }
         } catch (Exception e) {

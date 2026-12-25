@@ -73,6 +73,7 @@ public final class LichShadowVfxRenderer {
     private static final List<GroundShadowNode> GROUND_TRAILS = new ArrayList<>();
     private static final Map<UUID, Vec3> LAST_SHADOW_POS = new HashMap<>();
     private static int clientAmmo = 6;
+    private static float clientReloadProgress = 0.0f;
     private static float clientChargeProgress = 0.0f;
     private static int clientBackstabCd = 0;
     private static int clientBackstabMaxCd = 60;
@@ -89,7 +90,12 @@ public final class LichShadowVfxRenderer {
     }
 
     public static void setClientAmmo(int ammo) {
+        setClientAmmo(ammo, 0.0f);
+    }
+
+    public static void setClientAmmo(int ammo, float reloadProgress) {
         clientAmmo = Mth.clamp(ammo, 0, 6);
+        clientReloadProgress = Mth.clamp(reloadProgress, 0.0f, 1.0f);
     }
 
     public static void setClientChargeProgress(float progress) {
@@ -562,6 +568,10 @@ public final class LichShadowVfxRenderer {
             int barW = Math.round(24 * clientChargeProgress);
             gfx.fill(x, y - 4, x + 24, y - 1, 0xAA18080A);
             gfx.fill(x, y - 4, x + barW, y - 1, clientChargeProgress >= 1.0f ? 0xFFFF3333 : 0xFFCC2222);
+        } else if (clientAmmo == 0 && clientReloadProgress > 0.0f) {
+            int barW = Math.round(24 * clientReloadProgress);
+            gfx.fill(x, y - 4, x + 24, y - 1, 0xAA181208);
+            gfx.fill(x, y - 4, x + barW, y - 1, 0xFFE8B030);
         }
 
         // Time Travel Backstab cooldown indicator right next to the revolver cylinder

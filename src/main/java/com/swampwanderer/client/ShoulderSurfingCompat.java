@@ -3,8 +3,20 @@ package com.swampwanderer.client;
 import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Method;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class ShoulderSurfingCompat {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ShoulderSurfingCompat.class);
+    private static final Set<String> LOGGED_ERRORS = ConcurrentHashMap.newKeySet();
+
+    private static void logOnce(String key, String message, Throwable t) {
+        if (LOGGED_ERRORS.add(key)) {
+            LOGGER.warn(message, t);
+        }
+    }
     private static boolean initialized = false;
     private static boolean available = false;
     private static Method getInstanceMethod;
@@ -36,7 +48,9 @@ public final class ShoulderSurfingCompat {
             Class<?> implClass = Class.forName("com.github.exopandora.shouldersurfing.client.ShoulderSurfing");
             lookAtCrosshairTargetMethod = implClass.getMethod("lookAtCrosshairTarget");
             available = true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            // Expected if an incompatible version of the optional Shoulder Surfing mod is installed
+            LOGGER.warn("[ShoulderSurfingCompat] Failed to initialize optional Shoulder Surfing reflection hooks", t);
             available = false;
         }
     }
@@ -49,7 +63,9 @@ public final class ShoulderSurfingCompat {
         try {
             Object inst = getInstanceMethod.invoke(null);
             return inst != null && Boolean.TRUE.equals(isShoulderSurfingMethod.invoke(inst));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            // Optional Shoulder Surfing reflection fallback; log once
+            logOnce("isActive", "[ShoulderSurfingCompat] Failed to query optional Shoulder Surfing active state", t);
             return false;
         }
     }
@@ -67,7 +83,9 @@ public final class ShoulderSurfingCompat {
                     return ((Number) getYRotMethod.invoke(cam)).floatValue();
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            // Optional Shoulder Surfing reflection fallback; log once
+            logOnce("cameraYaw", "[ShoulderSurfingCompat] Failed to read optional Shoulder Surfing camera yaw", t);
         }
         return fallback;
     }
@@ -85,7 +103,9 @@ public final class ShoulderSurfingCompat {
                     return ((Number) getXRotMethod.invoke(cam)).floatValue();
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            // Optional Shoulder Surfing reflection fallback; log once
+            logOnce("cameraPitch", "[ShoulderSurfingCompat] Failed to read optional Shoulder Surfing camera pitch", t);
         }
         return fallback;
     }
@@ -101,7 +121,9 @@ public final class ShoulderSurfingCompat {
                     && lookAtCrosshairTargetMethod.getDeclaringClass().isInstance(inst)) {
                 lookAtCrosshairTargetMethod.invoke(inst);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            // Optional Shoulder Surfing reflection fallback; log once
+            logOnce("lockCrosshair", "[ShoulderSurfingCompat] Failed to lock optional Shoulder Surfing camera to crosshair", t);
         }
     }
 }

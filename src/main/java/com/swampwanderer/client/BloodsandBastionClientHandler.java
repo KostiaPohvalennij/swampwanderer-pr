@@ -18,6 +18,8 @@ import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client-side input & HUD handler for Bloodsand Bastion (Тризубець Славути):
@@ -29,7 +31,15 @@ import org.lwjgl.glfw.GLFW;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class BloodsandBastionClientHandler {
+    private static final Logger LOGGER = LoggerFactory.getLogger(BloodsandBastionClientHandler.class);
+    private static final Set<String> LOGGED_ERRORS = ConcurrentHashMap.newKeySet();
     private static final Set<Integer> THROWN_OWNERS = ConcurrentHashMap.newKeySet();
+
+    private static void logOnce(String key, String message, Throwable t) {
+        if (LOGGED_ERRORS.add(key)) {
+            LOGGER.warn(message, t);
+        }
+    }
 
     private static boolean holdingViscous = false;
     private static boolean aiming = false;
@@ -81,7 +91,10 @@ public final class BloodsandBastionClientHandler {
                 }
             }
             yesman.epicfight.client.events.engine.ControlEngine.getInstance().releaseAllServedKeys();
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastionClient] Failed to stop active Epic Fight guard/holding state", t);
+        }
     }
 
     private static void consumeBlockedInputs(Minecraft mc, boolean shielding) {
@@ -137,7 +150,10 @@ public final class BloodsandBastionClientHandler {
                         guardSlot.deactivate();
                     }
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight bridge; per-tick log-once
+                logOnce("consumeBlockedInputs", "[BloodsandBastionClient] Failed to consume blocked Epic Fight inputs", t);
+            }
         }
     }
 
@@ -166,7 +182,10 @@ public final class BloodsandBastionClientHandler {
                 hookId
             );
             hookedPlayerEntityId = id;
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge; retried per tick until hooked
+            logOnce("ensureAimMotionHook", "[BloodsandBastionClient] Failed to register Epic Fight aim composite motion hook", t);
+        }
     }
 
     private static void resumeAimLayer(Minecraft mc) {
@@ -182,7 +201,10 @@ public final class BloodsandBastionClientHandler {
                     midLayer.resume();
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastionClient] Failed to resume Epic Fight aim composite layer", t);
+        }
     }
 
     private static void startAimLayer(Minecraft mc) {
@@ -206,7 +228,10 @@ public final class BloodsandBastionClientHandler {
                     yesman.epicfight.network.common.AbstractAnimatorControl.Priority.MIDDLE
                 );
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastionClient] Failed to start Epic Fight javelin aim layer", t);
+        }
     }
 
     private static void stopAimLayer(Minecraft mc) {
@@ -223,7 +248,10 @@ public final class BloodsandBastionClientHandler {
                     midLayer.off(patch);
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastionClient] Failed to stop Epic Fight aim composite layer", t);
+        }
     }
 
     private static void resetClientGuardAnim(Minecraft mc) {
@@ -240,7 +268,10 @@ public final class BloodsandBastionClientHandler {
             }
             anim.resetCompositeMotion();
             anim.resetMotion(true);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            // Optional Epic Fight bridge
+            LOGGER.warn("[BloodsandBastionClient] Failed to reset Epic Fight client guard animation", t);
+        }
     }
 
     private BloodsandBastionClientHandler() {}
@@ -315,7 +346,10 @@ public final class BloodsandBastionClientHandler {
                     BloodsandBastionCombat.ensureSpearGuardEnabled(patch);
                     ensureAimMotionHook(mc, patch);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                // Optional Epic Fight bridge; per-tick log-once
+                logOnce("clientTickEnsureGuard", "[BloodsandBastionClient] Failed to ensure Epic Fight spear guard/aim hook on client tick", t);
+            }
         }
 
         boolean rmbDown = isPhysicalRmbDown(mc);
@@ -389,7 +423,10 @@ public final class BloodsandBastionClientHandler {
                             }
                         }
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable t) {
+                    // Optional Epic Fight bridge; per-tick log-once
+                    logOnce("clientTickHoldAim", "[BloodsandBastionClient] Failed to hold Epic Fight javelin aim layer on client tick", t);
+                }
             }
             consumeBlockedInputs(mc, false);
             return;

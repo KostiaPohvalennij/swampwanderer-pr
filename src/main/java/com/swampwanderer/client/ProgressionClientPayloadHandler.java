@@ -10,7 +10,7 @@ public final class ProgressionClientPayloadHandler {
     private ProgressionClientPayloadHandler() {}
 
     public static void handleSync(ProgressionNetwork.SyncPayload payload, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> ProgressionClientState.applySync(payload.dataTag(), payload.configTag()));
+        ctx.enqueueWork(() -> ProgressionClientState.applySync(payload.dataTag(), payload.configTag(), payload.classConfigJson()));
     }
 
     public static void handleCritFeedback(ProgressionNetwork.CritFeedbackPayload payload, IPayloadContext ctx) {

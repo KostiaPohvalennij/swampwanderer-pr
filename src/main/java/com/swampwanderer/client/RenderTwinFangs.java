@@ -42,25 +42,15 @@ public class RenderTwinFangs extends RenderItemBase {
             return;
         }
         LivingEntity holder = entitypatch.getOriginal();
-        boolean hideRight = false;
-        boolean hideLeft = false;
-        if (holder != null && Minecraft.getInstance().level != null) {
-            for (VineFangProjectileEntity p : Minecraft.getInstance().level.getEntitiesOfClass(
-                    VineFangProjectileEntity.class, holder.getBoundingBox().inflate(48.0))) {
-                if (p.getOwnerId() == holder.getId()) {
-                    if (p.isLeftHand()) hideLeft = true;
-                    else hideRight = true;
-                }
-            }
-        }
+        byte hiddenMask = holder != null ? InventoryTabsHandler.getClientVineFangHiddenMask(holder.getId()) : 0;
+        boolean hideRight = (hiddenMask & 1) != 0;
+        boolean hideLeft = (hiddenMask & 2) != 0;
 
         if (!hideRight) {
             OpenMatrix4f mainMat = getCorrectionMatrix(entitypatch, InteractionHand.MAIN_HAND, poses);
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, mainMat);
             com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs").rightHand.apply(poseStack);
-            AnimationEditorRuntime.applyWeaponOverride(poseStack, "twin_bog_iron_fangs", entitypatch);
-            AnimationEditorRuntime.captureViewportWeapon(InteractionHand.MAIN_HAND, stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack);
             itemRenderer.renderStatic(
                 stack,
                 ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -79,8 +69,6 @@ public class RenderTwinFangs extends RenderItemBase {
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, offMat);
             com.swampwanderer.item.WeaponTransformConfig.get().getWeapon("twin_bog_iron_fangs").leftHand.apply(poseStack);
-            AnimationEditorRuntime.applyWeaponOverride(poseStack, "twin_bog_iron_fangs", InteractionHand.OFF_HAND, entitypatch);
-            AnimationEditorRuntime.captureViewportWeapon(InteractionHand.OFF_HAND, this.offhandFang, ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack);
             itemRenderer.renderStatic(
                 this.offhandFang,
                 ItemDisplayContext.THIRD_PERSON_LEFT_HAND,

@@ -8,7 +8,9 @@
     "EnderStepFixMixin",
     "RangedAttributeAccessor",
     "TrueInvisibilityKeepMixin",
-    "ItemStackNoBreakMixin"
+    "SpellPowerClassMixin",
+    "ItemStackNoBreakMixin",
+    "AnvilMenuNoTooExpensiveMixin"
   ],
   "client": [
     "InventoryScreenMixin",
@@ -17,11 +19,11 @@
     "HotbarSlotGlowMixin",
     "GrabArmPoseMixin",
     "GrabCameraMixin",
-    "AnimationEditorPoseMixin",
     "InvisibleEquipmentMixin$VanillaArmorMixin",
     "InvisibleEquipmentMixin$VanillaHandItemMixin",
     "InvisibleEquipmentMixin$EpicFightArmorMixin",
     "InvisibleEquipmentMixin$EpicFightHandItemMixin",
+    "AnvilScreenNoTooExpensiveMixin",
     "ArmorRenderFixMixin$ChestTransformerWeightMixin",
     "ArmorRenderFixMixin$GeoLeggingTorsoMixin",
     "ArmorRenderFixMixin$LimbTransformerNullQuadMixin",

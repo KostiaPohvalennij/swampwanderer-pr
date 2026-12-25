@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#swampwanderer:class_weapons/assassin",
+    "#swampwanderer:class_weapons/berserk",
+    "#swampwanderer:class_weapons/tank",
+    "#swampwanderer:class_weapons/mage",
+    "#swampwanderer:class_weapons/duelist_battlemage"
+  ]
+}

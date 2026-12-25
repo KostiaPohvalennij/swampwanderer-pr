@@ -4,7 +4,6 @@ import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.compat.IronsSpellbooksCompat;
 import io.redspace.ironsspellbooks.entity.armor.GenericCustomArmorRenderer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -252,7 +251,9 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
         }
         tooltip.add(Component.literal("Клас: Асасин (Легка броня)").withStyle(ChatFormatting.GRAY));
 
-        int activeTier = Minecraft.getInstance().player != null ? getEquippedSetTier(Minecraft.getInstance().player) : 0;
+        Player localPlayer = net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
+            ? ClientPlayerBridge.getLocalPlayer() : null;
+        int activeTier = localPlayer != null ? getEquippedSetTier(localPlayer) : 0;
         boolean setActive = activeTier >= tier;
         int dodgePct = tier == 1 ? 25 : 30;
         int critPct = tier == 1 ? 18 : 22;
@@ -305,6 +306,12 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return this.cache;
+    }
+
+    private static final class ClientPlayerBridge {
+        private static Player getLocalPlayer() {
+            return net.minecraft.client.Minecraft.getInstance().player;
+        }
     }
 
     private static final class SharedBlightShroudGeoModel extends GeoModel<BlightShroudArmorItem> {

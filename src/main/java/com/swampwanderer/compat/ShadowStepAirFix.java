@@ -12,15 +12,15 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 /**
  * While the WOM "Shadow Step" dodge animation is playing:
  * 1) Vertical movement is frozen (no gravity, Y velocity = 0, fallDistance = 0) so mid-air activation never drops.
- * 2) If the player keeps holding Alt (dodge key), Shadow Step extends continuously while draining 5.0 mana/sec
- *    (0.25 mana/tick) until Alt is released or mana runs out.
+ * 2) If the player keeps holding Alt (dodge key), Shadow Step extends continuously while draining 5% max mana/sec
+ *    until Alt is released or mana runs out.
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class ShadowStepAirFix {
     private static final String TAG_FROZEN = "swampwanderer_shadow_step_nograv";
     private static final String TAG_HOLD = "swampwanderer_shadow_step_hold";
     private static final String TAG_YROT = "swampwanderer_shadow_step_yrot";
-    private static final float MANA_PER_TICK = 0.25f; // 5.0 mana / second (20 ticks)
+    private static final float MANA_PCT_PER_SEC = 0.05f; // 5% of max mana per second (20 ticks)
 
     private ShadowStepAirFix() {}
 
@@ -62,7 +62,7 @@ public final class ShadowStepAirFix {
             if (player.level().isClientSide()) {
                 ClientPart.tickExtend(player);
             }
-            // Server-side continuous Shadow Step extension while holding Alt (5 mana/sec)
+            // Server-side continuous Shadow Step extension while holding Alt (5% max mana/sec)
             if (player instanceof ServerPlayer sp && tag.getBoolean(TAG_HOLD)) {
                 extendShadowStep(sp, tag);
             }
@@ -91,7 +91,8 @@ public final class ShadowStepAirFix {
             tag.putBoolean(TAG_HOLD, false);
             return;
         }
-        if (!IronsSpellbooksCompat.consumeMana(sp, MANA_PER_TICK)) {
+        float manaPerTick = (IronsSpellbooksCompat.getMaxMana(sp) * MANA_PCT_PER_SEC) / 20.0f;
+        if (!com.swampwanderer.combat.WeaponAbilitySystem.tryConsumeMana(sp, LichKatanaCombat.ABILITY_SHADOW_STEP, manaPerTick)) {
             tag.putBoolean(TAG_HOLD, false);
             return;
         }
