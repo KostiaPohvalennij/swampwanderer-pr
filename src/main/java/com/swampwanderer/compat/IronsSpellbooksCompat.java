@@ -925,7 +925,12 @@ public final class IronsSpellbooksCompat {
             if (schoolId != null) {
                 SchoolType school = SchoolRegistry.getSchool(schoolId);
                 if (school != null && school.getDamageType() != null) {
-                    src = attacker.damageSources().source(school.getDamageType(), attacker);
+                    var holder = attacker.registryAccess()
+                            .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                            .getHolder(school.getDamageType());
+                    if (holder.isPresent()) {
+                        src = new net.minecraft.world.damagesource.DamageSource(holder.get(), attacker);
+                    }
                 }
             }
             if (src == null) {
