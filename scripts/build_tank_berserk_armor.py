@@ -41,6 +41,21 @@ RAMP_SILVER_STEEL = (
     (75, 90, 107, 255),    # #4B5A6B
     (36, 48, 61, 255),     # #24303D
 )
+RAMP_FORGED_STEEL = (
+    (206, 214, 224, 255),  # #CED6E0 — sparse razor-sharp specular edge/scratch highlight
+    (146, 154, 165, 255),  # #929AA5 — lit metallic bevel plane
+    (96, 103, 113, 255),   # #606771 — primary weathered gunmetal body
+    (58, 63, 71, 255),     # #3A3F47 — deep metallic shade / bevel shadow
+    (31, 34, 40, 255),     # #1F2228 — dark seam AO / recess
+)
+RAMP_ASH_FUR = (
+    (196, 192, 182, 255),  # #C4C0B6 — weathered off-white fur tip
+    (154, 150, 142, 255),  # #9A968E — ash-grey fur mid
+    (108, 104, 98, 255),   # #6C6862 — shaded fur tuft
+    (68, 64, 60, 255),     # #44403C — deep fur root shadow
+    (42, 39, 36, 255),     # #2A2724 — root AO
+)
+C_SOOT_GRIME = (68, 63, 57, 255)
 RAMP_COBALT = (
     (84, 134, 222, 255),   # #5486DE
     (55, 98, 184, 255),    # #3762B8
@@ -361,204 +376,565 @@ def paint_alcides_shroud_face(sheet: TextureSheet64, rect, shroud_ramp, pelt_ram
         sheet.set_px(rect, rw - 3, ry, (10, 9, 12, 255))
 
 
+def paint_goblin_slayer_visor_16x16(sheet: TextureSheet64, rect, steel, dark):
+    """High-res 16x16 forged-steel barred visor: cylindrical metallic sheen, rivets, battle dings, grime."""
+    recess = (11, 12, 15, 255)
+    for ry in range(16):
+        for rx in range(16):
+            # Cylindrical horizontal curvature + vertical bevel
+            cx = abs(rx - 7.5)
+            if cx >= 6.0:
+                idx = 4 if ry >= 10 else 3
+            elif cx >= 4.0:
+                idx = 3 if ry >= 11 else 2
+            elif ry <= 2:
+                idx = 1 if cx < 2.5 else 2
+            else:
+                idx = 1 if cx < 1.8 and ry <= 8 else 2
+            sheet.set_px(rect, rx, ry, steel[idx])
+    # Brow bevel & deep overhang shadow under 3D visor
+    sheet.hline(rect, 2, steel[0], 3, 13)
+    sheet.hline(rect, 3, steel[4], 2, 14)
+    # Cheek bevels, rivets & paired battle dings (dark groove + bright chipped lip)
+    for ry in range(4, 13):
+        sheet.set_px(rect, 2, ry, steel[1] if ry <= 8 else steel[2])
+        sheet.set_px(rect, 13, ry, steel[1] if ry <= 8 else steel[2])
+    for rx, ry in ((1, 5), (14, 5), (2, 11), (13, 11)):
+        sheet.set_px(rect, rx, ry, steel[0])
+        sheet.set_px(rect, rx, ry + 1, steel[4])
+    for gx, gy, sx, sy in ((1, 8, 2, 7), (14, 8, 13, 9), (1, 12, 2, 12)):
+        sheet.set_px(rect, gx, gy, steel[4])
+        sheet.set_px(rect, sx, sy, steel[0])
+    # Vertical barred visor grill (rx=3..12, ry=4..12) with per-bar metallic sheen
+    for ry in range(4, 13):
+        bar_idx = 0 if ry <= 5 else (1 if ry <= 9 else (2 if ry <= 11 else 3))
+        sheet.set_px(rect, 7, ry, steel[bar_idx])
+        sheet.set_px(rect, 8, ry, steel[min(4, bar_idx + 1)])
+        sheet.set_px(rect, 5, ry, steel[min(4, bar_idx + 1)])
+        sheet.set_px(rect, 10, ry, steel[min(4, bar_idx + 1)])
+        for rx in (4, 6, 9, 11):
+            sheet.set_px(rect, rx, ry, recess)
+        if 5 <= ry <= 10:
+            sheet.set_px(rect, 3, ry, recess)
+            sheet.set_px(rect, 12, ry, recess)
+    # Tapered pointed chin guard + soot grime at lower jaw + dark throat corners
+    for ry, (x0, x1) in ((13, (3, 13)), (14, (4, 12)), (15, (5, 11))):
+        for rx in range(16):
+            if x0 <= rx < x1:
+                if ry == 15 and rx in (5, 10):
+                    sheet.set_px(rect, rx, ry, C_SOOT_GRIME)
+                elif 6 <= rx <= 9:
+                    sheet.set_px(rect, rx, ry, steel[0 if ry == 13 and rx in (7, 8) else (1 if ry == 13 else (2 if ry == 14 else 3))])
+                else:
+                    sheet.set_px(rect, rx, ry, steel[3 if ry <= 14 else 4])
+            else:
+                sheet.set_px(rect, rx, ry, dark[4])
+
+
 # ==============================================================================
 # TANK LINE: GOBLIN SLAYER (0) / IRONCLAD BASTION (1) / DREADNOUGHT PARAGON (2)
 # ==============================================================================
 def build_goblin_slayer_model():
-    """Canonical detailed Goblin Slayer mid-game Tank: weathered steel + chainmail + leather + fur collar + short crimson tail."""
+    """Goblin Slayer mid-game Tank: forged gunmetal steel, 16x16 visor, 8x24 high-res legs, ash fur, black undersuit."""
     sheet = TextureSheet64()
-    steel = RAMP_WORN_STEEL
+    steel = RAMP_FORGED_STEEL
+    dark = RAMP_ALCIDES_SHROUD
+    fur_hi = RAMP_ASH_FUR
     leather = RAMP_LEATHER
+    crimson = RAMP_CRIMSON
     brass = RAMP_BRASS
 
-    # 1. Closed Barbute Helm with riveted brow, barred T-visor, leather neck rim, battle scratches
-    helm_uvs = sheet.alloc_box(8, 8, 8)
-    for f in ("up", "south", "east", "west"):
-        sheet.shade_metal_plate(helm_uvs[f], steel, rivets=True)
-        sheet.hline(helm_uvs[f], 1, steel[3])
-        sheet.set_px(helm_uvs[f], 1, 1, steel[0])
-        sheet.set_px(helm_uvs[f], 6, 1, steel[0])
-        sheet.paint_beveled_trim(helm_uvs[f], leather, horizontal=True, pos=7, dark_ends=False)
-    sheet.fill_face(helm_uvs["down"], C_TRANSPARENT)
-    # Scratches & dent highlights on top & sides
-    sheet.set_px(helm_uvs["up"], 2, 2, steel[0])
-    sheet.set_px(helm_uvs["up"], 3, 3, steel[0])
-    sheet.set_px(helm_uvs["east"], 3, 4, steel[0])
-    sheet.set_px(helm_uvs["west"], 4, 3, steel[0])
-    hn = helm_uvs["north"]
-    paint_barred_visor_face(sheet, hn, steel, steel, eye_col=None, eye_em=False)
-    sheet.hline(hn, 2, steel[0], 1, 7)
+    # 1. Closed Helm: matching 16x16 forged-steel faces (front visor, side sockets, back nape-guard, top ridge)
+    helm_north = sheet.alloc_rect(16, 16)
+    paint_goblin_slayer_visor_16x16(sheet, helm_north, steel, dark)
 
-    # Short crimson horsehair plume tail (top mount + rear dangling ponytail)
+    helm_side = sheet.alloc_rect(16, 16)
+    for ry in range(16):
+        for rx in range(16):
+            cx = abs(rx - 7.5)
+            if ry == 15:
+                c = dark[4]
+            elif cx >= 6.2:
+                c = steel[4] if ry >= 11 else steel[3]
+            elif ry <= 1:
+                c = steel[1] if cx < 4.5 else steel[2]
+            elif ry <= 10:
+                c = steel[1] if (cx < 3.5 and ry <= 6) else steel[2]
+            else:
+                c = steel[3]
+            sheet.set_px(helm_side, rx, ry, c)
+    # Continuous brow rim & deep seam + brow rivets
+    sheet.hline(helm_side, 2, steel[0], 1, 15)
+    sheet.hline(helm_side, 3, steel[4], 1, 15)
+    for rx in (3, 8, 12):
+        sheet.set_px(helm_side, rx, 1, steel[0])
+    # Sculpted steel socket collar around 3D temple horn-bolt (rx=5..10, ry=5..9)
+    for ry in range(5, 10):
+        for rx in range(5, 11):
+            if ry in (5, 9) or rx in (5, 10):
+                sheet.set_px(helm_side, rx, ry, steel[0] if ry == 5 else steel[1])
+            else:
+                sheet.set_px(helm_side, rx, ry, steel[4])
+    for rx, ry in ((4, 5), (11, 5), (4, 9), (11, 9)):
+        sheet.set_px(helm_side, rx, ry, steel[0])
+    # Angled cheek-guard plate seam + battle dings + lower soot grime
+    sheet.hline(helm_side, 11, steel[1], 2, 14)
+    sheet.hline(helm_side, 12, steel[4], 2, 14)
+    sheet.set_px(helm_side, 2, 7, steel[4])
+    sheet.set_px(helm_side, 3, 6, steel[0])
+    sheet.set_px(helm_side, 12, 8, steel[4])
+    sheet.set_px(helm_side, 13, 7, steel[0])
+    for rx in (3, 7, 12):
+        sheet.set_px(helm_side, rx, 14, C_SOOT_GRIME)
+
+    helm_south = sheet.alloc_rect(16, 16)
+    for ry in range(16):
+        for rx in range(16):
+            cx = abs(rx - 7.5)
+            if ry == 15:
+                c = dark[4]
+            elif cx >= 6.0:
+                c = steel[4] if ry >= 11 else steel[3]
+            elif ry <= 2:
+                c = steel[1] if cx < 3.5 else steel[2]
+            elif ry <= 10:
+                c = steel[1] if cx < 2.8 and ry <= 7 else steel[2]
+            else:
+                c = steel[3]
+            sheet.set_px(helm_south, rx, ry, c)
+    sheet.hline(helm_south, 2, steel[1], 1, 15)
+    sheet.hline(helm_south, 3, steel[4], 1, 15)
+    # Central riveted cranial spine ridge
+    for ry in range(1, 11):
+        sheet.set_px(helm_south, 7, ry, steel[0] if ry <= 7 else steel[1])
+        sheet.set_px(helm_south, 8, ry, steel[4])
+    for rx, ry in ((5, 5), (10, 5), (5, 9), (10, 9)):
+        sheet.set_px(helm_south, rx, ry, steel[0])
+    # Layered rear nape-guard lames (ry=11..14) + rivets + grime
+    sheet.hline(helm_south, 11, steel[1], 2, 14)
+    sheet.hline(helm_south, 12, steel[4], 2, 14)
+    sheet.hline(helm_south, 13, steel[1], 2, 14)
+    sheet.hline(helm_south, 14, steel[4], 2, 14)
+    for rx, ry in ((3, 11), (12, 11), (3, 13), (12, 13)):
+        sheet.set_px(helm_south, rx, ry, steel[0])
+    for rx in (5, 10):
+        sheet.set_px(helm_south, rx, 14, C_SOOT_GRIME)
+    sheet.set_px(helm_south, 3, 6, steel[4])
+    sheet.set_px(helm_south, 4, 7, steel[0])
+    sheet.set_px(helm_south, 12, 7, steel[4])
+    sheet.set_px(helm_south, 11, 8, steel[0])
+
+    helm_up = sheet.alloc_rect(16, 16)
+    for ry in range(16):
+        for rx in range(16):
+            cx = abs(rx - 7.5)
+            if cx >= 6.0 or ry in (0, 15):
+                c = steel[3]
+            elif cx < 2.0:
+                c = steel[4] if cx < 1.0 else steel[3]
+            else:
+                c = steel[1] if 2.0 <= cx <= 3.5 and 3 <= ry <= 12 else steel[2]
+            sheet.set_px(helm_up, rx, ry, c)
+    # Plume-mount bevel rails + crown seams + rivets + scratches
+    for ry in range(1, 15):
+        sheet.set_px(helm_up, 5, ry, steel[0] if 3 <= ry <= 12 else steel[1])
+        sheet.set_px(helm_up, 10, ry, steel[0] if 3 <= ry <= 12 else steel[1])
+    sheet.hline(helm_up, 3, steel[4], 2, 14)
+    sheet.hline(helm_up, 4, steel[1], 2, 14)
+    sheet.hline(helm_up, 12, steel[4], 2, 14)
+    sheet.hline(helm_up, 11, steel[1], 2, 14)
+    for rx, ry in ((3, 4), (12, 4), (3, 11), (12, 11)):
+        sheet.set_px(helm_up, rx, ry, steel[0])
+    sheet.set_px(helm_up, 3, 7, steel[4])
+    sheet.set_px(helm_up, 4, 8, steel[0])
+    sheet.set_px(helm_up, 12, 6, steel[4])
+    sheet.set_px(helm_up, 11, 7, steel[0])
+
+    helm_down = sheet.alloc_rect(1, 1)
+    sheet.fill_face(helm_down, C_TRANSPARENT)
+    helm_uvs = {
+        "up": helm_up,
+        "down": helm_down,
+        "north": helm_north,
+        "south": helm_south,
+        "east": helm_side,
+        "west": helm_side,
+    }
+
+    # 3D Brow Visor Overhang: forged gunmetal + razor leading bevel
+    visor_uvs = alloc_symmetric_box(sheet, 9, 1, 2)
+    for f in visor_uvs.values():
+        sheet.shade_metal_plate(f, steel, rivets=False)
+    sheet.hline(visor_uvs["north"], 0, steel[0], 1, 8)
+    sheet.fill_face(visor_uvs["down"], steel[4])
+
+    # 2 Side Temple Horn-Bolts (weathered bone + dark iron base ring)
+    horn_uvs = alloc_symmetric_box(sheet, 1, 2, 2)
+    for f in horn_uvs.values():
+        sheet.shade_metal_plate(f, fur_hi, rivets=False)
+    sheet.vline(horn_uvs["north"], 0, steel[4], 0, 2)
+    sheet.set_px(horn_uvs["east"], 0, 0, fur_hi[0])
+    sheet.set_px(horn_uvs["east"], 1, 1, fur_hi[2])
+
+    # Longer 2-segment ragged crimson horsehair plume
     plume_top_uvs = alloc_symmetric_box(sheet, 2, 2, 5)
     for f in plume_top_uvs.values():
-        sheet.shade_cloth_panel(f, RAMP_CRIMSON, folds=False, ao_top=False, ao_bottom=True)
-    sheet.paint_beveled_trim(plume_top_uvs["up"], brass, horizontal=False, pos=0)
-    plume_tail_uvs = alloc_symmetric_box(sheet, 2, 3, 2)
-    for f in plume_tail_uvs.values():
-        sheet.shade_cloth_panel(f, RAMP_CRIMSON, folds=True, ao_top=True, ao_bottom=True)
+        sheet.shade_cloth_panel(f, crimson, folds=False, ao_top=False, ao_bottom=True)
+    sheet.paint_beveled_trim(plume_top_uvs["up"], steel, horizontal=False, pos=0)
+    plume_mid_uvs = alloc_symmetric_box(sheet, 2, 4, 2)
+    for f in plume_mid_uvs.values():
+        sheet.shade_cloth_panel(f, crimson, folds=True, ao_top=True, ao_bottom=True)
+    plume_tip_uvs = alloc_symmetric_box(sheet, 2, 4, 1)
+    for f in plume_tip_uvs.values():
+        sheet.shade_cloth_panel(f, crimson, folds=True, ao_top=False, ao_bottom=True)
+    sheet.set_px(plume_tip_uvs["north"], 0, 3, C_TRANSPARENT)
 
-    # 2. Chest: weathered steel breastplate layered over dark chainmail + diagonal leather baldric + belt & pouches
-    body_uvs = sheet.alloc_box(8, 12, 4)
-    for f in ("north", "south", "east", "west"):
-        paint_chainmail(sheet, body_uvs[f], steel)
-    sheet.fill_face(body_uvs["up"], steel[4])
-    sheet.fill_face(body_uvs["down"], C_TRANSPARENT)
+    # 2. Chest: Black Undersuit + 16x24 Forged Gunmetal Cuirass + 8x24 Sides + Ash Fur Collar
+    dark_cap = sheet.alloc_rect(1, 1)
+    sheet.fill_face(dark_cap, dark[4])
 
-    # Raised steel breastplate & backplate (rows 1..7)
-    for f in ("north", "south"):
-        r = body_uvs[f]
-        for ry in range(1, 7):
-            for rx in range(1, 7):
-                if rx in (1, 6):
-                    c = steel[3]
-                elif ry in (1, 2) and rx in (2, 3):
-                    c = steel[1]
-                elif ry == 6:
+    # High-res 16x24 Front Cuirass: black undersuit, forged-steel chestplate, bevelled V-abs, X-buckle belt
+    fn = sheet.alloc_rect(16, 24)
+    sheet.shade_cloth_panel(fn, dark, folds=True, ao_top=True, ao_bottom=True)
+    # Upper forged gunmetal chestplate (ry=2..8) with V-neck cutout & anisotropic metallic sheen
+    for ry in range(2, 9):
+        for rx in range(2, 14):
+            if ry == 2 and 6 <= rx <= 9:
+                continue
+            cx = abs(rx - 7.5)
+            if ry == 2:
+                c = steel[0] if cx >= 2.5 else steel[1]
+            elif ry == 8:
+                c = C_SOOT_GRIME if cx < 3.5 else steel[4]
+            elif rx in (2, 13):
+                c = steel[4]
+            elif rx in (7, 8):
+                c = steel[4] if ry >= 4 else steel[3]
+            elif 3 <= ry <= 4 and 2.5 <= cx <= 4.2:
+                c = steel[1]
+            elif ry == 3 and rx in (4, 11):
+                c = steel[0]
+            elif ry in (5, 6) and cx < 4.5:
+                c = steel[2]
+            else:
+                c = steel[3]
+            sheet.set_px(fn, rx, ry, c)
+    # Corner rivets & paired dark+bright battle scratches
+    for rx, ry in ((3, 3), (12, 3), (3, 7), (12, 7)):
+        sheet.set_px(fn, rx, ry, steel[0])
+    sheet.set_px(fn, 5, 5, steel[4])
+    sheet.set_px(fn, 6, 5, steel[0])
+    sheet.set_px(fn, 10, 6, steel[4])
+    sheet.set_px(fn, 11, 7, steel[0])
+    # Segmented lower abdominal V-plates (ry=9..13) with top specular lip & dark seam
+    for ry, (x0, x1) in ((9, (4, 12)), (10, (4, 12)), (11, (5, 11)), (12, (5, 11)), (13, (6, 10))):
+        for rx in range(x0, x1):
+            if ry in (10, 12):
+                sheet.set_px(fn, rx, ry, steel[4])
+            elif rx in (x0, x1 - 1):
+                sheet.set_px(fn, rx, ry, steel[3])
+            elif ry in (9, 11) and rx in (7, 8):
+                sheet.set_px(fn, rx, ry, steel[0])
+            elif ry in (9, 11):
+                sheet.set_px(fn, rx, ry, steel[1])
+            else:
+                sheet.set_px(fn, rx, ry, steel[2])
+    # Stitched brown leather waist straps + throwing knife hilts
+    for ry in (9, 10, 12, 13):
+        for rx in (0, 1, 2, 13, 14, 15):
+            sheet.set_px(fn, rx, ry, leather[1 if ry in (9, 12) else 3])
+        sheet.set_px(fn, 1, ry, steel[1] if ry in (9, 12) else leather[4])
+        sheet.set_px(fn, 14, ry, steel[1] if ry in (9, 12) else leather[4])
+    for rx, ry in ((4, 13), (4, 14), (11, 13), (11, 14)):
+        sheet.set_px(fn, rx, ry, steel[0] if ry == 13 else dark[0])
+    # Leather belt (ry=16..19) + bevelled forged-steel X-buckle + detailed pouches
+    for ry in range(16, 20):
+        sheet.hline(fn, ry, leather[1 if ry == 16 else (4 if ry == 19 else 2)])
+    for ry in range(16, 20):
+        for rx in range(6, 10):
+            sheet.set_px(fn, rx, ry, dark[4])
+    for rx, ry in ((6, 16), (9, 16), (7, 17), (8, 17), (7, 18), (8, 18), (6, 19), (9, 19)):
+        sheet.set_px(fn, rx, ry, steel[0 if ry == 17 else (1 if ry <= 18 else 2)])
+    for rx in (1, 2, 3, 12, 13, 14):
+        for ry in range(17, 21):
+            sheet.set_px(fn, rx, ry, leather[0 if ry == 17 else (4 if ry == 20 else 2)])
+    sheet.set_px(fn, 2, 18, brass[0])
+    sheet.set_px(fn, 13, 18, brass[0])
+
+    # 8x24 Torso Sides: charcoal undersuit, steel plate side bevels, thin straps & sculpted hip pouch
+    body_side = sheet.alloc_rect(8, 24)
+    sheet.shade_cloth_panel(body_side, dark, folds=True, ao_top=True, ao_bottom=True)
+    for ry in range(2, 9):
+        sheet.set_px(body_side, 0, ry, steel[3 if ry <= 6 else 4])
+        sheet.set_px(body_side, 7, ry, steel[3 if ry <= 6 else 4])
+    sheet.set_px(body_side, 0, 3, steel[0])
+    sheet.set_px(body_side, 7, 3, steel[1])
+    for ry in (9, 10, 12, 13):
+        sheet.hline(body_side, ry, leather[1 if ry in (9, 12) else 3])
+        sheet.set_px(body_side, 3, ry, steel[1] if ry in (9, 12) else dark[4])
+        sheet.set_px(body_side, 4, ry, steel[2] if ry in (9, 12) else dark[4])
+    for ry in range(16, 20):
+        sheet.hline(body_side, ry, leather[1 if ry == 16 else (4 if ry == 19 else 2)])
+    for ry in range(17, 22):
+        for rx in range(2, 6):
+            sheet.set_px(body_side, rx, ry, leather[0 if ry == 17 else (4 if ry == 21 else 2)])
+    sheet.set_px(body_side, 3, 19, brass[0])
+    sheet.set_px(body_side, 4, 19, brass[1])
+
+    # Backplate (forged gunmetal + spine ridge + corner rivets + grime) + belt
+    fs = sheet.alloc_rect(8, 12)
+    sheet.shade_cloth_panel(fs, dark, folds=True, ao_top=True, ao_bottom=True)
+    for ry in range(1, 7):
+        for rx in range(1, 7):
+            if rx in (1, 6) or ry == 6:
+                c = steel[3 if ry < 6 else 4]
+            elif rx in (2, 5) and ry in (2, 3):
+                c = steel[1]
+            else:
+                c = steel[2]
+            sheet.set_px(fs, rx, ry, c)
+    sheet.vline(fs, 3, steel[0], 1, 5)
+    sheet.vline(fs, 4, steel[4], 1, 6)
+    sheet.set_px(fs, 1, 1, steel[0])
+    sheet.set_px(fs, 6, 1, steel[0])
+    sheet.set_px(fs, 2, 5, C_SOOT_GRIME)
+    sheet.set_px(fs, 5, 5, steel[4])
+    sheet.hline(fs, 8, leather[1])
+    sheet.hline(fs, 9, leather[3])
+    body_uvs = {"up": dark_cap, "down": helm_down, "north": fn, "south": fs, "east": body_side, "west": body_side}
+
+    # Muted Ash-Grey Fur Collar (shaggy tuft shading + dark root AO + open throat notch)
+    collar_fb = sheet.alloc_rect(10, 3)
+    collar_side = sheet.alloc_rect(6, 3)
+    collar_north = sheet.alloc_rect(10, 3)
+    for r in (collar_fb, collar_side, collar_north):
+        w_r = r[2]
+        for ry in range(3):
+            for rx in range(w_r):
+                if ry == 2 and (rx + ry) % 2 == 0:
+                    sheet.set_px(r, rx, ry, C_TRANSPARENT)
+                elif ry == 0:
+                    sheet.set_px(r, rx, ry, fur_hi[3 if rx % 3 == 0 else 2])
+                elif ry == 1:
+                    sheet.set_px(r, rx, ry, fur_hi[0 if (rx + 1) % 4 == 0 else (1 if rx % 2 == 0 else 2)])
+                else:
+                    sheet.set_px(r, rx, ry, fur_hi[1 if rx % 3 == 1 else 2])
+    for rx in range(3, 7):
+        for ry in range(3):
+            sheet.set_px(collar_north, rx, ry, C_TRANSPARENT)
+    collar_uvs = {"up": helm_down, "down": helm_down, "north": collar_north, "south": collar_fb, "east": collar_side, "west": collar_side}
+
+    # 3. Arms: 8x24 High-Res Sleeves, Bicep Strap & 3-Lame Steel Vambraces + 8x8 Forged Pauldrons
+    arm_fb = sheet.alloc_rect(8, 24)
+    arm_side = sheet.alloc_rect(8, 24)
+    for is_side, r in ((False, arm_fb), (True, arm_side)):
+        sheet.shade_cloth_panel(r, dark, folds=True, ao_top=True, ao_bottom=True)
+        # Crisp thin leather bicep strap + neat 1x2 buckle
+        sheet.hline(r, 8, leather[1])
+        sheet.hline(r, 9, leather[3])
+        sheet.set_px(r, 3, 8, steel[0])
+        sheet.set_px(r, 3, 9, steel[2])
+        # 3-lame overlapping forged-steel forearm vambrace (ry=14..21)
+        for ry in range(14, 22):
+            if ry in (16, 19, 21):
+                sheet.hline(r, ry, steel[4])
+                continue
+            is_lip = ry in (14, 17, 20)
+            for rx in range(8):
+                if rx in (0, 7):
                     c = steel[4]
+                elif rx in (1, 6):
+                    c = steel[3]
+                elif rx in (2, 3) and is_lip:
+                    c = steel[0]
+                elif rx in (2, 3, 4):
+                    c = steel[1 if is_lip or rx == 3 else 2]
                 else:
                     c = steel[2]
                 sheet.set_px(r, rx, ry, c)
-        sheet.vline(r, 3, steel[0], 2, 6)
-        sheet.vline(r, 4, steel[2], 2, 6)
-        # Shoulder/chest rivets
-        sheet.set_px(r, 1, 1, steel[0])
-        sheet.set_px(r, 6, 1, steel[0])
+        if is_side:
+            for ry in (16, 19):
+                sheet.set_px(r, 0, ry, leather[2])
+                sheet.set_px(r, 7, ry, leather[2])
+            sheet.set_px(r, 4, 18, steel[0])
+            sheet.set_px(r, 5, 17, steel[4])
+        # Dark leather combat gloves (ry=22..23)
+        sheet.hline(r, 22, dark[3])
+        sheet.hline(r, 23, dark[4])
+        if not is_side:
+            sheet.set_px(r, 2, 22, steel[3])
+            sheet.set_px(r, 5, 22, steel[3])
+    arm_uvs = {"up": dark_cap, "down": dark_cap, "north": arm_fb, "south": arm_fb, "east": arm_side, "west": arm_side}
 
-    # Diagonal brown leather baldric strap across front & back + brass buckle
-    fn, fs = body_uvs["north"], body_uvs["south"]
-    for ry in range(0, 8):
-        fx = min(6, 1 + ry * 5 // 7)
-        sheet.set_px(fn, fx, ry, leather[1 if ry % 2 == 0 else 2])
-        if fx + 1 <= 6:
-            sheet.set_px(fn, fx + 1, ry, leather[3])
-        bx = max(1, 6 - ry * 5 // 7)
-        sheet.set_px(fs, bx, ry, leather[2])
-        if bx - 1 >= 1:
-            sheet.set_px(fs, bx - 1, ry, leather[3])
-    sheet.set_px(fn, 4, 3, brass[1])  # baldric chest clasp
-
-    # Double leather belt (rows 8..10) + brass center buckle + 2 side pouches
-    for f in ("north", "south", "east", "west"):
-        r = body_uvs[f]
-        sheet.paint_beveled_trim(r, leather, horizontal=True, pos=8, dark_ends=False)
-        sheet.hline(r, 9, leather[3])
-        sheet.hline(r, 10, leather[4])
-    sheet.set_px(fn, 3, 8, brass[0])
-    sheet.set_px(fn, 4, 8, brass[1])
-    sheet.set_px(fn, 3, 9, brass[2])
-    sheet.set_px(fn, 4, 9, brass[3])
-    for f in ("east", "west"):
-        r = body_uvs[f]
-        for ry in (8, 9, 10):
-            sheet.set_px(r, 1, ry, leather[1 if ry == 8 else 2])
-            sheet.set_px(r, 2, ry, leather[2 if ry == 8 else 3])
-        sheet.set_px(r, 1, 9, brass[1])  # pouch clasp stud
-
-    # Fur & leather collar around shoulders/neck
-    collar_fb = sheet.alloc_rect(9, 2)
-    collar_side = sheet.alloc_rect(5, 2)
-    collar_cap = sheet.alloc_rect(9, 5)
-    sheet.fill_face(collar_cap, C_TRANSPARENT)
-    sheet.shade_cloth_panel(collar_fb, RAMP_FUR, folds=True, ao_top=False, ao_bottom=True)
-    sheet.shade_cloth_panel(collar_side, RAMP_FUR, folds=True, ao_top=False, ao_bottom=True)
-    collar_north = sheet.alloc_rect(9, 2)
-    sheet.shade_cloth_panel(collar_north, RAMP_FUR, folds=True, ao_top=False, ao_bottom=True)
-    for rx in range(2, 7):
-        sheet.set_px(collar_north, rx, 0, C_TRANSPARENT)
-        sheet.set_px(collar_north, rx, 1, C_TRANSPARENT)
-    collar_uvs = {"up": collar_cap, "down": collar_cap, "north": collar_north, "south": collar_fb, "east": collar_side, "west": collar_side}
-
-    # Segmented steel tassets & belt skirts over chainmail (coat_uvs 8x13x4)
-    coat_uvs = sheet.alloc_box(8, 13, 4)
-    for f in ("north", "south", "east", "west"):
-        paint_chainmail(sheet, coat_uvs[f], steel)
-    sheet.fill_face(coat_uvs["up"], C_TRANSPARENT)
-    sheet.fill_face(coat_uvs["down"], C_TRANSPARENT)
-    cn = coat_uvs["north"]
-    for ry in range(13):
+    # 8x8 2-tier forged-steel pauldrons (cylindrical gradient, rivets, overlap seam, soot grime)
+    sh_side = sheet.alloc_rect(8, 8)
+    for ry in range(8):
         for rx in range(8):
-            if ry <= 8 or (ry >= 9 and 2 <= rx <= 5):
-                sheet.set_px(cn, rx, ry, C_TRANSPARENT)
-    for side_cols in ((0, 1), (6, 7)):
-        for rx in side_cols:
-            sheet.set_px(cn, rx, 9, leather[2])
-            sheet.set_px(cn, rx, 10, steel[1])
-            sheet.set_px(cn, rx, 11, leather[3])
-            sheet.set_px(cn, rx, 12, steel[2])
-    cs = coat_uvs["south"]
-    for ry in range(0, 8):
-        for rx in range(8):
-            sheet.set_px(cs, rx, ry, C_TRANSPARENT)
-    for ry in (9, 11):
-        sheet.hline(cs, ry, steel[2])
-        sheet.hline(coat_uvs["east"], ry, steel[2])
-        sheet.hline(coat_uvs["west"], ry, steel[2])
-    for ry in (8, 10):
-        sheet.hline(cs, ry, leather[3])
-        sheet.hline(coat_uvs["east"], ry, leather[3])
-        sheet.hline(coat_uvs["west"], ry, leather[3])
+            if ry == 4:
+                c = steel[4]
+            elif ry == 7:
+                c = dark[4]
+            elif rx in (0, 7):
+                c = steel[4] if ry >= 5 else steel[3]
+            elif ry == 0:
+                c = steel[0] if 2 <= rx <= 5 else steel[1]
+            elif ry in (1, 2):
+                c = steel[1] if 2 <= rx <= 4 else steel[2]
+            elif ry == 3:
+                c = steel[2] if 1 <= rx <= 6 else steel[3]
+            elif ry == 5:
+                c = steel[1] if 2 <= rx <= 5 else steel[2]
+            else:
+                c = C_SOOT_GRIME if rx in (2, 5) else steel[3]
+            sheet.set_px(sh_side, rx, ry, c)
+    for rx, ry in ((1, 1), (6, 1), (1, 5), (6, 5)):
+        sheet.set_px(sh_side, rx, ry, steel[0])
+    sh_side_scratch = ((2, 3, steel[4]), (3, 2, steel[0]))
+    for sx, sy, sc in sh_side_scratch:
+        sheet.set_px(sh_side, sx, sy, sc)
 
-    # 3. Arms: chainmail sleeves + steel rerebrace + strapped steel gauntlets
-    arm_uvs = sheet.alloc_box(4, 12, 4)
-    for f in ("north", "south", "east", "west"):
-        r = arm_uvs[f]
-        paint_chainmail(sheet, r, steel)
+    sh_up = sheet.alloc_rect(8, 8)
+    for ry in range(8):
+        for rx in range(8):
+            if rx in (0, 7) or ry in (0, 7):
+                c = steel[3]
+            elif 2 <= rx <= 5 and 2 <= ry <= 4:
+                c = steel[1]
+            else:
+                c = steel[2]
+            sheet.set_px(sh_up, rx, ry, c)
+    sheet.set_px(sh_up, 1, 1, steel[0])
+    sheet.set_px(sh_up, 6, 1, steel[0])
+    sheet.set_px(sh_up, 2, 5, steel[4])
+    sheet.set_px(sh_up, 3, 6, steel[0])
+    sh_uvs = {"up": sh_up, "down": sh_up, "north": sh_side, "south": sh_side, "east": sh_side, "west": sh_side}
+
+    # 4. Legs: High-res 8x24 Front & Side Faces + 4x12 Back
+    ln = sheet.alloc_rect(8, 24)
+    sheet.shade_cloth_panel(ln, dark, folds=True, ao_top=True, ao_bottom=True)
+    # 2 V-shaped thigh chevron lames (ry=2..3 and ry=5..6)
+    for base_y in (2, 5):
+        for rx in range(1, 7):
+            cx = abs(rx - 3.5)
+            y_off = 1 if cx < 1.5 else 0
+            sheet.set_px(ln, rx, base_y + y_off, steel[0 if cx < 1.0 else (1 if cx < 2.0 else 3)])
+            sheet.set_px(ln, rx, base_y + y_off + 1, steel[4])
+    # Faceted diamond knee poleyn (ry=8..13)
+    for ry, (x0, x1) in ((8, (2, 6)), (9, (1, 7)), (10, (1, 7)), (11, (1, 7)), (12, (2, 6)), (13, (2, 6))):
+        for rx in range(x0, x1):
+            if ry in (8, 13) or rx in (x0, x1 - 1):
+                c = steel[4] if ry == 13 else steel[3]
+            elif rx == 3:
+                c = steel[0] if ry in (9, 10) else steel[1]
+            elif rx == 4:
+                c = steel[1] if ry in (9, 10) else steel[2]
+            else:
+                c = steel[2]
+            sheet.set_px(ln, rx, ry, c)
+    sheet.set_px(ln, 3, 12, C_SOOT_GRIME)
+    # Tall anatomical shin greave (ry=14..23) with sharp center ridge & scuffing
+    for ry in range(14, 24):
+        for rx in range(1, 7):
+            if rx in (1, 6):
+                c = steel[4]
+            elif rx == 3:
+                c = steel[0 if ry <= 19 else 1]
+            elif rx == 4:
+                c = steel[1 if ry <= 19 else 2]
+            else:
+                c = steel[3 if ry >= 21 else 2]
+            sheet.set_px(ln, rx, ry, c)
+    sheet.set_px(ln, 2, 17, steel[4])
+    sheet.set_px(ln, 3, 18, steel[0])
+    sheet.set_px(ln, 2, 22, C_SOOT_GRIME)
+    sheet.set_px(ln, 5, 22, C_SOOT_GRIME)
+
+    # 8x24 Leg Sides: matching thigh chevron wraps, curved knee-wing + straps, tapered shin greaves
+    leg_side = sheet.alloc_rect(8, 24)
+    sheet.shade_cloth_panel(leg_side, dark, folds=True, ao_top=True, ao_bottom=True)
+    for base_y in (2, 5):
+        for rx in range(1, 7):
+            sheet.set_px(leg_side, rx, base_y, steel[1 if 2 <= rx <= 5 else 3])
+            sheet.set_px(leg_side, rx, base_y + 1, steel[4])
+    # Curved side knee-wing (rx=2..5, ry=9..12) + thin leather knee straps
+    for ry in (10, 11):
+        for rx in (0, 1, 6, 7):
+            sheet.set_px(leg_side, rx, ry, leather[2 if ry == 10 else 3])
+    for ry in range(9, 13):
+        for rx in range(2, 6):
+            sheet.set_px(leg_side, rx, ry, steel[1 if ry == 9 else (4 if ry == 12 else 2)])
+    sheet.set_px(leg_side, 3, 10, steel[0])
+    # Tapered shin greave side wrap (ry=14..23) + thin rear straps & buckles
+    for ry in range(14, 24):
+        for rx in range(1, 7):
+            if rx in (1, 6):
+                c = steel[4]
+            elif rx in (3, 4) and ry <= 20:
+                c = steel[2]
+            else:
+                c = steel[3]
+            sheet.set_px(leg_side, rx, ry, c)
+    for ry in (17, 21):
+        sheet.set_px(leg_side, 0, ry, leather[2])
+        sheet.set_px(leg_side, 7, ry, leather[2])
+        sheet.set_px(leg_side, 1, ry, steel[1])
+        sheet.set_px(leg_side, 6, ry, steel[1])
+    sheet.set_px(leg_side, 3, 22, C_SOOT_GRIME)
+
+    leg_south = sheet.alloc_rect(4, 12)
+    sheet.shade_cloth_panel(leg_south, dark, folds=True, ao_top=True, ao_bottom=True)
+    sheet.hline(leg_south, 5, leather[2])
+    sheet.set_px(leg_south, 1, 5, steel[1])
+    sheet.hline(leg_south, 9, leather[3])
+    sheet.set_px(leg_south, 2, 9, steel[1])
+    leg_uvs = {"up": dark_cap, "down": dark_cap, "north": ln, "south": leg_south, "east": leg_side, "west": leg_side}
+
+    # 5. 8x10 High-Res Sabatons (Steel Ankle Guard + Thin Strap/Buckle + Scuffed Steel Toe Cap)
+    boot_north = sheet.alloc_rect(8, 10)
+    boot_side = sheet.alloc_rect(8, 10)
+    for is_side, r in ((False, boot_north), (True, boot_side)):
+        sheet.shade_cloth_panel(r, dark, folds=False, ao_top=False, ao_bottom=True)
+        for ry in range(0, 4):
+            if ry == 3:
+                sheet.hline(r, ry, steel[4])
+                continue
+            for rx in range(8):
+                if rx in (0, 7):
+                    c = steel[4]
+                elif not is_side and rx in (3, 4):
+                    c = steel[0 if ry == 0 else 1]
+                elif is_side and ry == 0 and 2 <= rx <= 5:
+                    c = steel[1]
+                else:
+                    c = steel[2 if ry <= 1 else 3]
+                sheet.set_px(r, rx, ry, c)
+        # Thin leather ankle strap (ry=4..5) with tiny buckle on sides
         sheet.hline(r, 4, leather[2])
-        sheet.hline(r, 5, steel[1])
-        sheet.hline(r, 6, leather[3])
-        for ry in range(7, 12):
-            sheet.hline(r, ry, steel[1 if ry == 8 else (4 if ry == 11 else 2)])
-        sheet.set_px(r, 1, 9, steel[0])
-        sheet.set_px(r, 2, 9, steel[0])
-    sheet.fill_face(arm_uvs["up"], steel[4])
-    sheet.fill_face(arm_uvs["down"], steel[4])
+        sheet.hline(r, 5, leather[3])
+        if is_side:
+            sheet.set_px(r, 3, 4, steel[0])
+            sheet.set_px(r, 3, 5, steel[2])
+        # Boot vamp (ry=6..8) + steel toe cap on front + heavy sole (ry=9)
+        for ry in range(6, 9):
+            if not is_side:
+                for rx in range(1, 7):
+                    c = steel[0] if (rx in (3, 4) and ry == 6) else (steel[1] if rx in (3, 4) else (steel[3] if rx in (1, 6) else steel[2]))
+                    sheet.set_px(r, rx, ry, c)
+            else:
+                sheet.hline(r, ry, dark[3 if ry == 6 else 4])
+        sheet.hline(r, 9, dark[4])
+        sheet.set_px(r, 2, 9, C_SOOT_GRIME)
+        sheet.set_px(r, 5, 9, C_SOOT_GRIME)
 
-    # Asymmetric worn pauldrons (Left taller shield pauldron vs Right compact pauldron)
-    sh_l_uvs = sheet.alloc_box(4, 4, 4)
-    for f in sh_l_uvs.values():
-        sheet.shade_metal_plate(f, steel, rivets=True)
-    for f in ("north", "south", "east", "west"):
-        sheet.hline(sh_l_uvs[f], 2, leather[2])
-        sheet.hline(sh_l_uvs[f], 3, steel[1])
-    sheet.border_rect(sh_l_uvs["up"], steel[0])
-
-    sh_r_uvs = alloc_symmetric_box(sheet, 4, 3, 4)
-    for f in sh_r_uvs.values():
-        sheet.shade_metal_plate(f, steel, rivets=True)
-    sheet.hline(sh_r_uvs["north"], 2, leather[2])
-    sheet.border_rect(sh_r_uvs["up"], steel[0])
-
-    # 4. Legs: chainmail/leather trousers + riveted steel poleyn knee-guards
-    leg_uvs = sheet.alloc_box(4, 12, 4)
-    for f in ("north", "south", "east", "west"):
-        r = leg_uvs[f]
-        paint_chainmail(sheet, r, steel)
-        if f != "south":
-            for ry in range(4, 7):
-                sheet.hline(r, ry, steel[1 if ry == 5 else 2])
-            sheet.set_px(r, 1, 5, steel[0])
-        else:
-            sheet.hline(r, 5, leather[3])  # leather knee strap behind leg
-        sheet.hline(r, 2, leather[3])
-    sheet.fill_face(leg_uvs["up"], steel[4])
-    sheet.fill_face(leg_uvs["down"], steel[4])
-
-    # 5. Iron sabatons with leather ankle straps
-    boot_uvs = sheet.alloc_box(4, 5, 4)
-    sheet.fill_face(boot_uvs["up"], steel[4])
-    sheet.fill_face(boot_uvs["down"], steel[4])
-    for f in ("north", "south", "east", "west"):
-        r = boot_uvs[f]
-        sheet.shade_metal_plate(r, steel, rivets=True)
-        sheet.hline(r, 0, steel[1])
-        sheet.hline(r, 1, leather[2])
-        sheet.hline(r, 3, steel[0] if f == "north" else steel[2])
-        sheet.hline(r, 4, steel[4])
+    boot_south = sheet.alloc_rect(4, 5)
+    sheet.shade_cloth_panel(boot_south, dark, folds=False, ao_top=False, ao_bottom=True)
+    sheet.hline(boot_south, 1, leather[2])
+    sheet.hline(boot_south, 4, dark[4])
+    boot_uvs = {"up": dark_cap, "down": dark_cap, "north": boot_north, "south": boot_south, "east": boot_side, "west": boot_side}
 
     waist_uvs = alloc_symmetric_box(sheet, 8, 5, 4)
-    paint_chainmail(sheet, waist_uvs["north"], steel)
-    paint_chainmail(sheet, waist_uvs["east"], steel)
+    sheet.shade_cloth_panel(waist_uvs["north"], dark, folds=True, ao_top=True, ao_bottom=True)
+    sheet.shade_cloth_panel(waist_uvs["east"], dark, folds=True, ao_top=True, ao_bottom=True)
     sheet.fill_face(waist_uvs["up"], C_TRANSPARENT)
     sheet.hline(waist_uvs["north"], 0, leather[2])
     sheet.hline(waist_uvs["east"], 0, leather[2])
@@ -567,14 +943,17 @@ def build_goblin_slayer_model():
         {"name": "bipedHead", "pivot": [0, 24, 0]},
         {"name": "armorHead", "parent": "bipedHead", "pivot": [0, 24, 0], "cubes": [
             make_geo_cube([-4, 24, -4], [8, 8, 8], helm_uvs, inflate=0.60),
-            make_geo_cube([-1, 32.2, -1.5], [2, 1.4, 5.5], plume_top_uvs),
-            make_geo_cube([-1, 29.4, 3.8], [2, 3.2, 1.5], plume_tail_uvs),
+            make_geo_cube([-4.4, 30.2, -5.6], [8.8, 1.4, 2.2], visor_uvs, rotation=[14, 0, 0], pivot=[0, 31.2, -4.4]),
+            make_geo_cube([-5.5, 27.6, -1.2], [1.2, 1.6, 1.6], horn_uvs),
+            make_geo_cube([4.3, 27.6, -1.2], [1.2, 1.6, 1.6], horn_uvs),
+            make_geo_cube([-1.0, 32.0, -1.0], [2.0, 1.6, 5.2], plume_top_uvs),
+            make_geo_cube([-1.2, 28.0, 4.0], [2.4, 4.4, 1.8], plume_mid_uvs, rotation=[18, 0, 0], pivot=[0, 32.2, 4.2]),
+            make_geo_cube([-1.0, 24.4, 5.1], [2.0, 3.8, 1.2], plume_tip_uvs, rotation=[26, 0, 0], pivot=[0, 28.2, 5.2]),
         ]},
         {"name": "bipedBody", "pivot": [0, 24, 0]},
         {"name": "armorBody", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [
             make_geo_cube([-4, 12, -2], [8, 12, 4], body_uvs, inflate=0.56),
-            make_geo_cube([-4, 10.5, -2], [8, 13.5, 4], coat_uvs, inflate=0.72),
-            make_geo_cube([-4.4, 22.8, -2.4], [8.8, 1.8, 4.8], collar_uvs, inflate=0.25),
+            make_geo_cube([-4.9, 22.4, -2.9], [9.8, 2.4, 5.8], collar_uvs, inflate=0.25),
         ]},
         {"name": "armorLeggingTorsoLayer", "parent": "bipedBody", "pivot": [0, 24, 0], "cubes": [
             make_geo_cube([-4, 12, -2], [8, 5, 4], waist_uvs, inflate=0.40),
@@ -582,12 +961,12 @@ def build_goblin_slayer_model():
         {"name": "bipedRightArm", "pivot": [-5, 22, 0]},
         {"name": "armorRightArm", "parent": "bipedRightArm", "pivot": [-5, 22, 0], "cubes": [
             make_geo_cube([-8, 12, -2], [4, 12, 4], arm_uvs, inflate=0.42),
-            make_geo_cube([-8.3, 21.0, -2], [4, 3.5, 4], sh_r_uvs, inflate=0.52),
+            make_geo_cube([-8.4, 20.6, -2.1], [4.2, 3.8, 4.2], sh_uvs, inflate=0.52),
         ]},
         {"name": "bipedLeftArm", "pivot": [5, 22, 0]},
         {"name": "armorLeftArm", "parent": "bipedLeftArm", "pivot": [5, 22, 0], "cubes": [
             make_geo_cube([4, 12, -2], [4, 12, 4], arm_uvs, inflate=0.42),
-            make_geo_cube([4.3, 20.4, -2], [4, 4.5, 4], sh_l_uvs, inflate=0.60),
+            make_geo_cube([4.2, 20.6, -2.1], [4.2, 3.8, 4.2], sh_uvs, inflate=0.52),
         ]},
         {"name": "bipedLeftLeg", "pivot": [2, 12, 0]},
         {"name": "armorLeftLeg", "parent": "bipedLeftLeg", "pivot": [2, 12, 0], "cubes": [
@@ -700,9 +1079,35 @@ def build_tank_model(tier_stage: int):
     sheet.set_px(fn, 7, 9, crimson[1])
 
     sheet.paint_beveled_trim(fs, gold, horizontal=True, pos=0, start=1, end=7)
-    for ry in range(1, 7):
-        sheet.set_px(fs, 2, ry, gold[0])
-        sheet.set_px(fs, 5, ry, gold[0])
+    if is_t2:
+        # Sculpted golden back cuirass: shoulder blades, central spine seam, rivets, crimson blood-drop accent
+        for rx in (1, 2, 5, 6):
+            sheet.set_px(fs, rx, 1, gold[0])
+            sheet.set_px(fs, rx, 2, gold[1])
+            sheet.set_px(fs, rx, 3, gold[2])
+            sheet.set_px(fs, rx, 4, gold[3])
+        sheet.set_px(fs, 3, 1, gold[3])
+        sheet.set_px(fs, 4, 1, gold[4])
+        sheet.set_px(fs, 3, 2, crimson[1])
+        sheet.set_px(fs, 4, 2, crimson[2])
+        sheet.set_px(fs, 3, 3, crimson[0])
+        sheet.set_px(fs, 4, 3, crimson[1])
+        sheet.set_px(fs, 3, 4, crimson[2])
+        sheet.set_px(fs, 4, 4, crimson[3])
+        for ry in (5, 6, 7):
+            sheet.set_px(fs, 3, ry, gold[3])
+            sheet.set_px(fs, 4, ry, gold[4])
+        for rx in (2, 5):
+            sheet.set_px(fs, rx, 5, gold[0])
+            sheet.set_px(fs, rx, 6, gold[1])
+        for rx in (1, 6):
+            sheet.set_px(fs, rx, 5, gold[2])
+            sheet.set_px(fs, rx, 6, gold[2])
+        sheet.hline(fs, 7, gold[4], 1, 7)
+    else:
+        for ry in range(1, 7):
+            sheet.set_px(fs, 2, ry, gold[0])
+            sheet.set_px(fs, 5, ry, gold[0])
 
     # Rich Pleated Crimson Tabard Banner (dedicated 3D angled panels so it never clips into walking legs)
     tabard_uvs = alloc_symmetric_box(sheet, 4, 7, 1)
@@ -876,35 +1281,6 @@ def build_tank_model(tier_stage: int):
         right_arm_cubes.append(make_geo_cube([-9.0, 23.0, -2.5], [4.8, 2.2, 5.0], flange_r_uvs))
         left_arm_cubes.append(make_geo_cube([4.2, 23.0, -2.5], [4.8, 2.2, 5.0], flange_l_uvs))
 
-        # Commander Dante Jump-Pack: Twin Golden Thrusters + Parchment Core + Tall Upright White Wing Vanes
-        pod_uvs = alloc_symmetric_box(sheet, 3, 7, 3)
-        for f in pod_uvs.values():
-            sheet.shade_metal_plate(f, gold, rivets=True)
-        sheet.paint_beveled_trim(pod_uvs["up"], black, horizontal=True, pos=0)
-        sheet.hline(pod_uvs["north"], 0, crimson[1], 1, 2)
-        sheet.hline(pod_uvs["north"], 6, black[4])
-        sheet.set_px(pod_uvs["north"], 1, 6, C_SOLAR_HI, emissive=True)
-
-        core_uvs = alloc_symmetric_box(sheet, 4, 6, 2)
-        for f in core_uvs.values():
-            sheet.shade_metal_plate(f, gold, rivets=True)
-        sheet.hline(core_uvs["north"], 1, ivory[0])
-        sheet.hline(core_uvs["north"], 2, ivory[1])
-
-        vane_uvs = alloc_symmetric_box(sheet, 2, 7, 1)
-        for f in vane_uvs.values():
-            sheet.shade_metal_plate(f, ivory, rivets=False)
-        sheet.vline(vane_uvs["north"], 0, gold[1])
-        sheet.set_px(vane_uvs["north"], 1, 0, C_SOLAR_HI, emissive=True)
-
-        body_cubes.extend([
-            make_geo_cube([-5.0, 14.5, 2.3], [3.2, 7.5, 2.6], pod_uvs),
-            make_geo_cube([1.8, 14.5, 2.3], [3.2, 7.5, 2.6], pod_uvs),
-            make_geo_cube([-2.2, 16.0, 2.2], [4.4, 6.0, 2.0], core_uvs),
-            make_geo_cube([-4.6, 22.0, 3.0], [2.4, 6.8, 1.2], vane_uvs),
-            make_geo_cube([2.2, 22.0, 3.0], [2.4, 6.8, 1.2], vane_uvs),
-        ])
-
         conduit_uvs = alloc_symmetric_box(sheet, 1, 3, 2)
         sheet.paint_all_faces(conduit_uvs, gold[4])
         sheet.set_px(conduit_uvs["east"], 0, 1, C_SOLAR_HI, emissive=True)
@@ -957,9 +1333,19 @@ def build_alcides_model(is_t2: bool):
 
     # 1. Shortened Full-Face Shroud (16x16 high-res front face for razor-narrow slit) + hair & hollow forged chains
     helm_uvs = sheet.alloc_box(8, 8, 8)
-    sheet.shade_cloth_panel(helm_uvs["up"], shroud, folds=True, ao_top=False, ao_bottom=False)
-    sheet.hline(helm_uvs["up"], 3, chain[1])
-    sheet.hline(helm_uvs["up"], 4, chain[3])
+    hu = helm_uvs["up"]
+    sheet.shade_cloth_panel(hu, shroud, folds=True, ao_top=True, ao_bottom=True)
+    for ry in range(8):
+        for rx in range(8):
+            if rx in (0, 7) or ry in (0, 7):
+                sheet.set_px(hu, rx, ry, shroud[4])
+            elif (rx + ry) % 4 == 1:
+                sheet.set_px(hu, rx, ry, shroud[1])
+            elif (rx + ry) % 4 == 3:
+                sheet.set_px(hu, rx, ry, shroud[3])
+    # Subtle center-back cloth seam & dark overhang along front edge
+    sheet.vline(hu, 3, shroud[3], 1, 7)
+    sheet.vline(hu, 4, shroud[4], 1, 7)
     sheet.fill_face(helm_uvs["down"], C_TRANSPARENT)
     helm_uvs["north"] = sheet.alloc_rect(16, 16)
     paint_alcides_shroud_face(sheet, helm_uvs["north"], shroud, pelt, chain, is_t2)
@@ -984,7 +1370,6 @@ def build_alcides_model(is_t2: bool):
             if ry == 7:
                 for rx in shroud_cols:
                     sheet.set_px(r, rx, 7, pelt[1])
-        sheet.hline(r, 2, chain[0 if f == "east" else 1], 1, 7)
 
     # 2x UV-density hollow interlocking forged steel chains (oval links with transparent centers)
     chain_empty = sheet.alloc_rect(1, 1)
@@ -1641,10 +2026,6 @@ def make_warrior_icons(icon_id: str, model_ids: list[str], is_berserk: bool, tie
                     put_sym(chest, x, y, col)
     else:
         # Tank cuirass (Goblin Slayer vs Commander Dante: asymmetric red/white-wing pauldrons, white chest wings, central red tabard)
-        if not is_mid and is_t2:
-            for wx in (1, 14):
-                chest.putpixel((wx, 1), RAMP_IVORY[0])
-                chest.putpixel((wx, 2), C_SOLAR_CORE)
         for y in range(2, 5):
             for x in range(2, 6):
                 if not is_mid:

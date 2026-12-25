@@ -54,8 +54,10 @@ from build_tank_berserk_armor import (
     RAMP_ALCIDES_PELT,
     RAMP_ALCIDES_SHROUD,
     RAMP_ALCIDES_SKIN,
+    RAMP_ASH_FUR,
     RAMP_AURAMITE,
     RAMP_CRIMSON,
+    RAMP_FORGED_STEEL,
     RAMP_IVORY,
     RAMP_LAUREL,
     RAMP_ROMAN_BRONZE,
@@ -228,20 +230,21 @@ def draw_barbute_or_cap_helm(steel_ramp, trim_ramp, plume_ramp=None, is_wayfarer
         for x in range(4, 12):
             pset(img, x, 6, trim_ramp[1])
     else:
-        # Goblin Slayer closed barbute with T-visor, grill, leather collar & red tail peek
+        # Goblin Slayer: brow overhang, vertical barred visor slits, temple horn-bolts & flowing crimson plume
         if plume_ramp:
-            for px, py in ((5, 2), (6, 2), (4, 3)):
+            for px, py in ((7, 2), (8, 2), (9, 2), (10, 2), (11, 3), (12, 3)):
                 pset(img, px, py, plume_ramp[1 if py == 2 else 2])
         for x in range(4, 12):
-            pset(img, x, 5, trim_ramp[3])
-        for x in (5, 6, 9, 10):
-            pset(img, x, 7, C_VOID)
-            pset(img, x, 8, C_VOID)
-        for y in (9, 10):
-            for x in (5, 7, 9, 10):
+            pset(img, x, 5, steel_ramp[0] if x in (5, 6, 9, 10) else steel_ramp[3])
+        pset(img, 3, 7, RAMP_ASH_FUR[0])
+        pset(img, 12, 7, RAMP_ASH_FUR[0])
+        for y in range(6, 11):
+            for x in (5, 7, 8, 10):
                 pset(img, x, y, C_VOID)
+            for x in (6, 9):
+                pset(img, x, y, steel_ramp[1 if y <= 8 else 2])
         for x in range(5, 11):
-            pset(img, x, 11, RAMP_LEATHER[3])
+            pset(img, x, 11, steel_ramp[2 if x in (7, 8) else 3])
     return apply_dark_outline(img)
 
 
@@ -360,7 +363,13 @@ def draw_sculpted_chest(body_ramp, shoulder_ramp, trim_ramp, skirt_ramp,
                 c_r = trim_ramp[1]
             pset(img, x, y, c_l)
             pset(img, 15 - x, y, c_r)
-        if y >= 6:
+        if y >= 6 and chest_style == "goblin_slayer":
+            # Black undersuit sleeves with forged-steel forearm vambraces
+            for x in (2, 3):
+                c_arm = RAMP_FORGED_STEEL[1 if y in (7, 8) else 2] if 7 <= y <= 9 else RAMP_ALCIDES_SHROUD[3 if y < 7 else 4]
+                pset(img, x, y, c_arm)
+                pset(img, 15 - x, y, c_arm)
+        elif y >= 6:
             # Forearm sleeves / gauntlets darken subtly
             for x in (2, 3):
                 pset(img, x, y, body_ramp[2 if y < 8 else 3])
@@ -389,12 +398,6 @@ def draw_sculpted_chest(body_ramp, shoulder_ramp, trim_ramp, skirt_ramp,
     pset(img, 8, 9, trim_ramp[1])
 
     if chest_style == "dante":
-        # Upright jump-pack white wing tips on T2
-        if is_t2:
-            for wx in (2, 3, 12, 13):
-                pset(img, wx, 1, RAMP_IVORY[0])
-            pset(img, 2, 2, C_SOLAR_HI)
-            pset(img, 13, 2, C_SOLAR_HI)
         # Asymmetric Pauldrons: screen-left (right arm) RED + black trim + white scroll; screen-right BLACK + WHITE wing
         for y in range(2, 6):
             for x in range(1, 4):
@@ -477,13 +480,25 @@ def draw_sculpted_chest(body_ramp, shoulder_ramp, trim_ramp, skirt_ramp,
         for x in (4, 11):
             for y in range(10, 14):
                 pset(img, x, y, RAMP_ALCIDES_PELT[2])
-    elif chest_style in ("goblin_slayer", "wayfarer"):
-        # Diagonal leather baldric strap across chest + fur/metal collar
+    elif chest_style == "goblin_slayer":
+        # Ash fur mantle collar, forged gunmetal chestplate over black undersuit, X-buckle belt
+        for x in (4, 5, 6, 9, 10, 11):
+            pset(img, x, 3, RAMP_ASH_FUR[0 if x in (5, 6, 9, 10) else 1])
+        for y in range(4, 9):
+            for x in (5, 6, 9, 10):
+                pset(img, x, y, RAMP_FORGED_STEEL[0 if y == 4 and x in (6, 9) else (1 if y <= 5 else (2 if y <= 7 else 3))])
+        for y in range(9, 15):
+            for x in range(4, 12):
+                if pget(img, x, y)[3] > 0:
+                    pset(img, x, y, RAMP_ALCIDES_SHROUD[2 if y <= 11 else 3])
+        for x in range(4, 12):
+            pset(img, x, 9, RAMP_LEATHER[2])
+        for x, y in ((7, 9), (8, 9), (7, 10), (8, 10)):
+            pset(img, x, y, RAMP_FORGED_STEEL[0 if y == 9 else 2])
+    elif chest_style == "wayfarer":
+        # Diagonal leather baldric strap across chest + metal collar
         for i in range(5):
             pset(img, 5 + i, 3 + i, RAMP_LEATHER[1])
-        if chest_style == "goblin_slayer":
-            for x in (5, 6, 9, 10):
-                pset(img, x, 3, RAMP_FUR[0 if x in (6, 9) else 2])
     elif chest_style == "alchemist":
         # Leather apron center + glowing chest core + twin glowing green belt potion vials
         for y in range(4, 9):
@@ -701,10 +716,10 @@ def build_all_sets():
     # 12-14. Tank: Goblin Slayer + Sanguinary Guard + Commander Dante
     add(
         "goblin_slayer",
-        draw_barbute_or_cap_helm(RAMP_WORN_STEEL, RAMP_LEATHER, RAMP_CRIMSON),
-        draw_sculpted_chest(RAMP_WORN_STEEL, RAMP_WORN_STEEL, RAMP_BRASS, RAMP_WORN_STEEL, chest_style="goblin_slayer"),
-        draw_sculpted_legs(RAMP_WORN_STEEL, RAMP_LEATHER, RAMP_WORN_STEEL, split_belt=False),
-        draw_sculpted_boots(RAMP_WORN_STEEL, RAMP_LEATHER),
+        draw_barbute_or_cap_helm(RAMP_FORGED_STEEL, RAMP_FORGED_STEEL, RAMP_CRIMSON),
+        draw_sculpted_chest(RAMP_FORGED_STEEL, RAMP_FORGED_STEEL, RAMP_FORGED_STEEL, RAMP_ALCIDES_SHROUD, chest_style="goblin_slayer"),
+        draw_sculpted_legs(RAMP_ALCIDES_SHROUD, RAMP_FORGED_STEEL, RAMP_ALCIDES_SHROUD, split_belt=False),
+        draw_sculpted_boots(RAMP_ALCIDES_SHROUD, RAMP_FORGED_STEEL, RAMP_FORGED_STEEL),
     )
     add(
         "ironclad_bastion",
