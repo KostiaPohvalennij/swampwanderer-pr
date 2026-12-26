@@ -149,17 +149,20 @@ public final class ProgressionEvents {
                 && event.getAmount() > 0.0f
                 && !player.getPersistentData().getBoolean("swampwanderer_blessed_tick")) {
                 player.getPersistentData().putBoolean("swampwanderer_blessed_tick", true);
-                for (MobEffectInstance eff : new java.util.ArrayList<>(player.getActiveEffects())) {
-                    if (eff.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && eff.getDuration() > 10) {
-                        int newDur = Math.max(1, Math.round(eff.getDuration() * 0.80f));
-                        player.removeEffect(eff.getEffect());
-                        player.addEffect(new MobEffectInstance(
-                            eff.getEffect(), newDur, eff.getAmplifier(),
-                            eff.isAmbient(), eff.isVisible(), eff.showIcon()
-                        ));
+                try {
+                    for (MobEffectInstance eff : new java.util.ArrayList<>(player.getActiveEffects())) {
+                        if (eff.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && eff.getDuration() > 10) {
+                            int newDur = Math.max(1, Math.round(eff.getDuration() * 0.80f));
+                            player.removeEffect(eff.getEffect());
+                            player.addEffect(new MobEffectInstance(
+                                eff.getEffect(), newDur, eff.getAmplifier(),
+                                eff.isAmbient(), eff.isVisible(), eff.showIcon()
+                            ));
+                        }
                     }
+                } finally {
+                    player.getPersistentData().putBoolean("swampwanderer_blessed_tick", false);
                 }
-                player.getPersistentData().putBoolean("swampwanderer_blessed_tick", false);
             }
         }
     }
@@ -398,6 +401,7 @@ public final class ProgressionEvents {
             if (!defender.getPersistentData().getBoolean("swampwanderer_bastion_redirect") && event.getAmount() > 0.0f) {
                 for (ServerPlayer ally : defender.serverLevel().getPlayers(p ->
                     p != defender && p.isAlive() && p.distanceToSqr(defender) <= 25.0
+                    && com.swampwanderer.classes.ClassAllyHelper.isAlly(defender, p)
                     && p.getHealth() / Math.max(1.0f, p.getMaxHealth()) >= 0.25f)) {
                     int bastion = com.swampwanderer.reforge.ReforgeHelper.collectEquippedBonuses(ally).bastionPieces();
                     if (bastion > 0) {
@@ -405,8 +409,11 @@ public final class ProgressionEvents {
                         float redirected = (float) (event.getAmount() * ratio);
                         event.setAmount(Math.max(0.0f, event.getAmount() - redirected));
                         ally.getPersistentData().putBoolean("swampwanderer_bastion_redirect", true);
-                        ally.hurt(ally.damageSources().magic(), redirected);
-                        ally.getPersistentData().putBoolean("swampwanderer_bastion_redirect", false);
+                        try {
+                            ally.hurt(ally.damageSources().magic(), redirected);
+                        } finally {
+                            ally.getPersistentData().putBoolean("swampwanderer_bastion_redirect", false);
+                        }
                         break;
                     }
                 }
