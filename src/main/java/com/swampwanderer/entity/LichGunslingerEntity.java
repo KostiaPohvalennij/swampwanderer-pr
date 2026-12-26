@@ -16,12 +16,15 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * Spawnable Lich Gunslinger dummy entity without AI goals, holding his katana and revolver.
  */
 public class LichGunslingerEntity extends PathfinderMob implements GeoEntity {
+    private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public LichGunslingerEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -83,6 +86,7 @@ public class LichGunslingerEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "idle_controller", 0, state -> state.setAndContinue(IDLE_ANIM)));
     }
 
     @Override

@@ -19,7 +19,8 @@ public class LichGunslingerRenderer extends GeoEntityRenderer<LichGunslingerEnti
 
     public LichGunslingerRenderer(EntityRendererProvider.Context ctx) {
         super(ctx, new LichGunslingerModel());
-        this.shadowRadius = 0.9f;
+        this.withScale(0.76f);
+        this.shadowRadius = 0.75f;
         addRenderLayer(new BlockAndItemGeoLayer<>(this) {
             @Override
             protected ItemStack getStackForBone(GeoBone bone, LichGunslingerEntity animatable) {
@@ -51,11 +52,13 @@ public class LichGunslingerRenderer extends GeoEntityRenderer<LichGunslingerEnti
                 poseStack.pushPose();
                 String name = bone.getName();
                 if (BONE_RIGHT_ITEM.equals(name)) {
-                    poseStack.scale(1.35f, 1.35f, 1.35f);
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-75.0f));
-                } else if (BONE_LEFT_ITEM.equals(name)) {
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-95.3f));
+                    poseStack.translate(0.0f, -1.25f / 16.0f, 0.75f / 16.0f);
                     poseStack.scale(1.45f, 1.45f, 1.45f);
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-10.0f));
+                } else if (BONE_LEFT_ITEM.equals(name)) {
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-90.3f));
+                    poseStack.translate(0.0f, 2.0f / 16.0f, 2.5f / 16.0f);
+                    poseStack.scale(1.50f, 1.50f, 1.50f);
                 }
                 super.renderStackForBone(poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
                 poseStack.popPose();
