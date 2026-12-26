@@ -23,6 +23,7 @@ public final class SwampWandererClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer((EntityType) SwampWandererMod.FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.LICH_GUNSLINGER.get(), LichGunslingerRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.SHADOW_ASSASSIN.get(), ShadowAssassinRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.GLADIATOR.get(), GladiatorRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.TOXIC_GLOB.get(), ctx -> new SimpleProjectileRenderer(ctx, 4880940, 0.45f));

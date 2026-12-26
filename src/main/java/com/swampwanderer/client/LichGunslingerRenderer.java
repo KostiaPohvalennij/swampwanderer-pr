@@ -1,0 +1,75 @@
+package com.swampwanderer.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import com.swampwanderer.entity.LichGunslingerEntity;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
+
+public class LichGunslingerRenderer extends GeoEntityRenderer<LichGunslingerEntity> {
+    private static final String BONE_RIGHT_ITEM = "item_right";
+    private static final String BONE_LEFT_ITEM = "item_left";
+
+    public LichGunslingerRenderer(EntityRendererProvider.Context ctx) {
+        super(ctx, new LichGunslingerModel());
+        this.shadowRadius = 0.9f;
+        addRenderLayer(new BlockAndItemGeoLayer<>(this) {
+            @Override
+            protected ItemStack getStackForBone(GeoBone bone, LichGunslingerEntity animatable) {
+                return switch (bone.getName()) {
+                    case BONE_RIGHT_ITEM -> animatable.getMainHandItem();
+                    case BONE_LEFT_ITEM -> animatable.getOffhandItem();
+                    default -> null;
+                };
+            }
+
+            @Override
+            protected ItemDisplayContext getTransformTypeForStack(GeoBone bone, ItemStack stack, LichGunslingerEntity animatable) {
+                return BONE_LEFT_ITEM.equals(bone.getName())
+                    ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND
+                    : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+            }
+
+            @Override
+            protected void renderStackForBone(
+                PoseStack poseStack,
+                GeoBone bone,
+                ItemStack stack,
+                LichGunslingerEntity animatable,
+                MultiBufferSource bufferSource,
+                float partialTick,
+                int packedLight,
+                int packedOverlay
+            ) {
+                poseStack.pushPose();
+                String name = bone.getName();
+                if (BONE_RIGHT_ITEM.equals(name)) {
+                    poseStack.scale(1.35f, 1.35f, 1.35f);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-75.0f));
+                } else if (BONE_LEFT_ITEM.equals(name)) {
+                    poseStack.scale(1.45f, 1.45f, 1.45f);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-10.0f));
+                }
+                super.renderStackForBone(poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
+                poseStack.popPose();
+            }
+        });
+    }
+
+    @Override
+    public RenderType getRenderType(
+        LichGunslingerEntity animatable,
+        ResourceLocation texture,
+        MultiBufferSource bufferSource,
+        float partialTick
+    ) {
+        return RenderType.entityCutoutNoCull(texture);
+    }
+}

@@ -278,6 +278,7 @@ public class SwampWandererMod {
     public static final DeferredHolder<MobEffect, com.swampwanderer.effect.ElectroshockEffect> ELECTROSHOCK = MOB_EFFECTS.register("electroshock", com.swampwanderer.effect.ElectroshockEffect::new);
     public static final DeferredHolder<MobEffect, com.swampwanderer.effect.ViscousArmorEffect> VISCOUS_ARMOR = MOB_EFFECTS.register("viscous_armor", com.swampwanderer.effect.ViscousArmorEffect::new);
     public static final DeferredHolder<EntityType<?>, EntityType<ForgottenSwampWandererEntity>> FORGOTTEN_SWAMP_WANDERER = ENTITIES.register("forgotten_swamp_wanderer", () -> EntityType.Builder.of(ForgottenSwampWandererEntity::new, (MobCategory)MobCategory.MONSTER).sized(1.5f, 3.8f).clientTrackingRange(10).build("forgotten_swamp_wanderer"));
+    public static final DeferredHolder<EntityType<?>, EntityType<com.swampwanderer.entity.LichGunslingerEntity>> LICH_GUNSLINGER = ENTITIES.register("lich_gunslinger", () -> EntityType.Builder.of(com.swampwanderer.entity.LichGunslingerEntity::new, MobCategory.MONSTER).sized(1.3f, 3.85f).clientTrackingRange(10).build("lich_gunslinger"));
     public static final DeferredHolder<EntityType<?>, EntityType<com.swampwanderer.entity.ShadowAssassinEntity>> SHADOW_ASSASSIN = ENTITIES.register("shadow_assassin", () -> EntityType.Builder.of(com.swampwanderer.entity.ShadowAssassinEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f).clientTrackingRange(10).build("shadow_assassin"));
     public static final DeferredHolder<EntityType<?>, EntityType<com.swampwanderer.entity.GladiatorEntity>> GLADIATOR = ENTITIES.register("gladiator", () -> EntityType.Builder.of(com.swampwanderer.entity.GladiatorEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f).clientTrackingRange(10).build("gladiator"));
     public static final DeferredHolder<EntityType<?>, EntityType<ToxicGlobEntity>> TOXIC_GLOB = ENTITIES.register("toxic_glob", () -> EntityType.Builder.<ToxicGlobEntity>of(ToxicGlobEntity::new, MobCategory.MISC).sized(0.55f, 0.55f).clientTrackingRange(8).updateInterval(2).build("toxic_glob"));
@@ -466,6 +467,7 @@ public class SwampWandererMod {
         }
     }
     public static final DeferredItem<DeferredSpawnEggItem> FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG = ITEMS.register("forgotten_swamp_wanderer_spawn_egg", () -> new DeferredSpawnEggItem(FORGOTTEN_SWAMP_WANDERER, 1774608, 7220801, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> LICH_GUNSLINGER_SPAWN_EGG = ITEMS.register("lich_gunslinger_spawn_egg", () -> new DeferredSpawnEggItem(LICH_GUNSLINGER, 0x1A1516, 0xB81D24, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> SHADOW_ASSASSIN_SPAWN_EGG = ITEMS.register("shadow_assassin_spawn_egg", () -> new DeferredSpawnEggItem(SHADOW_ASSASSIN, 0x16131F, 0x7B3FE4, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> GLADIATOR_SPAWN_EGG = ITEMS.register("gladiator_spawn_egg", () -> new DeferredSpawnEggItem(GLADIATOR, 0x8A5A2B, 0xB82424, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_1000_SPAWN_EGG = ITEMS.register("test_dummy_1000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_1000, 0x4A7C59, 0xD4AF37, new Item.Properties()));
@@ -476,6 +478,7 @@ public class SwampWandererMod {
         .icon(() -> new ItemStack(FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get()))
         .displayItems((params, output) -> {
             output.accept(FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get());
+            output.accept(LICH_GUNSLINGER_SPAWN_EGG.get());
             output.accept(SHADOW_ASSASSIN_SPAWN_EGG.get());
             output.accept(GLADIATOR_SPAWN_EGG.get());
             output.accept(TWIN_BOG_IRON_FANGS.get());
@@ -677,6 +680,7 @@ public class SwampWandererMod {
 
     private void registerAttributes(EntityAttributeCreationEvent event) {
         event.put((EntityType)FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererEntity.createAttributes().build());
+        event.put((EntityType)LICH_GUNSLINGER.get(), com.swampwanderer.entity.LichGunslingerEntity.createAttributes().build());
         event.put((EntityType)SHADOW_ASSASSIN.get(), com.swampwanderer.entity.ShadowAssassinEntity.createAttributes().build());
         event.put((EntityType)GLADIATOR.get(), com.swampwanderer.entity.GladiatorEntity.createAttributes().build());
         event.put((EntityType)EXPLOSIVE_BUD.get(), ExplosiveBudEntity.createAttributes().build());
