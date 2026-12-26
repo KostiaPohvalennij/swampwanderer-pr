@@ -58,11 +58,11 @@ public final class ClassCombatCoreHandler {
     private static final ThreadLocal<Boolean> IN_ALCHEMIST_POTION_SHARE = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Map<UUID, Long> RECENT_SPELL_HEAL_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Double> RECENT_SPELL_HEAL_BONUS = new ConcurrentHashMap<>();
-    private static final Map<UUID, ServerPlayer> RECENT_SPELL_HEAL_CASTER = new ConcurrentHashMap<>();
+    private static final Map<UUID, UUID> RECENT_SPELL_HEAL_CASTER_ID = new ConcurrentHashMap<>();
     private static final Map<UUID, String> LAST_ELEMENT_SCHOOL = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_ELEMENT_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> RECENT_BUFF_SPELL_TICK = new ConcurrentHashMap<>();
-    private static final Map<UUID, ServerPlayer> RECENT_BUFF_SPELL_CASTER = new ConcurrentHashMap<>();
+    private static final Map<UUID, UUID> RECENT_BUFF_SPELL_CASTER_ID = new ConcurrentHashMap<>();
 
     private static final String KEY_LAST_COMBAT = "swampwanderer_last_combat_tick";
     private static final String KEY_BLEED_UNTIL = "swampwanderer_bleed_until";
@@ -92,7 +92,7 @@ public final class ClassCombatCoreHandler {
             if (Math.abs(stats.healingBonus()) > 0.001 || stats.cleanseOnHealChance() > 0.001) {
                 RECENT_SPELL_HEAL_TICK.put(target.getUUID(), target.level().getGameTime());
                 RECENT_SPELL_HEAL_BONUS.put(target.getUUID(), stats.healingBonus());
-                RECENT_SPELL_HEAL_CASTER.put(target.getUUID(), sp);
+                RECENT_SPELL_HEAL_CASTER_ID.put(target.getUUID(), sp.getUUID());
             }
         }
     }
@@ -113,7 +113,7 @@ public final class ClassCombatCoreHandler {
         ClassStatCalculator.ComputedClassStats stats = getStats(caster);
         if (Math.abs(stats.buffDurationBonus()) > 0.001 || stats.shieldBonus() > 0.001) {
             RECENT_BUFF_SPELL_TICK.put(caster.getUUID(), caster.level().getGameTime());
-            RECENT_BUFF_SPELL_CASTER.put(caster.getUUID(), caster);
+            RECENT_BUFF_SPELL_CASTER_ID.put(caster.getUUID(), caster.getUUID());
         }
     }
 
@@ -445,19 +445,24 @@ public final class ClassCombatCoreHandler {
         LivingEntity target = event.getEntity();
         long now = target.level().getGameTime();
         Long healTick = RECENT_SPELL_HEAL_TICK.get(target.getUUID());
-        if (healTick != null && now - healTick <= 2L) {
+        if (healTick != null) {
             Double bonus = RECENT_SPELL_HEAL_BONUS.remove(target.getUUID());
-            ServerPlayer caster = RECENT_SPELL_HEAL_CASTER.remove(target.getUUID());
+            UUID casterId = RECENT_SPELL_HEAL_CASTER_ID.remove(target.getUUID());
             RECENT_SPELL_HEAL_TICK.remove(target.getUUID());
-            if (bonus != null && Math.abs(bonus) > 0.001) {
-                event.setAmount(Math.max(0.0f, event.getAmount() * (float) (1.0 + bonus)));
+            if (now - healTick <= 2L) {
+                if (bonus != null && Math.abs(bonus) > 0.001) {
+                    event.setAmount(Math.max(0.0f, event.getAmount() * (float) (1.0 + bonus)));
+                }
+                ServerPlayer caster = (casterId != null && target.getServer() != null)
+                    ? target.getServer().getPlayerList().getPlayer(casterId)
+                    : null;
+                if (caster != null) {
+                    ClassActiveSkillsHandler.handleOverhealShield(caster, target, event.getAmount());
+                    tryCleanseDebuff(caster, target);
+                    com.swampwanderer.combat.ThreatSystem.addHealThreat(caster, target, event.getAmount());
+                }
+                return;
             }
-            if (caster != null) {
-                ClassActiveSkillsHandler.handleOverhealShield(caster, target, event.getAmount());
-                tryCleanseDebuff(caster, target);
-                com.swampwanderer.combat.ThreatSystem.addHealThreat(caster, target, event.getAmount());
-            }
-            return;
         }
         // Self-healing bonus for Healer + out-of-combat regen bonus for Tank
         if (target instanceof ServerPlayer sp) {
@@ -908,11 +913,19 @@ public final class ClassCombatCoreHandler {
         RECENT_HEALING_POTION_TICK.remove(id);
         RECENT_SPELL_HEAL_TICK.remove(id);
         RECENT_SPELL_HEAL_BONUS.remove(id);
-        RECENT_SPELL_HEAL_CASTER.remove(id);
+        RECENT_SPELL_HEAL_CASTER_ID.remove(id);
+        RECENT_SPELL_HEAL_CASTER_ID.entrySet().removeIf(e -> {
+            if (id.equals(e.getValue())) {
+                RECENT_SPELL_HEAL_TICK.remove(e.getKey());
+                RECENT_SPELL_HEAL_BONUS.remove(e.getKey());
+                return true;
+            }
+            return false;
+        });
         LAST_ELEMENT_SCHOOL.remove(id);
         LAST_ELEMENT_TICK.remove(id);
         RECENT_BUFF_SPELL_TICK.remove(id);
-        RECENT_BUFF_SPELL_CASTER.remove(id);
+        RECENT_BUFF_SPELL_CASTER_ID.remove(id);
     }
 
     private static boolean isSpellDamageSource(DamageSource source) {
@@ -944,9 +957,14 @@ public final class ClassCombatCoreHandler {
         for (Map.Entry<UUID, Long> entry : RECENT_BUFF_SPELL_TICK.entrySet()) {
             Long castTick = entry.getValue();
             if (castTick == null || now - castTick > 2L) {
+                RECENT_BUFF_SPELL_TICK.remove(entry.getKey(), castTick);
+                RECENT_BUFF_SPELL_CASTER_ID.remove(entry.getKey());
                 continue;
             }
-            ServerPlayer caster = RECENT_BUFF_SPELL_CASTER.get(entry.getKey());
+            UUID casterId = RECENT_BUFF_SPELL_CASTER_ID.get(entry.getKey());
+            ServerPlayer caster = (casterId != null && entity.getServer() != null)
+                ? entity.getServer().getPlayerList().getPlayer(casterId)
+                : null;
             if (caster == null || !caster.isAlive() || caster.level() != entity.level()) {
                 continue;
             }

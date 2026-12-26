@@ -52,12 +52,12 @@ public class LichGunslingerRenderer extends GeoEntityRenderer<LichGunslingerEnti
                 poseStack.pushPose();
                 String name = bone.getName();
                 if (BONE_RIGHT_ITEM.equals(name)) {
-                    poseStack.translate(-1.2f / 16.0f, -1.6f / 16.0f, -1.6f / 16.0f);
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-95.3f));
+                    poseStack.translate(-1.44f / 16.0f, 1.09f / 16.0f, 0.75f / 16.0f);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-90.0f));
                     poseStack.scale(1.25f, 1.25f, 1.25f);
                 } else if (BONE_LEFT_ITEM.equals(name)) {
-                    poseStack.translate(1.2f / 16.0f, 0.9f / 16.0f, -3.9f / 16.0f);
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-82.0f));
+                    poseStack.translate(1.69f / 16.0f, 3.44f / 16.0f, -1.99f / 16.0f);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-68.0f));
                     poseStack.scale(1.25f, 1.25f, 1.25f);
                 }
                 super.renderStackForBone(poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);

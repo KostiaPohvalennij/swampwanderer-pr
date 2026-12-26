@@ -3,7 +3,7 @@ package com.swampwanderer.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.classes.ClassActiveSkillsHandler;
-import com.swampwanderer.progression.ProgressionNetwork.ActivateClassSkillPayload;
+import com.swampwanderer.progression.ProgressionCombatHudPayloads.ActivateClassSkillPayload;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;

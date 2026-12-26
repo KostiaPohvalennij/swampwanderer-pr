@@ -380,7 +380,19 @@ public final class CoopDownedSystem {
             return;
         }
         UUID id = sp.getUUID();
-        ACTIVE_REVIVERS.remove(id);
+        UUID prevTarget = ACTIVE_REVIVERS.remove(id);
+        if (prevTarget != null) {
+            DownedState st = DOWNED.get(prevTarget);
+            if (st != null && id.equals(st.rescuerId)) {
+                st.rescuerId = null;
+                st.reviveHoldTicks = 0;
+                ServerPlayer victim = sp.serverLevel().getServer().getPlayerList().getPlayer(prevTarget);
+                if (victim != null) {
+                    broadcastDowned(victim, st.phase, (int) Math.max(0L, st.phaseEndTick - victim.level().getGameTime()), 0.0f);
+                }
+            }
+        }
+        ACTIVE_REVIVERS.values().removeIf(id::equals);
         if (DOWNED.containsKey(id)) {
             killDowned(sp);
         }
