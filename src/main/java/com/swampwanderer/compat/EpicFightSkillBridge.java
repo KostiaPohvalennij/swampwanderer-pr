@@ -977,6 +977,11 @@ public final class EpicFightSkillBridge {
             boolean cancelRequested = clientArgs != null && clientArgs.getBoolean("cancelShadowStep");
             if (cancelRequested || isPlayingShadowStep(patch)) {
                 player.getPersistentData().putBoolean("swampwanderer_shadow_step_hold", false);
+                player.getPersistentData().putBoolean("swampwanderer_shadow_step_nograv", false);
+                player.setNoGravity(false);
+                var vel = player.getDeltaMovement();
+                player.setDeltaMovement(vel.x * 0.2, 0.0, vel.z * 0.2);
+                player.hurtMarked = true;
                 var idleAnim = EpicFightCompat.LICH_KATANA_IDLE != null
                     ? EpicFightCompat.LICH_KATANA_IDLE
                     : yesman.epicfight.gameasset.Animations.BIPED_IDLE;

@@ -179,6 +179,20 @@ public final class InventoryTabsHandler {
     public static float getShadowStepMoveYaw(float fallback) {
         return Float.isNaN(lastShadowStepMoveYaw) ? fallback : lastShadowStepMoveYaw;
     }
+
+    public static void setShadowStepMoveYaw(float yaw) {
+        lastShadowStepMoveYaw = yaw;
+    }
+
+    public static float computeRawCameraMoveYaw(Minecraft mc, float fallbackIfNoKeys) {
+        int fwdKey = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+        int leftKey = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
+        if (fwdKey == 0 && leftKey == 0) {
+            return fallbackIfNoKeys;
+        }
+        float offset = (float) Math.toDegrees(Math.atan2(-leftKey, fwdKey));
+        return net.minecraft.util.Mth.wrapDegrees(getAimYaw(mc) + offset);
+    }
     private static Map<ResourceLocation, MagicSpellView> cachedSpellsById = Map.of();
 
     private record CurioSlotEntry(String identifier, int index, ItemStack stack, Component slotName, boolean rendered) {}
@@ -304,7 +318,7 @@ public final class InventoryTabsHandler {
         return lichRevolverStanceHeld;
     }
 
-    private static float getAimYaw(Minecraft mc) {
+    public static float getAimYaw(Minecraft mc) {
         if (ShoulderSurfingCompat.isShoulderSurfingActive()) {
             return ShoulderSurfingCompat.getCameraYaw(mc.player.getYRot());
         }
@@ -548,6 +562,8 @@ public final class InventoryTabsHandler {
                 lastSentShadowStepHold = false;
                 pendingLichStepAtMs = 0L;
                 pendingLichStepArgs = null;
+                var v = mc.player.getDeltaMovement();
+                mc.player.setDeltaMovement(v.x * 0.2, 0.0, v.z * 0.2);
                 net.minecraft.nbt.CompoundTag cancelArgs = new net.minecraft.nbt.CompoundTag();
                 cancelArgs.putBoolean("cancelShadowStep", true);
                 PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, cancelArgs));
@@ -648,28 +664,14 @@ public final class InventoryTabsHandler {
                     gatherSkill = dodgeSlot.getSkill();
                 }
                 if (holdingLichKatana && isDoubleTap) {
-                    // Vergil-style Shadow Step:
-                    // Forward -> shadow_step_forward (dir=0) facing forward.
-                    // Left/Right/Back -> shadow_step_backward (dir=1) facing opposite the dash (back-first!).
+                    // Use raw physical WASD keys relative to live camera yaw so Epic Fight/ShoulderSurfing never double-rotate input
+                    int fwdKey = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+                    int leftKey = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
                     float camYaw = getAimYaw(mc);
-                    float fwd = mc.player.input.forwardImpulse;
-                    float left = mc.player.input.leftImpulse;
-                    float offset = 0.0f;
-                    if (fwd > 0.1f) {
-                        if (left > 0.1f) offset = -45.0f;
-                        else if (left < -0.1f) offset = 45.0f;
-                    } else if (fwd < -0.1f) {
-                        if (left > 0.1f) offset = -135.0f;
-                        else if (left < -0.1f) offset = 135.0f;
-                        else offset = 180.0f;
-                    } else if (left > 0.1f) {
-                        offset = -90.0f;
-                    } else if (left < -0.1f) {
-                        offset = 90.0f;
-                    }
-                    float moveYaw = net.minecraft.util.Mth.wrapDegrees(camYaw + offset);
+                    float moveYaw = computeRawCameraMoveYaw(mc, camYaw);
                     lastShadowStepMoveYaw = moveYaw;
-                    boolean goBackwardAnim = (fwd < -0.1f) || (Math.abs(left) > 0.1f);
+                    // Only pure S uses the back-first animation; diagonals and strafes dash cleanly face-first along moveYaw
+                    boolean goBackwardAnim = (fwdKey < 0 && leftKey == 0);
                     float modelYaw = goBackwardAnim ? net.minecraft.util.Mth.wrapDegrees(moveYaw + 180.0f) : moveYaw;
                     args.putInt("direction", goBackwardAnim ? 1 : 0);
                     args.putFloat("yRot", modelYaw);
