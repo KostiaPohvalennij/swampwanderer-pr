@@ -1,6 +1,6 @@
 package com.swampwanderer.client;
 
-import com.swampwanderer.progression.ProgressionNetwork.SetLocationBarrierColorPayload;
+import com.swampwanderer.progression.ProgressionCombatHudPayloads.SetLocationBarrierColorPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;

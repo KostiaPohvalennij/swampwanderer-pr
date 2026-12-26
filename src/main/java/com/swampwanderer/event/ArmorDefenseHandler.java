@@ -275,12 +275,16 @@ public final class ArmorDefenseHandler {
         return Math.max(0.0, (armorBaseAndEnchant + 0.5 * toughness + extraArmor) * buffAndShredScale);
     }
 
-    private static double hyperbolicDr(double effectiveStat, LivingEntity target) {
+    public static double computeHyperbolicDr(double effectiveStat, boolean isPlayer) {
         if (effectiveStat <= 0.0) {
             return 0.0;
         }
-        double k = (target instanceof Player) ? K_PLAYER : K_MOB;
+        double k = isPlayer ? K_PLAYER : K_MOB;
         return Math.min(MAX_DR, effectiveStat / (effectiveStat + k));
+    }
+
+    private static double hyperbolicDr(double effectiveStat, LivingEntity target) {
+        return computeHyperbolicDr(effectiveStat, target instanceof Player);
     }
 
     private static boolean isMagicSource(DamageSource source) {
