@@ -1,3 +1,4 @@
 {
-  "renderer": "swampwanderer:shadow_tanto"
+  "renderer": "swampwanderer:shadow_tanto",
+  "alwaysInHand": true
 }

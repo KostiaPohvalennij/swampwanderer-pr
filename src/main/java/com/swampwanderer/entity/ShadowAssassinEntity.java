@@ -37,11 +37,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 /**
  * Shadow Assassin mid-game humanoid miniboss wearing Shadow Assassin Tier I armor
- * and dual Shadow Twin Tanto blades. Zero client imports — safe on dedicated server.
+ * and dual Shadow Twin Tanto blades. Combat/hitboxes run through Epic Fight's
+ * HumanoidMobPatch + SHADOW_TANTO_COLLIDER when Epic Fight is loaded (vanilla fallback otherwise).
+ * Zero client imports — safe on dedicated server.
  */
+@EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class ShadowAssassinEntity extends Monster {
     private final ServerBossEvent bossEvent = new ServerBossEvent(
         this.getDisplayName(),
@@ -56,6 +63,7 @@ public class ShadowAssassinEntity extends Monster {
     private int shadowStepCd = 60;
     private int stepTelegraphTicks = 0;
 
+    // Vanilla fallback flurry state (unused when Epic Fight handles combat)
     private int flurryCd = 45;
     private int flurryHitsLeft = 0;
     private int flurryTickDelay = 0;
@@ -75,6 +83,10 @@ public class ShadowAssassinEntity extends Monster {
             .add(Attributes.KNOCKBACK_RESISTANCE, 0.35);
     }
 
+    private static boolean isEpicFightLoaded() {
+        return ModList.get().isLoaded("epicfight");
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
@@ -87,6 +99,18 @@ public class ShadowAssassinEntity extends Monster {
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
+    private void playEfAnim(int kind) {
+        if (isEpicFightLoaded()) {
+            com.swampwanderer.compat.EpicFightCompat.playShadowAssassinAnim(this, kind);
+        }
+    }
+
+    public void ensureShadowGearEquipped() {
+        if (this.getMainHandItem().isEmpty()) {
+            this.equipShadowGear();
+        }
+    }
+
     private void equipShadowGear() {
         this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(SwampWandererMod.SHADOW_ASSASSIN_T1_HELMET.get()));
         this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(SwampWandererMod.SHADOW_ASSASSIN_T1_CHESTPLATE.get()));
@@ -96,6 +120,36 @@ public class ShadowAssassinEntity extends Monster {
         this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(SwampWandererMod.SHADOW_TANTO.get()));
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             this.setDropChance(slot, 0.0f);
+        }
+    }
+
+    /**
+     * Consumes the active Blind Spot ambush buff once, playing smoke/crit VFX & SFX.
+     * Used by LivingDamageEvent.Pre so both Epic Fight collider hits and vanilla hits get +25%.
+     */
+    public boolean consumeAmbushBonus(LivingEntity target) {
+        if (!this.ambushReady) {
+            return false;
+        }
+        this.ambushReady = false;
+        this.smokeTicks = 0;
+        this.removeEffect(MobEffects.INVISIBILITY);
+        if (this.level() instanceof ServerLevel sl && target != null) {
+            sl.sendParticles(ParticleTypes.WITCH, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 16, 0.4, 0.4, 0.4, 0.12);
+            sl.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.9, this.getZ(), 12, 0.5, 0.5, 0.5, 0.03);
+            sl.playSound(null, target.getX(), target.getY(), target.getZ(),
+                SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 1.0f, 1.2f);
+        }
+        return true;
+    }
+
+    @SubscribeEvent
+    public static void onAmbushDamage(LivingDamageEvent.Pre event) {
+        if (event.getEntity().level().isClientSide()) {
+            return;
+        }
+        if (event.getSource().getEntity() instanceof ShadowAssassinEntity sa && sa.consumeAmbushBonus(event.getEntity())) {
+            event.setNewDamage(event.getNewDamage() * 1.25f);
         }
     }
 
@@ -167,9 +221,7 @@ public class ShadowAssassinEntity extends Monster {
     protected void customServerAiStep() {
         super.customServerAiStep();
         this.bossEvent.setProgress(this.getHealth() / Math.max(1.0f, this.getMaxHealth()));
-        if (this.getMainHandItem().isEmpty()) {
-            this.equipShadowGear();
-        }
+        this.ensureShadowGearEquipped();
         if (this.blindSpotCd > 0) this.blindSpotCd--;
         if (this.shadowStepCd > 0) this.shadowStepCd--;
         if (this.flurryCd > 0) this.flurryCd--;
@@ -182,14 +234,19 @@ public class ShadowAssassinEntity extends Monster {
         }
 
         double dist = this.distanceTo(target);
+        boolean efLoaded = isEpicFightLoaded();
 
         // 1) Active Blind Spot smoke window
         if (this.smokeTicks > 0) {
             this.smokeTicks--;
             if (this.smokeTicks == 0) {
                 this.removeEffect(MobEffects.INVISIBILITY);
-                if (this.ambushReady && dist <= 3.5) {
-                    performAmbushStrike(sl, target);
+                if (this.ambushReady && dist <= 2.6) {
+                    if (efLoaded) {
+                        this.playEfAnim(0);
+                    } else {
+                        performVanillaAmbushStrike(sl, target);
+                    }
                 } else {
                     this.ambushReady = false;
                 }
@@ -202,20 +259,20 @@ public class ShadowAssassinEntity extends Monster {
             sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 6, 0.4, 0.6, 0.4, 0.3);
             sl.sendParticles(ParticleTypes.WITCH, this.getX(), this.getY() + 1.0, this.getZ(), 2, 0.3, 0.4, 0.3, 0.05);
             if (this.stepTelegraphTicks == 0) {
-                executeShadowStep(sl, target);
+                executeShadowStep(sl, target, efLoaded);
             }
             return;
         }
 
-        // 3) Active Rapid Tanto Flurry (3 fast slashes)
-        if (this.flurryHitsLeft > 0) {
+        // 3) Vanilla fallback flurry (Epic Fight uses HUMANOID_TWOHAND_DAGGER combo AI directly)
+        if (!efLoaded && this.flurryHitsLeft > 0) {
             if (this.flurryTickDelay > 0) {
                 this.flurryTickDelay--;
             } else {
                 this.flurryTickDelay = 5;
                 InteractionHand hand = (this.flurryHitsLeft % 2 == 1) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
                 this.swing(hand, true);
-                if (dist <= 3.6) {
+                if (dist <= 2.6) {
                     this.getLookControl().setLookAt(target, 30.0f, 30.0f);
                     float baseDmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
                     target.invulnerableTime = 0;
@@ -254,15 +311,15 @@ public class ShadowAssassinEntity extends Monster {
             return;
         }
 
-        // Trigger move 3: Rapid Tanto Flurry
-        if (this.flurryCd <= 0 && this.smokeTicks <= 0 && dist <= 3.2) {
+        // Trigger move 3: Vanilla fallback flurry
+        if (!efLoaded && this.flurryCd <= 0 && this.smokeTicks <= 0 && dist <= 2.3) {
             this.flurryCd = 90;
             this.flurryHitsLeft = 3;
             this.flurryTickDelay = 0;
         }
     }
 
-    private void executeShadowStep(ServerLevel sl, LivingEntity target) {
+    private void executeShadowStep(ServerLevel sl, LivingEntity target, boolean efLoaded) {
         Vec3 look = target.getLookAngle();
         Vec3 flat = new Vec3(look.x, 0.0, look.z);
         if (flat.lengthSqr() < 1.0e-4) {
@@ -270,7 +327,7 @@ public class ShadowAssassinEntity extends Monster {
         } else {
             flat = flat.normalize();
         }
-        Vec3 destBase = target.position().subtract(flat.scale(1.8));
+        Vec3 destBase = target.position().subtract(flat.scale(1.4));
         Vec3 oldPos = this.position();
         for (int dy = -1; dy <= 2; dy++) {
             double cx = destBase.x;
@@ -284,36 +341,31 @@ public class ShadowAssassinEntity extends Monster {
                 this.yHeadRot = this.getYRot();
                 sl.sendParticles(ParticleTypes.PORTAL, cx, cy + 1.0, cz, 20, 0.5, 0.6, 0.5, 0.4);
                 sl.playSound(null, cx, cy, cz, SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 0.85f, 1.15f);
-                this.swing(InteractionHand.MAIN_HAND, true);
-                if (this.distanceTo(target) <= 2.8) {
-                    float baseDmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
-                    target.hurt(this.damageSources().mobAttack(this), baseDmg * 1.1f);
-                    sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.3, 0.3, 0.3, 0.1);
+                if (efLoaded) {
+                    this.playEfAnim(0);
+                } else {
+                    this.swing(InteractionHand.MAIN_HAND, true);
+                    if (this.distanceTo(target) <= 2.3) {
+                        float baseDmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                        target.hurt(this.damageSources().mobAttack(this), baseDmg * 1.1f);
+                        sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.3, 0.3, 0.3, 0.1);
+                    }
                 }
                 return;
             }
         }
     }
 
-    private void performAmbushStrike(ServerLevel sl, LivingEntity target) {
-        this.ambushReady = false;
-        this.smokeTicks = 0;
-        this.removeEffect(MobEffects.INVISIBILITY);
-        float baseDmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+    private void performVanillaAmbushStrike(ServerLevel sl, LivingEntity target) {
         this.swing(InteractionHand.MAIN_HAND, true);
-        target.hurt(this.damageSources().mobAttack(this), baseDmg * 1.25f);
-        sl.sendParticles(ParticleTypes.WITCH, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 16, 0.4, 0.4, 0.4, 0.12);
-        sl.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.9, this.getZ(), 12, 0.5, 0.5, 0.5, 0.03);
-        sl.playSound(null, target.getX(), target.getY(), target.getZ(),
-            SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 1.0f, 1.2f);
+        float baseDmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        // LivingDamageEvent.Pre applies the 1.25x ambush bonus and VFX/SFX
+        target.hurt(this.damageSources().mobAttack(this), baseDmg);
     }
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        if (this.ambushReady && target instanceof LivingEntity le && this.level() instanceof ServerLevel sl) {
-            performAmbushStrike(sl, le);
-            return true;
-        }
+        // LivingDamageEvent.Pre automatically consumes ambushReady for +25% damage
         return super.doHurtTarget(target);
     }
 

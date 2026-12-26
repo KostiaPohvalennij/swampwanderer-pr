@@ -87,6 +87,16 @@ public final class WeaponBalanceConfig {
     public int shadowTantoAmbushWindowTicks = 100;
     public double shadowTantoAmbushBonusPct = 0.25;
 
+    // Gladiator Twin Hatchets (Gladiator miniboss Berserker weapon)
+    public double gladiatorHatchetsDamage = 14.0;
+    public double gladiatorHatchetsAttackSpeed = 1.65;
+    public double gladiatorHatchetsFuryManaCost = 25.0;
+    public int gladiatorHatchetsFuryCooldownTicks = 280;
+    public int gladiatorHatchetsFuryDurationTicks = 100;
+    public double gladiatorHatchetsFuryAtkSpeedBonusPct = 0.30;
+    public double gladiatorHatchetsFuryDamageBonusPct = 0.15;
+    public double gladiatorHatchetsFuryIncomingVulnPct = 0.10;
+
     public static synchronized WeaponBalanceConfig get() {
         if (INSTANCE == null) {
             INSTANCE = loadOrCreate();

@@ -1,0 +1,11 @@
+{
+  "type": "swampwanderer:gladiator_hatchets",
+  "attributes": {
+    "common": {
+      "armor_negation": 14.0,
+      "impact": 1.7,
+      "max_strikes": 3,
+      "speed_bonus": 0.15
+    }
+  }
+}

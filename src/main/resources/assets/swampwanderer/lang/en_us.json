@@ -609,5 +609,12 @@
   "tooltip.swampwanderer.shadow_tanto.dual_wield": "Dual shadow blades",
   "tooltip.swampwanderer.shadow_tanto.blind_spot": "• Right-Click «Blind Spot»: smoke aggro drop, invisibility (3s) & Speed II",
   "tooltip.swampwanderer.shadow_tanto.ambush": "• First strike after smoke: +25% damage",
-  "message.swampwanderer.shadow_tanto.no_mana": "Not enough mana for Blind Spot!"
+  "message.swampwanderer.shadow_tanto.no_mana": "Not enough mana for Blind Spot!",
+  "entity.swampwanderer.gladiator": "Gladiator",
+  "item.swampwanderer.gladiator_spawn_egg": "Gladiator Spawn Egg",
+  "item.swampwanderer.gladiator_hatchets": "Gladiator Twin Hatchets",
+  "tooltip.swampwanderer.gladiator_hatchets.dual_wield": "Dual Berserker hatchets",
+  "tooltip.swampwanderer.gladiator_hatchets.fury_flurry": "• Right-Click «Fury Flurry» (5s): +30% attack speed, +15% damage",
+  "tooltip.swampwanderer.gladiator_hatchets.fury_risk": "• While enraged: +10% incoming damage taken",
+  "message.swampwanderer.gladiator_hatchets.no_mana": "Not enough mana for Fury Flurry!"
 }

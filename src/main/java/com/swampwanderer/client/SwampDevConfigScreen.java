@@ -98,6 +98,7 @@ public class SwampDevConfigScreen extends Screen {
         weaponItems.add(new WeaponItem("bloodsand_bastion", "Бастіон Пісків", SwampWandererMod.BLOODSAND_BASTION));
         weaponItems.add(new WeaponItem("hive_crook", "Посох Вулика", SwampWandererMod.HIVE_CROOK));
         weaponItems.add(new WeaponItem("shadow_tanto", "Тіньове Танто", SwampWandererMod.SHADOW_TANTO));
+        weaponItems.add(new WeaponItem("gladiator_hatchets", "Топірики Гладіатора", SwampWandererMod.GLADIATOR_HATCHETS));
 
         armorItems.add(new ArmorItemEntry("apprentice_mage", "Учень-Маг (Старт)", () -> ArmorBalanceConfig.get().apprenticeMage,
             SwampWandererMod.APPRENTICE_MAGE_HELMET, SwampWandererMod.APPRENTICE_MAGE_CHESTPLATE,
@@ -281,6 +282,7 @@ public class SwampDevConfigScreen extends Screen {
         if ("bloodsand_bastion".equals(id)) return 5;
         if ("hive_crook".equals(id)) return 7;
         if ("shadow_tanto".equals(id)) return 8;
+        if ("gladiator_hatchets".equals(id)) return 8;
         return 6;
     }
 
@@ -334,6 +336,15 @@ public class SwampDevConfigScreen extends Screen {
             y = addNumField("Швидк. (тіки)", x, y, w, minY, maxY, wc.shadowTantoSpeedDurationTicks, v -> wc.shadowTantoSpeedDurationTicks = (int) Math.max(0, Math.round(v)));
             y = addNumField("Вікно (тіки)", x, y, w, minY, maxY, wc.shadowTantoAmbushWindowTicks, v -> wc.shadowTantoAmbushWindowTicks = (int) Math.max(0, Math.round(v)));
             addNumField("Бонус засідки", x, y, w, minY, maxY, wc.shadowTantoAmbushBonusPct, v -> wc.shadowTantoAmbushBonusPct = Math.max(0.0, v));
+        } else if ("gladiator_hatchets".equals(id)) {
+            y = addNumField("Урон топіриків", x, y, w, minY, maxY, wc.gladiatorHatchetsDamage, v -> wc.gladiatorHatchetsDamage = v);
+            y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.gladiatorHatchetsAttackSpeed, v -> wc.gladiatorHatchetsAttackSpeed = v);
+            y = addNumField("Мана «Люті»", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryManaCost, v -> wc.gladiatorHatchetsFuryManaCost = v);
+            y = addNumField("КД (тіки)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryCooldownTicks, v -> wc.gladiatorHatchetsFuryCooldownTicks = (int) Math.max(0, Math.round(v)));
+            y = addNumField("Тривал. (тіки)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryDurationTicks, v -> wc.gladiatorHatchetsFuryDurationTicks = (int) Math.max(0, Math.round(v)));
+            y = addNumField("+Швидк. (%)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryAtkSpeedBonusPct, v -> wc.gladiatorHatchetsFuryAtkSpeedBonusPct = Math.max(0.0, v));
+            y = addNumField("+Урон (%)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryDamageBonusPct, v -> wc.gladiatorHatchetsFuryDamageBonusPct = Math.max(0.0, v));
+            addNumField("+Вхідний (%)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryIncomingVulnPct, v -> wc.gladiatorHatchetsFuryIncomingVulnPct = Math.max(0.0, v));
         } else {
             y = addNumField("Урон ікл", x, y, w, minY, maxY, wc.twinFangsDamage, v -> wc.twinFangsDamage = v);
             y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.twinFangsAttackSpeed, v -> wc.twinFangsAttackSpeed = v);

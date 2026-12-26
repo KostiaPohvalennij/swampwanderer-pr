@@ -55,7 +55,7 @@ public class RenderShadowTanto extends RenderItemBase {
         poseStack.popPose();
 
         LivingEntity holder = entitypatch.getOriginal();
-        if (holder == null || holder.getOffhandItem().isEmpty()) {
+        if (holder == null || holder.getOffhandItem().isEmpty() || holder.getOffhandItem().getItem() == stack.getItem()) {
             OpenMatrix4f offMat = getCorrectionMatrix(entitypatch, InteractionHand.OFF_HAND, poses);
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, offMat);

@@ -83,11 +83,12 @@ public class WeaponPositionDevScreen extends Screen {
         weapons.add(new WeaponEntry("bloodsand_bastion", "Бастіон Пісків", new ItemStack(SwampWandererMod.BLOODSAND_BASTION.get())));
         weapons.add(new WeaponEntry("hive_crook", "Посох Вулика", new ItemStack(SwampWandererMod.HIVE_CROOK.get())));
         weapons.add(new WeaponEntry("shadow_tanto", "Тіньове Танто", new ItemStack(SwampWandererMod.SHADOW_TANTO.get())));
+        weapons.add(new WeaponEntry("gladiator_hatchets", "Топірики Гладіатора", new ItemStack(SwampWandererMod.GLADIATOR_HATCHETS.get())));
     }
 
     private boolean isTwinFangsSelected() {
         String id = weapons.get(selectedWeaponIdx).id();
-        return "twin_bog_iron_fangs".equals(id) || "shadow_tanto".equals(id);
+        return "twin_bog_iron_fangs".equals(id) || "shadow_tanto".equals(id) || "gladiator_hatchets".equals(id);
     }
 
     @Override

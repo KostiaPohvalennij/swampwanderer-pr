@@ -40,8 +40,11 @@ REQUIRED_CLASSES = (
     "com/swampwanderer/effect/QuenShieldEffect.class",
 )
 
-REQUIRED_128_TEXTURES = (
+REQUIRED_64_TEXTURES = (
     "assets/swampwanderer/textures/entity/forgotten_swamp_wanderer.png",
+)
+
+REQUIRED_128_TEXTURES = (
     "assets/swampwanderer/textures/entity/explosive_bud.png",
     "assets/swampwanderer/textures/entity/queen_bee.png",
     "assets/swampwanderer/textures/item/forgotten_crown_mask.png",
@@ -50,8 +53,11 @@ REQUIRED_128_TEXTURES = (
     "assets/swampwanderer/textures/item/lich_walker_revolver.png",
 )
 
-REQUIRED_128_GEOS = (
+REQUIRED_64_GEOS = (
     "assets/swampwanderer/geo/entity/forgotten_swamp_wanderer.geo.json",
+)
+
+REQUIRED_128_GEOS = (
     "assets/swampwanderer/geo/entity/explosive_bud.geo.json",
     "assets/swampwanderer/geo/entity/queen_bee.geo.json",
     "assets/swampwanderer/geo/item/forgotten_crown_mask.geo.json",
@@ -108,27 +114,33 @@ def verify_jar_stream(source_label: str, raw_bytes: bytes) -> str:
         for c in REQUIRED_CLASSES:
             check(c in names, f"MISSING class in {source_label}: {c}")
 
+        for p in REQUIRED_64_TEXTURES:
+            check(p in names, f"MISSING texture in {source_label}: {p}")
+            sz = png_size(z.read(p))
+            check(sz == (64, 64), f"{p} size is {sz}, expected (64, 64)")
+
         for p in REQUIRED_128_TEXTURES:
             check(p in names, f"MISSING texture in {source_label}: {p}")
             sz = png_size(z.read(p))
             check(sz == (128, 128), f"{p} size is {sz}, expected (128, 128)")
 
-        for req_geo in REQUIRED_128_GEOS:
+        for req_geo in REQUIRED_64_GEOS + REQUIRED_128_GEOS:
             check(req_geo in names, f"MISSING geo in {source_label}: {req_geo}")
 
         # Dynamically verify EVERY GeckoLib .geo.json packaged under assets/swampwanderer/geo/
         geo_entries = sorted(n for n in names if n.startswith("assets/swampwanderer/geo/") and n.endswith(".geo.json"))
         for gp in geo_entries:
+            expected_sz = 64 if gp in REQUIRED_64_GEOS else 128
             g = json.loads(z.read(gp).decode("utf-8"))["minecraft:geometry"][0]
             tw, th = g["description"]["texture_width"], g["description"]["texture_height"]
-            check((tw, th) == (128, 128), f"{gp} tex {tw}x{th}, expected 128x128")
+            check((tw, th) == (expected_sz, expected_sz), f"{gp} tex {tw}x{th}, expected {expected_sz}x{expected_sz}")
             for b in g["bones"]:
                 for c in b.get("cubes", []):
                     for fd in c["uv"].values():
                         u, v = fd["uv"]
                         su, sv = fd["uv_size"]
-                        check(0 <= min(u, u + su) <= max(u, u + su) <= 128, f"{gp} U out of [0, 128]: {u}, {su}")
-                        check(0 <= min(v, v + sv) <= max(v, v + sv) <= 128, f"{gp} V out of [0, 128]: {v}, {sv}")
+                        check(0 <= min(u, u + su) <= max(u, u + su) <= expected_sz, f"{gp} U out of [0, {expected_sz}]: {u}, {su}")
+                        check(0 <= min(v, v + sv) <= max(v, v + sv) <= expected_sz, f"{gp} V out of [0, {expected_sz}]: {v}, {sv}")
 
         for jp in REQUIRED_JSON_ASSETS:
             check(jp in names, f"MISSING json in {source_label}: {jp}")

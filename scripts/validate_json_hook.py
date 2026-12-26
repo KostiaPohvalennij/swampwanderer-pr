@@ -128,7 +128,12 @@ def validate_discovery_manifest_schema(parsed, label: str) -> str | None:
     return None
 
 
-def validate_geckolib_128_uv(parsed, label: str) -> str | None:
+GEOS_64_ALLOWLIST = (
+    "/assets/swampwanderer/geo/entity/forgotten_swamp_wanderer.geo.json",
+)
+
+
+def validate_geckolib_128_uv(parsed, label: str, expected_sz: int = 128) -> str | None:
     if not isinstance(parsed, dict):
         return f"{label}: geometry root must be a JSON object."
     geos = parsed.get("minecraft:geometry")
@@ -137,8 +142,8 @@ def validate_geckolib_128_uv(parsed, label: str) -> str | None:
     g0 = geos[0] if isinstance(geos[0], dict) else {}
     desc = g0.get("description") if isinstance(g0.get("description"), dict) else {}
     tw, th = desc.get("texture_width"), desc.get("texture_height")
-    if (tw, th) != (128, 128):
-        return f"{label}: expected texture_width/height 128x128, got {tw}x{th}."
+    if (tw, th) != (expected_sz, expected_sz):
+        return f"{label}: expected texture_width/height {expected_sz}x{expected_sz}, got {tw}x{th}."
     for bone in g0.get("bones") or []:
         if not isinstance(bone, dict):
             continue
@@ -152,10 +157,10 @@ def validate_geckolib_128_uv(parsed, label: str) -> str | None:
                         continue
                     u, v = fd["uv"]
                     su, sv = fd["uv_size"]
-                    if not (0 <= min(u, u + su) <= max(u, u + su) <= 128):
-                        return f"{label}: bone '{bone.get('name')}' face '{face_name}' U out of [0, 128]: uv={u}, size={su}."
-                    if not (0 <= min(v, v + sv) <= max(v, v + sv) <= 128):
-                        return f"{label}: bone '{bone.get('name')}' face '{face_name}' V out of [0, 128]: uv={v}, size={sv}."
+                    if not (0 <= min(u, u + su) <= max(u, u + su) <= expected_sz):
+                        return f"{label}: bone '{bone.get('name')}' face '{face_name}' U out of [0, {expected_sz}]: uv={u}, size={su}."
+                    if not (0 <= min(v, v + sv) <= max(v, v + sv) <= expected_sz):
+                        return f"{label}: bone '{bone.get('name')}' face '{face_name}' V out of [0, {expected_sz}]: uv={v}, size={sv}."
     return None
 
 
@@ -174,7 +179,8 @@ def validate_json_content(text: str, resolved_path: str, display_path: str) -> s
     if "/.agents/" in norm and base in MANIFEST_NAMES:
         return validate_discovery_manifest_schema(parsed, display_path)
     if norm.endswith(".geo.json") and "/assets/swampwanderer/geo/" in norm:
-        return validate_geckolib_128_uv(parsed, display_path)
+        expected_sz = 64 if any(norm.endswith(s) for s in GEOS_64_ALLOWLIST) else 128
+        return validate_geckolib_128_uv(parsed, display_path, expected_sz=expected_sz)
     return None
 
 

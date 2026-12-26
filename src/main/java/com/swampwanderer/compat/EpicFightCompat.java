@@ -41,6 +41,12 @@ public final class EpicFightCompat {
     // Extended dual-blade collider matching the ~1.6-block Twin Bog-Iron Fangs reach
     private static final Collider TWIN_FANGS_COLLIDER =
         new MultiOBBCollider(3, 0.45, 0.45, 0.90, 0.0, 0.0, -0.80);
+    // Tight close-range dagger collider for Shadow Twin Tanto (0.80-block reach from hand joint)
+    private static final Collider SHADOW_TANTO_COLLIDER =
+        new MultiOBBCollider(3, 0.35, 0.35, 0.45, 0.0, 0.0, -0.35);
+    // Compact wide battle-hatchet collider for Gladiator Twin Hatchets (1.14-block reach from hand joint)
+    private static final Collider GLADIATOR_HATCHETS_COLLIDER =
+        new MultiOBBCollider(3, 0.42, 0.42, 0.62, 0.0, 0.0, -0.52);
 
     public static AnimationManager.AnimationAccessor<StaticAnimation> TWIN_FANGS_IDLE;
     public static AnimationManager.AnimationAccessor<MovementAnimation> TWIN_FANGS_WALK;
@@ -87,6 +93,57 @@ public final class EpicFightCompat {
                 Animations.DAGGER_DUAL_AUTO4,
                 Animations.DAGGER_DUAL_DASH,
                 Animations.DAGGER_DUAL_AIR_SLASH
+            )
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, Animations.BIPED_HOLD_DUAL_WEAPON)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.RUN, Animations.BIPED_RUN_DUAL)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.CHASE, Animations.BIPED_RUN_DUAL)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.BLOCK, Animations.SWORD_DUAL_GUARD)
+            .weaponCombinationPredicator((entityPatch) -> true)
+            .comboCancel((style) -> false);
+
+    @SuppressWarnings("removal")
+    public static final Function<Item, CapabilityItem.Builder<?>> SHADOW_TANTO_PRESET = (item) ->
+        WeaponCapability.builder()
+            .category(WeaponCategories.DAGGER)
+            .styleProvider((entityPatch) -> Styles.TWO_HAND)
+            .collider(SHADOW_TANTO_COLLIDER)
+            .hitSound(EpicFightSounds.BLADE_HIT)
+            .swingSound(EpicFightSounds.WHOOSH)
+            .hitParticle(EpicFightParticles.HIT_BLADE)
+            .canBePlacedOffhand(true)
+            .newStyleCombo(
+                Styles.TWO_HAND,
+                Animations.DAGGER_DUAL_AUTO1,
+                Animations.DAGGER_DUAL_AUTO2,
+                Animations.DAGGER_DUAL_AUTO3,
+                Animations.DAGGER_DUAL_AUTO4,
+                Animations.DAGGER_DUAL_DASH,
+                Animations.DAGGER_DUAL_AIR_SLASH
+            )
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, Animations.BIPED_HOLD_DUAL_WEAPON)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.RUN, Animations.BIPED_RUN_DUAL)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.CHASE, Animations.BIPED_RUN_DUAL)
+            .livingMotionModifier(Styles.TWO_HAND, LivingMotions.BLOCK, Animations.SWORD_DUAL_GUARD)
+            .weaponCombinationPredicator((entityPatch) -> true)
+            .comboCancel((style) -> false);
+
+    @SuppressWarnings("removal")
+    public static final Function<Item, CapabilityItem.Builder<?>> GLADIATOR_HATCHETS_PRESET = (item) ->
+        WeaponCapability.builder()
+            .category(WeaponCategories.SWORD)
+            .styleProvider((entityPatch) -> Styles.TWO_HAND)
+            .collider(GLADIATOR_HATCHETS_COLLIDER)
+            .hitSound(EpicFightSounds.BLADE_HIT)
+            .swingSound(EpicFightSounds.WHOOSH)
+            .hitParticle(EpicFightParticles.HIT_BLADE)
+            .canBePlacedOffhand(true)
+            .newStyleCombo(
+                Styles.TWO_HAND,
+                Animations.SWORD_DUAL_AUTO1,
+                Animations.SWORD_DUAL_AUTO2,
+                Animations.SWORD_DUAL_AUTO3,
+                Animations.SWORD_DUAL_DASH,
+                Animations.SWORD_DUAL_AIR_SLASH
             )
             .livingMotionModifier(Styles.TWO_HAND, LivingMotions.IDLE, Animations.BIPED_HOLD_DUAL_WEAPON)
             .livingMotionModifier(Styles.TWO_HAND, LivingMotions.RUN, Animations.BIPED_RUN_DUAL)
@@ -154,10 +211,30 @@ public final class EpicFightCompat {
 
     public static void register(IEventBus modBus) {
         modBus.addListener(EpicFightCompat::registerAnimations);
+        modBus.addListener(EpicFightCompat::onCommonSetup);
         EpicFightEventHooks.Registry.WEAPON_CAPABILITY_PRESET.registerEvent(EpicFightCompat::registerWeaponPresets);
+        EpicFightEventHooks.Registry.ENTITY_PATCH.registerEvent(e -> {
+            e.registerEntityPatch(com.swampwanderer.SwampWandererMod.SHADOW_ASSASSIN.get(), ShadowAssassinEpicFightPatch::new);
+            e.registerEntityPatch(com.swampwanderer.SwampWandererMod.GLADIATOR.get(), GladiatorEpicFightPatch::new);
+        });
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             ClientHooks.register();
         }
+    }
+
+    private static void onCommonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> {
+            Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.SHADOW_ASSASSIN.get(), Armatures.BIPED);
+            Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.GLADIATOR.get(), Armatures.BIPED);
+        });
+    }
+
+    public static void playShadowAssassinAnim(com.swampwanderer.entity.ShadowAssassinEntity mob, int kind) {
+        ShadowAssassinEpicFightPatch.playSkillAnimation(mob, kind);
+    }
+
+    public static void playGladiatorAnim(com.swampwanderer.entity.GladiatorEntity mob, int kind) {
+        GladiatorEpicFightPatch.playSkillAnimation(mob, kind);
     }
 
     private static final class ClientHooks {
@@ -186,6 +263,84 @@ public final class EpicFightCompat {
         }
 
         private static void register() {
+            yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.PATCHED_ITEM.registerEvent(e -> {
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "twin_fangs"),
+                    com.swampwanderer.client.RenderTwinFangs::new
+                );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "lich_katana_revolver"),
+                    com.swampwanderer.client.RenderLichKatanaRevolver::new
+                );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "chimera_yamato"),
+                    com.swampwanderer.client.RenderChimeraYamato::new
+                );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "bloodsand_bastion"),
+                    com.swampwanderer.client.RenderBloodsandBastion::new
+                );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "hive_crook"),
+                    com.swampwanderer.client.RenderHiveCrook::new
+                );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "shadow_tanto"),
+                    com.swampwanderer.client.RenderShadowTanto::new
+                );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "gladiator_hatchets"),
+                    com.swampwanderer.client.RenderGladiatorHatchets::new
+                );
+            });
+            yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.ADD_PATCHED_ENTITY.registerEvent(e -> {
+                e.addPatchedEntityRenderer(
+                    com.swampwanderer.SwampWandererMod.SHADOW_ASSASSIN.get(),
+                    entityType -> new yesman.epicfight.client.renderer.patched.entity.PHumanoidRenderer<
+                        com.swampwanderer.entity.ShadowAssassinEntity,
+                        ShadowAssassinEpicFightPatch,
+                        net.minecraft.client.model.HumanoidModel<com.swampwanderer.entity.ShadowAssassinEntity>,
+                        com.swampwanderer.client.ShadowAssassinRenderer,
+                        yesman.epicfight.client.mesh.HumanoidMesh
+                    >(
+                        yesman.epicfight.api.client.model.Meshes.BIPED,
+                        e.getContext(),
+                        entityType
+                    ) {
+                        @Override
+                        public void render(
+                            com.swampwanderer.entity.ShadowAssassinEntity entity,
+                            ShadowAssassinEpicFightPatch patch,
+                            com.swampwanderer.client.ShadowAssassinRenderer renderer,
+                            net.minecraft.client.renderer.MultiBufferSource buffer,
+                            com.mojang.blaze3d.vertex.PoseStack poseStack,
+                            int packedLight,
+                            float partialTicks
+                        ) {
+                            if (entity.isInvisible()) {
+                                return;
+                            }
+                            super.render(entity, patch, renderer, buffer, poseStack, packedLight, partialTicks);
+                        }
+                    }
+                );
+                e.addPatchedEntityRenderer(
+                    com.swampwanderer.SwampWandererMod.GLADIATOR.get(),
+                    entityType -> new yesman.epicfight.client.renderer.patched.entity.PHumanoidRenderer<
+                        com.swampwanderer.entity.GladiatorEntity,
+                        GladiatorEpicFightPatch,
+                        net.minecraft.client.model.HumanoidModel<com.swampwanderer.entity.GladiatorEntity>,
+                        com.swampwanderer.client.GladiatorRenderer,
+                        yesman.epicfight.client.mesh.HumanoidMesh
+                    >(
+                        yesman.epicfight.api.client.model.Meshes.BIPED,
+                        e.getContext(),
+                        entityType
+                    )
+                );
+                org.slf4j.LoggerFactory.getLogger("SwampWandererEF")
+                    .info("Registered Epic Fight PHumanoidRenderer for shadow_assassin and gladiator");
+            });
             yesman.epicfight.api.client.event.EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.registerEvent((event) -> {
                 var player = event.getPlayerPatch().getOriginal();
                 if (player != null && player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem) {
@@ -441,6 +596,14 @@ public final class EpicFightCompat {
         event.getTypeEntry().put(
             ResourceLocation.fromNamespaceAndPath("swampwanderer", "twin_fangs"),
             TWIN_FANGS_PRESET
+        );
+        event.getTypeEntry().put(
+            ResourceLocation.fromNamespaceAndPath("swampwanderer", "shadow_tanto"),
+            SHADOW_TANTO_PRESET
+        );
+        event.getTypeEntry().put(
+            ResourceLocation.fromNamespaceAndPath("swampwanderer", "gladiator_hatchets"),
+            GLADIATOR_HATCHETS_PRESET
         );
         event.getTypeEntry().put(
             ResourceLocation.fromNamespaceAndPath("swampwanderer", "lich_katana_revolver"),

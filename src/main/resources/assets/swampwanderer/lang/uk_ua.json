@@ -609,5 +609,12 @@
   "tooltip.swampwanderer.shadow_tanto.dual_wield": "Парні тіньові клинки",
   "tooltip.swampwanderer.shadow_tanto.blind_spot": "• ПКМ «Сліпа зона»: дим, скид агро, невидимість (3 с) і Швидкість II",
   "tooltip.swampwanderer.shadow_tanto.ambush": "• Перший удар після диму: +25% шкоди",
-  "message.swampwanderer.shadow_tanto.no_mana": "Недостатньо мани для «Сліпої зони»!"
+  "message.swampwanderer.shadow_tanto.no_mana": "Недостатньо мани для «Сліпої зони»!",
+  "entity.swampwanderer.gladiator": "Гладіатор",
+  "item.swampwanderer.gladiator_spawn_egg": "Яйце виклику Гладіатора",
+  "item.swampwanderer.gladiator_hatchets": "Парні топірики Гладіатора",
+  "tooltip.swampwanderer.gladiator_hatchets.dual_wield": "Парна зброя Берсерка",
+  "tooltip.swampwanderer.gladiator_hatchets.fury_flurry": "• ПКМ «Шквал Люті» (5 с): +30% швидк. атаки, +15% урон",
+  "tooltip.swampwanderer.gladiator_hatchets.fury_risk": "• Під час люті: +10% вхідної шкоди по тобі",
+  "message.swampwanderer.gladiator_hatchets.no_mana": "Недостатньо мани для «Шквалу Люті»!"
 }

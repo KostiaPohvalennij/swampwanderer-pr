@@ -8,6 +8,7 @@
     "minecraft:diamond_axe",
     "minecraft:netherite_axe",
     "minecraft:mace",
+    "swampwanderer:gladiator_hatchets",
     { "id": "#epicfight:greatswords", "required": false },
     { "id": "#epicfight:tachi", "required": false },
     { "id": "#epicfight:longswords", "required": false },

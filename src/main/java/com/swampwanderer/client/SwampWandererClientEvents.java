@@ -24,6 +24,7 @@ public final class SwampWandererClientEvents {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer((EntityType) SwampWandererMod.FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.SHADOW_ASSASSIN.get(), ShadowAssassinRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.GLADIATOR.get(), GladiatorRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.TOXIC_GLOB.get(), ctx -> new SimpleProjectileRenderer(ctx, 4880940, 0.45f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.PETAL_PROJECTILE.get(), ctx -> new SimpleProjectileRenderer(ctx, 9388633, 0.3f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.ROOT_LASH.get(), ctx -> new SimpleProjectileRenderer(ctx, 2373148, 0.4f));
@@ -93,34 +94,6 @@ public final class SwampWandererClientEvents {
                 (stack, level, entity, seed) ->
                     ChimeraYamatoClientHandler.getClientCharges() > 0 ? 1.0f : 0.0f
             );
-            if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.PATCHED_ITEM.registerEvent(e -> {
-                    e.addItemRenderer(
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "twin_fangs"),
-                        RenderTwinFangs::new
-                    );
-                    e.addItemRenderer(
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "lich_katana_revolver"),
-                        RenderLichKatanaRevolver::new
-                    );
-                    e.addItemRenderer(
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "chimera_yamato"),
-                        RenderChimeraYamato::new
-                    );
-                    e.addItemRenderer(
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "bloodsand_bastion"),
-                        RenderBloodsandBastion::new
-                    );
-                    e.addItemRenderer(
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "hive_crook"),
-                        RenderHiveCrook::new
-                    );
-                    e.addItemRenderer(
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "shadow_tanto"),
-                        RenderShadowTanto::new
-                    );
-                });
-            }
         });
     }
 }
