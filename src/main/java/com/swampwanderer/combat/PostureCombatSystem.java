@@ -477,7 +477,11 @@ public final class PostureCombatSystem {
 
     @SubscribeEvent
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity().level().isClientSide) {
+        if (event.getEntity().level().isClientSide) return;
+        DamageSource src = event.getSource();
+        if (src.getEntity() instanceof ServerPlayer atk
+                && (atk.hasEffect(SwampWandererMod.ROOT_STUN) || isStaggered(atk) || GrabCombatSystem.isGrabbed(atk))) {
+            event.setCanceled(true);
             return;
         }
         LivingEntity victim = event.getEntity();
@@ -486,17 +490,12 @@ public final class PostureCombatSystem {
 
         // Vanilla shield Perfect Guard fallback
         if (victim instanceof ServerPlayer defender && defender.isBlocking() && !EpicFightSkillBridge.isHoldingGuard(defender)) {
-            if (tryHandlePerfectGuard(defender, event.getSource(), event.getAmount())) {
+            if (tryHandlePerfectGuard(defender, src, event.getAmount())) {
                 event.setCanceled(true);
                 return;
             }
         }
-
-        if (isGuardBroken(victim)) {
-            event.setAmount(event.getAmount() * (float) (1.0 + cfg.guardBreakVulnerabilityBonus));
-        }
-
-        DamageSource src = event.getSource();
+        if (isGuardBroken(victim)) event.setAmount(event.getAmount() * (float) (1.0 + cfg.guardBreakVulnerabilityBonus));
         if (src.getEntity() instanceof ServerPlayer sp
                 && src.isDirect()
                 && src.getDirectEntity() == sp

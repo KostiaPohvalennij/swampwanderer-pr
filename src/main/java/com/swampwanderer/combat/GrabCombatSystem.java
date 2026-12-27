@@ -113,8 +113,19 @@ public final class GrabCombatSystem {
         return player != null && SESSIONS.containsKey(player.getUUID());
     }
 
+    public static boolean isGrabbed(LivingEntity entity) {
+        if (entity == null) return false;
+        UUID id = entity.getUUID();
+        for (GrabSession s : SESSIONS.values()) {
+            if (s.targetUuid.equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void handleAction(ServerPlayer player, byte action) {
-        if (player == null || !player.isAlive() || player.isSpectator()) {
+        if (player == null || !player.isAlive() || player.isSpectator() || isGrabbed(player)) {
             return;
         }
         switch (action) {

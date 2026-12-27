@@ -87,6 +87,16 @@ public final class GrabClientHandler {
         return mc.player != null && HOLDER_TO_TARGET.containsKey(mc.player.getId());
     }
 
+    public static boolean isLocalPlayerGrabbed() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && HOLDER_TO_TARGET.containsValue(mc.player.getId());
+    }
+
+    private static boolean isLocalPlayerStunLocked(Minecraft mc) {
+        return mc.player != null
+            && (isLocalPlayerGrabbed() || mc.player.hasEffect(SwampWandererMod.ROOT_STUN));
+    }
+
     public static int getLocalTargetId() {
         return localTargetId;
     }
@@ -171,6 +181,12 @@ public final class GrabClientHandler {
             }
             if (isLocalPlayerHolding() && net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
                 consumeEpicFightAttackDuringGrab();
+            } else if (isLocalPlayerStunLocked(mc)) {
+                while (mc.options.keyAttack.consumeClick()) {}
+                while (mc.options.keyUse.consumeClick()) {}
+                if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
+                    consumeAllEpicFightActions();
+                }
             }
         }
 
@@ -248,9 +264,23 @@ public final class GrabClientHandler {
             }
         }
 
+        private static void consumeAllEpicFightActions() {
+            try {
+                while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {}
+                while (yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL.consumeClick()) {}
+                while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
+                while (yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.consumeClick()) {}
+            } catch (Throwable t) {
+                if (!loggedConsumeAttackError) {
+                    loggedConsumeAttackError = true;
+                    LOGGER.warn("[GrabClient] Failed to consume Epic Fight key mappings while stun-locked", t);
+                }
+            }
+        }
+
         @SubscribeEvent
         public static void onMovementInput(MovementInputUpdateEvent event) {
-            if (!isLocalPlayerHolding()) {
+            if (!isLocalPlayerHolding() && !isLocalPlayerGrabbed()) {
                 return;
             }
             var input = event.getInput();
@@ -266,11 +296,17 @@ public final class GrabClientHandler {
 
         @SubscribeEvent
         public static void onMouseButtonPre(InputEvent.MouseButton.Pre event) {
-            if (!isLocalPlayerHolding()) {
-                return;
-            }
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.screen != null) {
+                return;
+            }
+            if (isLocalPlayerStunLocked(mc)) {
+                if (event.getAction() == GLFW.GLFW_PRESS) {
+                    event.setCanceled(true);
+                }
+                return;
+            }
+            if (!isLocalPlayerHolding()) {
                 return;
             }
             // Intercept LMB BEFORE Epic Fight reads raw mouse input to trigger its own combo attacks
@@ -282,11 +318,16 @@ public final class GrabClientHandler {
 
         @SubscribeEvent
         public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
-            if (!event.isAttack() || !isLocalPlayerHolding()) {
-                return;
-            }
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.screen != null) {
+                return;
+            }
+            if (isLocalPlayerStunLocked(mc)) {
+                event.setCanceled(true);
+                event.setSwingHand(false);
+                return;
+            }
+            if (!event.isAttack() || !isLocalPlayerHolding()) {
                 return;
             }
             event.setCanceled(true);

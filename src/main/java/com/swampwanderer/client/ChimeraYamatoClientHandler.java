@@ -280,7 +280,10 @@ public final class ChimeraYamatoClientHandler {
             if (e.getValue() <= 0) continue;
             var ent = mc.level.getEntity(e.getKey());
             if (ent instanceof LivingEntity le && le.isAlive()) {
-                emitBodyLightning(ps, buf, camPos, le, partialTick, 9, 0.022f, 255);
+                boolean remoteCharging = le instanceof net.minecraft.world.entity.player.Player
+                    && le.getMainHandItem().getItem() instanceof ChimeraYamatoItem;
+                emitBodyLightning(ps, buf, camPos, le, partialTick,
+                    remoteCharging ? 6 : 9, remoteCharging ? 0.016f : 0.022f, remoteCharging ? 220 : 255);
                 any = true;
             }
         }

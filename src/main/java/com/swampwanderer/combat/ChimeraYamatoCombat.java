@@ -214,14 +214,6 @@ public final class ChimeraYamatoCombat {
                 continue;
             }
             if (!st.charging) {
-                // Subtle electric sparks visible to other players while Yamato holds charges
-                if (st.charges > 0 && isHoldingYamato(player) && player.tickCount % 8 == 0) {
-                    player.serverLevel().sendParticles(
-                        ParticleTypes.ELECTRIC_SPARK,
-                        player.getX(), player.getY() + 1.05, player.getZ(),
-                        2, 0.28, 0.45, 0.28, 0.04
-                    );
-                }
                 continue;
             }
             if (!isHoldingYamato(player) || st.charges >= MAX_CHARGES) {
@@ -236,20 +228,13 @@ public final class ChimeraYamatoCombat {
             }
             st.progress += MANA_DRAIN_PER_TICK;
             ServerLevel sl = player.serverLevel();
-            // Server-broadcast charging lightning arcs & sparks so all multiplayer observers see them
-            if (player.tickCount % 2 == 0) {
-                var rng = player.getRandom();
-                double sx = player.getX() + (rng.nextDouble() - 0.5) * 0.9;
-                double sy = player.getY() + 0.35 + rng.nextDouble() * 1.4;
-                double sz = player.getZ() + (rng.nextDouble() - 0.5) * 0.9;
-                double ex = player.getX() + (rng.nextDouble() - 0.5) * 0.9;
-                double ey = player.getY() + 0.35 + rng.nextDouble() * 1.4;
-                double ez = player.getZ() + (rng.nextDouble() - 0.5) * 0.9;
-                IronsSpellbooksCompat.spawnZapArc(sl, sx, sy, sz, ex, ey, ez);
-                sl.sendParticles(
-                    ParticleTypes.ELECTRIC_SPARK,
-                    player.getX(), player.getY() + 1.0, player.getZ(),
-                    4, 0.35, 0.55, 0.35, 0.08
+            if (player.tickCount % 4 == 0) {
+                IronsSpellbooksCompat.spawnSparkParticle(
+                    sl, player.getX(), player.getY() + 1.0, player.getZ(), 0.18f, 0.65f, 1.0f
+                );
+                // Broadcast the exact same fine blue body-lightning arcs to nearby players in multiplayer
+                PacketDistributor.sendToPlayersTrackingEntity(
+                    player, new ProgressionNetwork.ElectroshockVfxPayload(player.getId(), 6)
                 );
             }
             if (st.progress >= MANA_PER_CHARGE) {

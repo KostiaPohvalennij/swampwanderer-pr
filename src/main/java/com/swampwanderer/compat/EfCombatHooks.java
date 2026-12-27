@@ -187,12 +187,17 @@ final class EfCombatHooks {
 
     private static boolean isBloodsandControlsLocked(Object entityObj) {
         if (entityObj instanceof ServerPlayer sp) {
-            return com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(sp);
+            return com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(sp)
+                || com.swampwanderer.combat.GrabCombatSystem.isGrabbed(sp)
+                || sp.hasEffect(com.swampwanderer.SwampWandererMod.ROOT_STUN)
+                || com.swampwanderer.combat.PostureCombatSystem.isStaggered(sp);
         }
         if (entityObj instanceof Player p
                 && p.level().isClientSide
                 && FMLEnvironment.dist.isClient()) {
-            return com.swampwanderer.client.BloodsandBastionClientHandler.isLocalPlayerControlsLocked();
+            return com.swampwanderer.client.BloodsandBastionClientHandler.isLocalPlayerControlsLocked()
+                || com.swampwanderer.client.GrabClientHandler.isLocalPlayerGrabbed()
+                || p.hasEffect(com.swampwanderer.SwampWandererMod.ROOT_STUN);
         }
         return false;
     }
