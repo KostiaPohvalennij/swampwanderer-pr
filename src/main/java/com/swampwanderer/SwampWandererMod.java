@@ -55,6 +55,7 @@ import com.swampwanderer.item.ApprenticeMageArmorItem;
 import com.swampwanderer.item.BlightShroudArmorItem;
 import com.swampwanderer.item.BloodsandBastionItem;
 import com.swampwanderer.item.ChimeraYamatoItem;
+import com.swampwanderer.item.BattlemageArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ElementalEndgameArmorItem;
 import com.swampwanderer.item.ElementalMageArmorItem;
@@ -431,6 +432,20 @@ public class SwampWandererMod {
     public static final DeferredItem<ElementalEndgameArmorItem> PLAGUE_PARAGON_LEGGINGS = ITEMS.register("plague_paragon_leggings", () -> new ElementalEndgameArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.LEGGINGS, ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON));
     public static final DeferredItem<ElementalEndgameArmorItem> PLAGUE_PARAGON_BOOTS = ITEMS.register("plague_paragon_boots", () -> new ElementalEndgameArmorItem(PLAGUE_ALCHEMIST_MATERIAL, ArmorItem.Type.BOOTS, ElementalEndgameArmorItem.EndgameTier.PLAGUE_PARAGON));
     public static final java.util.List<DeferredItem<WarriorSubclassArmorItem>> WARRIOR_SUBCLASS_ARMOR_ITEMS = registerWarriorSubclassArmorSets();
+    public static final java.util.List<DeferredItem<BattlemageArmorItem>> BATTLEMAGE_LYNX_ARMOR_ITEMS = registerBattlemageLynxArmorSets();
+
+    private static java.util.List<DeferredItem<BattlemageArmorItem>> registerBattlemageLynxArmorSets() {
+        java.util.List<DeferredItem<BattlemageArmorItem>> list = new java.util.ArrayList<>();
+        ArmorItem.Type[] types = {ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS};
+        String[] suffixes = {"helmet", "chestplate", "leggings", "boots"};
+        for (BattlemageArmorItem.LynxSet set : BattlemageArmorItem.LynxSet.values()) {
+            for (int i = 0; i < types.length; i++) {
+                final ArmorItem.Type type = types[i];
+                list.add(ITEMS.register(set.itemPrefix + "_" + suffixes[i], () -> new BattlemageArmorItem(WAYFARER_WARRIOR_MATERIAL, type, set)));
+            }
+        }
+        return java.util.List.copyOf(list);
+    }
 
     private static java.util.List<DeferredItem<WarriorSubclassArmorItem>> registerWarriorSubclassArmorSets() {
         java.util.List<DeferredItem<WarriorSubclassArmorItem>> list = new java.util.ArrayList<>();
@@ -613,6 +628,7 @@ public class SwampWandererMod {
             output.accept(PLAGUE_PARAGON_LEGGINGS.get());
             output.accept(PLAGUE_PARAGON_BOOTS.get());
             WARRIOR_SUBCLASS_ARMOR_ITEMS.forEach(item -> output.accept(item.get()));
+            BATTLEMAGE_LYNX_ARMOR_ITEMS.forEach(item -> output.accept(item.get()));
             output.accept(SWAMP_ALLOY_INGOT.get());
             output.accept(CURSED_SWAMP_ROOTS.get());
             output.accept(NECROPOLIS_ASH.get());

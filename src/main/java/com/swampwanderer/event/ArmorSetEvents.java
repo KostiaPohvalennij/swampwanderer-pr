@@ -1,7 +1,10 @@
 package com.swampwanderer.event;
 
 import com.swampwanderer.SwampWandererMod;
+import com.swampwanderer.combat.WeaponAbilitySystem;
 import com.swampwanderer.item.ArmorBalanceConfig;
+import com.swampwanderer.item.BattlemageArmorItem;
+import com.swampwanderer.item.BattlemageArmorItem.LynxSet;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem.ArmorRole;
 import com.swampwanderer.item.ElementalEndgameArmorItem;
@@ -75,6 +78,22 @@ public final class ArmorSetEvents {
     }
 
     @SubscribeEvent
+    public static void onLivingDamagePre(LivingDamageEvent.Pre event) {
+        if (event.getNewDamage() <= 0.0F) {
+            return;
+        }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker
+            && event.getEntity() != attacker
+            && !WeaponAbilitySystem.isWeaponAbility(event.getSource())
+            && BattlemageArmorItem.hasFullSet(attacker, LynxSet.GRANDMASTER_LYNX)) {
+            float mul = BattlemageArmorItem.consumeSpellEmpowerMultiplier(attacker);
+            if (mul != 1.0f) {
+                event.setNewDamage(event.getNewDamage() * mul);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
         if (event.getNewDamage() <= 0.0F) {
             return;
@@ -88,9 +107,14 @@ public final class ArmorSetEvents {
             }
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker
-            && event.getEntity() != attacker
-            && WarriorSubclassArmorItem.hasFullSet(attacker, WarriorSet.CRIMSON_PARAGON)) {
-            WarriorSubclassArmorItem.triggerBerserkBloodlust(attacker);
+            && event.getEntity() != attacker) {
+            if (WarriorSubclassArmorItem.hasFullSet(attacker, WarriorSet.CRIMSON_PARAGON)) {
+                WarriorSubclassArmorItem.triggerBerserkBloodlust(attacker);
+            }
+            if (!WeaponAbilitySystem.isWeaponAbility(event.getSource())
+                && BattlemageArmorItem.hasFullSet(attacker, LynxSet.GRANDMASTER_LYNX)) {
+                BattlemageArmorItem.onNormalMeleeHit(attacker);
+            }
         }
     }
 }

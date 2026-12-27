@@ -307,6 +307,7 @@ final class IssCombatHooks {
                     event.getSpellLevel(),
                     event.getSchoolType() != null ? event.getSchoolType().getId() : null
                 );
+                com.swampwanderer.item.BattlemageArmorItem.onSpellCast(player);
             }
             ClassCombatCoreHandler.recordSupportSpellCast(player, spellId);
         });

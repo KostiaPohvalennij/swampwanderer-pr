@@ -2,6 +2,7 @@ package com.swampwanderer.client;
 
 import com.google.gson.JsonElement;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.item.WeaponTransformConfig;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -63,7 +64,13 @@ public class RenderGoblinSlayerPartisan extends RenderItemBase {
             OpenMatrix4f offMat = getCorrectionMatrix(entitypatch, InteractionHand.OFF_HAND, poses);
             poseStack.pushPose();
             MathUtils.mulStack(poseStack, offMat);
+            // Undo Epic Fight's -90 deg X sword-grip rotation so the shield sits vertically along the left forearm
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
             pair.leftHand.apply(poseStack);
+            if (holder != null && holder.isBlocking()) {
+                poseStack.translate(0.08f, 0.04f, -0.06f);
+                poseStack.mulPose(Axis.YP.rotationDegrees(-45.0f));
+            }
             itemRenderer.renderStatic(
                 this.offhandShield,
                 ItemDisplayContext.THIRD_PERSON_LEFT_HAND,

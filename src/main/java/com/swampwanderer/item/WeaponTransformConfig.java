@@ -107,8 +107,8 @@ public final class WeaponTransformConfig {
             new HandTransform(0.0f, -0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f)
         ));
         map.put("goblin_slayer_partisan", new WeaponPairTransform(
-            new HandTransform(0.0f, 0.24f, 0.0f, 2.0f, 0.0f, 0.0f, 1.0f),
-            new HandTransform(0.08f, -0.04f, -0.06f, 0.0f, 90.0f, 0.0f, 0.85f)
+            new HandTransform(0.0f, 0.10f, 0.0f, 4.0f, 92.0f, 4.0f, 1.0f),
+            new HandTransform(-0.18f, 0.06f, 0.04f, 0.0f, 78.0f, -6.0f, 1.15f)
         ));
         return map;
     }

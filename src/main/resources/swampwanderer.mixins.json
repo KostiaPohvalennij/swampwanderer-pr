@@ -10,7 +10,8 @@
     "TrueInvisibilityKeepMixin",
     "SpellPowerClassMixin",
     "ItemStackNoBreakMixin",
-    "AnvilMenuNoTooExpensiveMixin"
+    "AnvilMenuNoTooExpensiveMixin",
+    "ClearExtraBagMixin"
   ],
   "client": [
     "EnderStepClientFixMixin",

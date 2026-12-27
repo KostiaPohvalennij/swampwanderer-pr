@@ -41,13 +41,13 @@ PARTISAN_DISPLAY = {
 }
 
 SHIELD_DISPLAY = {
-    "thirdperson_righthand": {"rotation": [0, 90, 0],    "translation": [0.0, 0.0, 0.0],   "scale": [0.85, 0.85, 0.85]},
-    "thirdperson_lefthand":  {"rotation": [0, 90, 0],    "translation": [0.0, 0.0, 0.0],   "scale": [0.85, 0.85, 0.85]},
-    "firstperson_righthand": {"rotation": [0, 180, 0],   "translation": [0.0, 0.5, 0.0],   "scale": [0.75, 0.75, 0.75]},
-    "firstperson_lefthand":  {"rotation": [0, 180, 0],   "translation": [0.0, 0.5, 0.0],   "scale": [0.75, 0.75, 0.75]},
-    "gui":    {"rotation": [15, 25, -5],   "translation": [0.0, -0.5, 0.0],  "scale": [0.78, 0.78, 0.78]},
-    "ground": {"rotation": [0, 0, 0],      "translation": [0.0, 3.0, 0.0],   "scale": [0.55, 0.55, 0.55]},
-    "fixed":  {"rotation": [0, 0, 0],      "translation": [0.0, 0.0, 0.0],   "scale": [0.82, 0.82, 0.82]},
+    "thirdperson_righthand": {"rotation": [0, 0, 0],      "translation": [0.0, 0.0, 0.0],   "scale": [1.0, 1.0, 1.0]},
+    "thirdperson_lefthand":  {"rotation": [0, 0, 0],      "translation": [0.0, 0.0, 0.0],   "scale": [1.0, 1.0, 1.0]},
+    "firstperson_righthand": {"rotation": [0, 180, 0],    "translation": [0.0, 0.5, 0.0],   "scale": [0.75, 0.75, 0.75]},
+    "firstperson_lefthand":  {"rotation": [0, 180, 0],    "translation": [0.0, 0.5, 0.0],   "scale": [0.75, 0.75, 0.75]},
+    "gui":    {"rotation": [15, 25, -5],   "translation": [0.0, -0.5, 0.0],  "scale": [0.64, 0.64, 0.64]},
+    "ground": {"rotation": [0, 0, 0],      "translation": [0.0, 3.0, 0.0],   "scale": [0.50, 0.50, 0.50]},
+    "fixed":  {"rotation": [0, 0, 0],      "translation": [0.0, 0.0, 0.0],   "scale": [0.68, 0.68, 0.68]},
 }
 
 
@@ -383,7 +383,7 @@ def build_partisan_model():
 
 
 def build_shield_model():
-    """Heater/buckler shield facing -Z (front) and +Z (back grip), centered at [8, 8, 8]."""
+    """Large knightly heater/tower shield (~1.35x) facing -Z (front) and +Z (back grip), centered at [8, 8, 8]."""
     mb = ModelBuilder("swampwanderer:item/goblin_slayer_shield", SHIELD_DISPLAY)
     UV_FACE = (0, 0, 32, 32)
     UV_RIM = (32, 0, 56, 24)
@@ -391,35 +391,35 @@ def build_shield_model():
     UV_STRAPS = (32, 32, 56, 56)
     UV_BOSS = (56, 0, 64, 32)
 
-    # Main heater plate tapering toward bottom (z = 7.1..8.7)
-    mb.add("plate_top",     [3.0, 6.2, 7.1],  [13.0, 14.2, 8.5], UV_FACE)
-    mb.add("plate_mid",     [3.8, 3.4, 7.15], [12.2, 6.4, 8.45], UV_FACE)
-    mb.add("plate_bot",     [5.2, 1.4, 7.2],  [10.8, 3.6, 8.4],  UV_FACE)
-    mb.add("plate_tip",     [6.6, 0.2, 7.25], [9.4, 1.6, 8.35],  UV_FACE)
+    # Main enlarged heater plate tapering toward bottom (width 0.4..15.6, height -2.8..18.2)
+    mb.add("plate_top",     [1.2, 6.2, 7.0],   [14.8, 17.2, 8.6],  UV_FACE)
+    mb.add("plate_mid",     [2.2, 2.2, 7.05],  [13.8, 6.4, 8.55],  UV_FACE)
+    mb.add("plate_bot",     [4.0, -0.5, 7.1],  [12.0, 2.4, 8.5],   UV_FACE)
+    mb.add("plate_tip",     [5.8, -2.1, 7.15], [10.2, -0.3, 8.45], UV_FACE)
 
     # Oak/iron backing reinforcing layer
-    mb.add("back_core",     [3.6, 4.0, 8.45], [12.4, 13.6, 9.0], UV_BACK)
+    mb.add("back_core",     [2.0, 3.0, 8.55],  [14.0, 16.4, 9.2],  UV_BACK)
 
     # Heavy riveted steel perimeter rim (stepped heater silhouette matching MC block aesthetic)
-    mb.add("rim_top",       [2.2, 13.8, 6.8], [13.8, 15.0, 8.9], UV_RIM)
-    mb.add("rim_left",      [2.2, 6.0, 6.8],  [3.4, 14.0, 8.8],  UV_RIM)
-    mb.add("rim_right",     [12.6, 6.0, 6.8], [13.8, 14.0, 8.8], UV_RIM)
-    mb.add("rim_l_step1",   [3.0, 3.4, 6.85], [4.2, 6.4, 8.75],  UV_RIM)
-    mb.add("rim_r_step1",   [11.8, 3.4, 6.85], [13.0, 6.4, 8.75], UV_RIM)
-    mb.add("rim_l_step2",   [4.2, 1.4, 6.9],  [5.5, 3.6, 8.7],   UV_RIM)
-    mb.add("rim_r_step2",   [10.5, 1.4, 6.9], [11.8, 3.6, 8.7],  UV_RIM)
-    mb.add("rim_l_step3",   [5.5, 0.2, 6.95], [6.8, 1.6, 8.65],  UV_RIM)
-    mb.add("rim_r_step3",   [9.2, 0.2, 6.95], [10.5, 1.6, 8.65], UV_RIM)
-    mb.add("rim_bot_cap",   [6.4, -0.4, 6.95], [9.6, 0.8, 8.65], UV_RIM)
+    mb.add("rim_top",       [0.4, 16.6, 6.65], [15.6, 18.2, 9.0],  UV_RIM)
+    mb.add("rim_left",      [0.4, 6.0, 6.65],  [2.0, 16.9, 8.9],   UV_RIM)
+    mb.add("rim_right",     [14.0, 6.0, 6.65], [15.6, 16.9, 8.9],  UV_RIM)
+    mb.add("rim_l_step1",   [1.4, 2.2, 6.7],   [3.0, 6.4, 8.85],   UV_RIM)
+    mb.add("rim_r_step1",   [13.0, 2.2, 6.7],  [14.6, 6.4, 8.85],  UV_RIM)
+    mb.add("rim_l_step2",   [3.0, -0.6, 6.75], [4.6, 2.5, 8.8],    UV_RIM)
+    mb.add("rim_r_step2",   [11.4, -0.6, 6.75],[13.0, 2.5, 8.8],   UV_RIM)
+    mb.add("rim_l_step3",   [4.6, -2.2, 6.8],  [6.3, -0.3, 8.75],  UV_RIM)
+    mb.add("rim_r_step3",   [9.7, -2.2, 6.8],  [11.4, -0.3, 8.75], UV_RIM)
+    mb.add("rim_bot_cap",   [5.8, -2.8, 6.8],  [10.2, -1.3, 8.75], UV_RIM)
 
-    # Raised central iron boss (umbo) on the -Z front face
-    mb.add("boss_base",     [6.0, 7.2, 6.35], [10.0, 11.2, 7.2], UV_RIM)
-    mb.add("boss_dome",     [6.7, 7.9, 5.7],  [9.3, 10.5, 6.45], UV_BOSS)
+    # Bold raised central iron boss (umbo) on the -Z front face
+    mb.add("boss_base",     [5.3, 7.6, 6.1],   [10.7, 13.0, 7.15], UV_RIM)
+    mb.add("boss_dome",     [6.2, 8.5, 5.35],  [9.8, 12.1, 6.25],  UV_BOSS)
 
-    # Rear leather forearm straps + iron grip handle (on +Z side)
-    mb.add("strap_top",     [4.6, 10.6, 8.9], [11.4, 11.8, 9.8], UV_STRAPS)
-    mb.add("strap_bot",     [4.6, 5.8, 8.9],  [11.4, 7.0, 9.8],  UV_STRAPS)
-    mb.add("handle_bar",    [7.3, 6.6, 9.7],  [8.7, 11.0, 10.8], UV_IRON_REF(UV_RIM))
+    # Wide rear leather forearm straps + iron grip handle (on +Z side)
+    mb.add("strap_top",     [3.4, 12.6, 9.1],  [12.6, 14.2, 10.2], UV_STRAPS)
+    mb.add("strap_bot",     [3.4, 6.2, 9.1],   [12.6, 7.8, 10.2],  UV_STRAPS)
+    mb.add("handle_bar",    [7.1, 7.2, 10.0],  [8.9, 13.2, 11.2],  UV_IRON_REF(UV_RIM))
 
     return mb
 

@@ -32,6 +32,7 @@ public final class ArmorCreativeTabHelper {
         WARRIOR("Воїн"),
         TANK("Танк"),
         BERSERK("Берсерк"),
+        BATTLE_MAGE("Бойовий маг"),
         MAGE("Маг"),
         ASSASSIN("Асасин"),
         ALCHEMIST("Алхімік"),
@@ -209,12 +210,20 @@ public final class ArmorCreativeTabHelper {
             list.add(new ArmorSetEntry(wClasses[i], wTiers[i], wItems.get(base), wItems.get(base + 1), wItems.get(base + 2), wItems.get(base + 3)));
         }
 
+        // Battle Mage (Witcher Cat School — Lynx T1-T3, Mastercrafted Lynx, Grandmaster Lynx)
+        List<? extends Supplier<? extends Item>> bmItems = SwampWandererMod.BATTLEMAGE_LYNX_ARMOR_ITEMS;
+        TierFilter[] bmTiers = {TierFilter.TIER_1, TierFilter.TIER_2, TierFilter.TIER_3, TierFilter.LATE_T1, TierFilter.LATE_T2};
+        for (int i = 0; i < bmTiers.length && i * 4 + 3 < bmItems.size(); i++) {
+            int base = i * 4;
+            list.add(new ArmorSetEntry(ClassFilter.BATTLE_MAGE, bmTiers[i], bmItems.get(base), bmItems.get(base + 1), bmItems.get(base + 2), bmItems.get(base + 3)));
+        }
+
         cachedSets = List.copyOf(list);
         return cachedSets;
     }
 
     private static boolean isWarriorBranch(ClassFilter cls) {
-        return cls == ClassFilter.WARRIOR || cls == ClassFilter.ASSASSIN || cls == ClassFilter.TANK || cls == ClassFilter.BERSERK;
+        return cls == ClassFilter.WARRIOR || cls == ClassFilter.ASSASSIN || cls == ClassFilter.TANK || cls == ClassFilter.BERSERK || cls == ClassFilter.BATTLE_MAGE;
     }
 
     public static void applyLayout(CreativeModeInventoryScreen.ItemPickerMenu menu) {

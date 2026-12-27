@@ -173,7 +173,7 @@ public final class EpicFightCompat {
                 Animations.SPEAR_DASH,
                 Animations.SPEAR_ONEHAND_AIR_SLASH
             )
-            .livingMotionModifier(Styles.ONE_HAND, LivingMotions.BLOCK, Animations.SPEAR_GUARD)
+            .livingMotionModifier(Styles.ONE_HAND, LivingMotions.BLOCK, Animations.BIPED_BLOCK)
             .comboCancel((style) -> false);
 
     public static final Function<Item, CapabilityItem.Builder<?>> LICH_KATANA_REVOLVER_PRESET = (item) ->

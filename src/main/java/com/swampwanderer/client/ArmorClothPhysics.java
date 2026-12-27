@@ -1,6 +1,7 @@
 package com.swampwanderer.client;
 
 import com.swampwanderer.item.ApprenticeMageArmorItem;
+import com.swampwanderer.item.BattlemageArmorItem;
 import com.swampwanderer.item.BlightShroudArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ElementalEndgameArmorItem;
@@ -58,6 +59,7 @@ public final class ArmorClothPhysics {
 
     private static boolean isSwampArmor(Item item) {
         return item instanceof WarriorSubclassArmorItem
+            || item instanceof BattlemageArmorItem
             || item instanceof ElementalEndgameArmorItem
             || item instanceof WayfarerWarriorArmorItem
             || item instanceof BlightShroudArmorItem
@@ -71,13 +73,25 @@ public final class ArmorClothPhysics {
         return item instanceof WarriorSubclassArmorItem w && w.getWarriorSet().isGladiator();
     }
 
+    private static boolean isSleevelessBattlemage(Item item) {
+        if (!(item instanceof BattlemageArmorItem bm)) {
+            return false;
+        }
+        BattlemageArmorItem.LynxSet set = bm.getLynxSet();
+        return set == BattlemageArmorItem.LynxSet.LYNX_T1
+            || set == BattlemageArmorItem.LynxSet.LYNX_T2
+            || set == BattlemageArmorItem.LynxSet.LYNX_T3;
+    }
+
     public static void hideCoveredOuterSkinLayers(AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model) {
         Item chestItem = player.getItemBySlot(EquipmentSlot.CHEST).getItem();
         if (isSwampArmor(chestItem)) {
             model.jacket.visible = false;
-            model.rightSleeve.visible = false;
-            if (!isGladiator(chestItem)) {
-                model.leftSleeve.visible = false;
+            if (!isSleevelessBattlemage(chestItem)) {
+                model.rightSleeve.visible = false;
+                if (!isGladiator(chestItem)) {
+                    model.leftSleeve.visible = false;
+                }
             }
         }
         Item legsItem = player.getItemBySlot(EquipmentSlot.LEGS).getItem();

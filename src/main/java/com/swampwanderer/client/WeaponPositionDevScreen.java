@@ -89,7 +89,7 @@ public class WeaponPositionDevScreen extends Screen {
 
     private boolean isTwinFangsSelected() {
         String id = weapons.get(selectedWeaponIdx).id();
-        return "twin_bog_iron_fangs".equals(id) || "shadow_tanto".equals(id) || "gladiator_hatchets".equals(id) || "goblin_slayer_partisan".equals(id);
+        return "twin_bog_iron_fangs".equals(id) || "shadow_tanto".equals(id) || "gladiator_hatchets".equals(id);
     }
 
     @Override

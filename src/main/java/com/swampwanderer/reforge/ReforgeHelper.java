@@ -112,6 +112,13 @@ public final class ReforgeHelper {
                 default -> ItemRarity.EPIC;
             };
         }
+        if (item instanceof com.swampwanderer.item.BattlemageArmorItem bm) {
+            return switch (bm.getLynxSet().reforgeTier()) {
+                case 1 -> ItemRarity.RARE;
+                case 3 -> ItemRarity.LEGENDARY;
+                default -> ItemRarity.EPIC;
+            };
+        }
         if (item instanceof com.swampwanderer.item.ShadowTantoItem) {
             return ItemRarity.EPIC;
         }

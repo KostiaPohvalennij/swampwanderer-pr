@@ -96,6 +96,26 @@
     "swampwanderer:crimson_paragon_helmet",
     "swampwanderer:crimson_paragon_chestplate",
     "swampwanderer:crimson_paragon_leggings",
-    "swampwanderer:crimson_paragon_boots"
+    "swampwanderer:crimson_paragon_boots",
+    "swampwanderer:lynx_t1_helmet",
+    "swampwanderer:lynx_t1_chestplate",
+    "swampwanderer:lynx_t1_leggings",
+    "swampwanderer:lynx_t1_boots",
+    "swampwanderer:lynx_t2_helmet",
+    "swampwanderer:lynx_t2_chestplate",
+    "swampwanderer:lynx_t2_leggings",
+    "swampwanderer:lynx_t2_boots",
+    "swampwanderer:lynx_t3_helmet",
+    "swampwanderer:lynx_t3_chestplate",
+    "swampwanderer:lynx_t3_leggings",
+    "swampwanderer:lynx_t3_boots",
+    "swampwanderer:mastercrafted_lynx_helmet",
+    "swampwanderer:mastercrafted_lynx_chestplate",
+    "swampwanderer:mastercrafted_lynx_leggings",
+    "swampwanderer:mastercrafted_lynx_boots",
+    "swampwanderer:grandmaster_lynx_helmet",
+    "swampwanderer:grandmaster_lynx_chestplate",
+    "swampwanderer:grandmaster_lynx_leggings",
+    "swampwanderer:grandmaster_lynx_boots"
   ]
 }
