@@ -420,13 +420,14 @@ public final class PostureCombatSystem {
 
         if (defender.level() instanceof ServerLevel sl) {
             Vec3 sparkPos = defender.getEyePosition().add(defender.getLookAngle().normalize().scale(0.85)).add(0.0, -0.25, 0.0);
-            sl.sendParticles(ParticleTypes.CRIT, sparkPos.x, sparkPos.y, sparkPos.z, 14, 0.18, 0.18, 0.18, 0.14);
-            sl.sendParticles(ParticleTypes.WAX_ON, sparkPos.x, sparkPos.y, sparkPos.z, 8, 0.2, 0.2, 0.2, 0.05);
-            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.85f, 1.85f);
-            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.65f, 1.65f);
+            sl.sendParticles(ParticleTypes.FLASH, sparkPos.x, sparkPos.y, sparkPos.z, 1, 0.0, 0.0, 0.0, 0.0);
+            sl.sendParticles(ParticleTypes.CRIT, sparkPos.x, sparkPos.y, sparkPos.z, 22, 0.22, 0.22, 0.22, 0.22);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, sparkPos.x, sparkPos.y, sparkPos.z, 14, 0.24, 0.24, 0.24, 0.16);
+            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.95f, 1.65f);
+            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.0f, 1.55f);
         }
         defender.displayClientMessage(Component.translatable("message.swampwanderer.combat.perfect_guard").withStyle(ChatFormatting.GOLD), true);
-        ProgressionNetwork.sendCombatFeel(defender, KIND_PERFECT_GUARD, 0.35f, 2);
+        ProgressionNetwork.sendCombatFeel(defender, KIND_PERFECT_GUARD, 0.62f, 4);
     }
 
     public static void onPerfectDodge(ServerPlayer player, float staminaRefund, boolean useMana) {

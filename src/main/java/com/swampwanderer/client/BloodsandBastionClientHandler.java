@@ -370,6 +370,8 @@ public final class BloodsandBastionClientHandler {
 
         // 2) Mouse 4 hold/release -> Native Epic Fight LivingMotions.AIM (via MODIFY_PLAYER_LIVING_MOTION_COMPOSITE)
         if (aiming) {
+            // Keep player body & server look vector aligned with over-the-shoulder camera while aiming
+            ShoulderCameraAimHelper.alignPlayerToCamera(mc);
             if (!throwKeyDown) {
                 long heldMs = System.currentTimeMillis() - aimStartMs;
                 aiming = false;
@@ -440,6 +442,7 @@ public final class BloodsandBastionClientHandler {
         } else if (throwKeyDown && !isTridentThrown(mc.player.getId())) {
             aiming = true;
             aimStartMs = System.currentTimeMillis();
+            ShoulderCameraAimHelper.alignPlayerToCamera(mc);
             stopActiveGuardAndHolding(mc);
             consumeBlockedInputs(mc, false);
             startAimLayer(mc);

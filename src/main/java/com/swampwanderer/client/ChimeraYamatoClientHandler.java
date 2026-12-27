@@ -119,6 +119,7 @@ public final class ChimeraYamatoClientHandler {
         }
 
         while (InventoryTabsHandler.BACKSTAB_STRIKE_KEY.consumeClick()) {
+            ShoulderCameraAimHelper.alignPlayerToCamera(mc);
             PacketDistributor.sendToServer(new ProgressionNetwork.YamatoActionPayload(
                 ChimeraYamatoCombat.ACTION_JUDGEMENT_CUT
             ));
@@ -176,6 +177,7 @@ public final class ChimeraYamatoClientHandler {
             float progress = ap.getElapsedTime() / total;
             if (!firedForCurrentEfAttack && progress >= 0.42f) {
                 firedForCurrentEfAttack = true;
+                ShoulderCameraAimHelper.alignPlayerToCamera(mc);
                 PacketDistributor.sendToServer(new ProgressionNetwork.YamatoActionPayload(
                     ChimeraYamatoCombat.ACTION_SWING_SLASH
                 ));
