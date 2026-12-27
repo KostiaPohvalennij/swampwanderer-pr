@@ -223,6 +223,13 @@ public final class ClassDuelistHandler {
         return Math.max(1.0, base);
     }
 
+    public static int getExtraParryWindowTicks(ServerPlayer player) {
+        if (!isDuelistPerkActive(player, ClassPerk.DUELIST_PARRY_WINDOW)) {
+            return 0;
+        }
+        return Math.max(0, ClassConfigManager.get().duelistPerks.parryWindowBonusTicks);
+    }
+
     private static boolean isDuelistPerkActive(ServerPlayer player, ClassPerk perk) {
         if (player == null || perk == null) {
             return false;

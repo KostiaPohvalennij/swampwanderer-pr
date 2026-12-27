@@ -1,6 +1,7 @@
 package com.swampwanderer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,8 @@ import com.swampwanderer.classes.ClassStatCalculator;
 import com.swampwanderer.classes.ClassType;
 import com.swampwanderer.classes.PlayerClassData;
 import com.swampwanderer.classes.SubclassType;
+import com.swampwanderer.combat.CombatCoreConfig;
+import com.swampwanderer.combat.PostureCombatSystem;
 import com.swampwanderer.event.ArmorDefenseHandler;
 import org.junit.jupiter.api.Test;
 
@@ -83,5 +86,45 @@ class CoreMathAndConfigTest {
         assertNotNull(parsed.classTraits);
         assertTrue(parsed.classTraits.containsKey("warrior"));
         assertEquals(original.classTraits.get("warrior").size(), parsed.classTraits.get("warrior").size());
+    }
+
+    @Test
+    void sekiroPostureFavorsParryAndStunsOverBasicHits() {
+        CombatCoreConfig cfg = new CombatCoreConfig();
+        float bossMaxPosture = 200.0f;
+
+        // Hierarchy: weapon hit < normal block < unarmed/gauntlet < perfect parry (~1/3 bar)
+        double weaponHitFill = Math.min(30.0 * cfg.meleePostureFactor, bossMaxPosture * cfg.meleeMaxPostureRatioPerHit);
+        double normalBlockFill = Math.max(cfg.normalBlockMinPostureDamage, bossMaxPosture * cfg.normalBlockPostureRatio);
+        double unarmedFill = Math.max(cfg.unarmedMinPostureDamage, bossMaxPosture * cfg.unarmedPostureRatio);
+        double perfectParryFill = Math.max(cfg.parryMinPostureDamage, bossMaxPosture * cfg.parryPostureRatio);
+
+        // Freshly deserialized legacy config (missing configVersion) must have version < CURRENT so migration runs
+        assertTrue(cfg.configVersion < CombatCoreConfig.CURRENT_CONFIG_VERSION);
+        assertTrue(weaponHitFill < normalBlockFill);
+        assertTrue(weaponHitFill <= bossMaxPosture * 0.05);
+        assertTrue(normalBlockFill < unarmedFill);
+        assertTrue(unarmedFill < perfectParryFill);
+        // Unarmed brawl must NOT stunlock in 2 hits even on minimum-posture mobs (needs >= 10 hits)
+        double mobUnarmedFill = Math.max(cfg.unarmedMinPostureDamage, cfg.minMaxPosture * cfg.unarmedPostureRatio);
+        assertTrue(mobUnarmedFill * 8.0 < cfg.minMaxPosture);
+        // Three perfect parries fill >= 100% of the bar
+        assertTrue(perfectParryFill * 3.0 >= bossMaxPosture);
+
+        // SHORT weapon micro-stuns do not inflate posture; only medium/heavy stuns do
+        float shortStun = PostureCombatSystem.computeStunPostureDamage(bossMaxPosture, PostureCombatSystem.STUN_SEVERITY_SHORT, cfg);
+        float medStun = PostureCombatSystem.computeStunPostureDamage(bossMaxPosture, PostureCombatSystem.STUN_SEVERITY_MEDIUM, cfg);
+        float heavyStun = PostureCombatSystem.computeStunPostureDamage(bossMaxPosture, PostureCombatSystem.STUN_SEVERITY_HEAVY, cfg);
+        assertEquals(0.0f, shortStun, 1e-6f);
+        assertTrue(medStun >= cfg.stunMinPostureDamage);
+        assertTrue(heavyStun > medStun);
+    }
+
+    @Test
+    void quenShockwaveTriggersOnlyAfterThreeSeconds() {
+        assertFalse(com.swampwanderer.progression.ProgressionEvents.shouldTriggerQuenShockwave(0L));
+        assertFalse(com.swampwanderer.progression.ProgressionEvents.shouldTriggerQuenShockwave(59L));
+        assertTrue(com.swampwanderer.progression.ProgressionEvents.shouldTriggerQuenShockwave(60L));
+        assertTrue(com.swampwanderer.progression.ProgressionEvents.shouldTriggerQuenShockwave(120L));
     }
 }

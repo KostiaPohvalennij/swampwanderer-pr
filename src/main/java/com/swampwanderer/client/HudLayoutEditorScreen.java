@@ -21,7 +21,7 @@ public class HudLayoutEditorScreen extends Screen {
         new BoxDef(ClientHudConfig.W_PARTY, "hud.swampwanderer.editor.party", 118, 52),
         new BoxDef(ClientHudConfig.W_PROCS, "hud.swampwanderer.editor.procs", 92, 29),
         new BoxDef(ClientHudConfig.W_HINTS, "hud.swampwanderer.editor.hints", 82, 26),
-        new BoxDef(ClientHudConfig.W_POSTURE, "hud.swampwanderer.editor.posture", 110, 12),
+        new BoxDef(ClientHudConfig.W_POSTURE, "hud.swampwanderer.editor.posture", 112, 12),
         new BoxDef(ClientHudConfig.W_DUMMY, "hud.swampwanderer.editor.dummy", 150, 120)
     };
 

@@ -103,6 +103,7 @@ public enum ClassPerk {
     DUELIST_FOCUS("duelist:focus", "duelist", "Зосередження", "Зосер.", Kind.PASSIVE, 1, 1, 20, true, "%", "Після 3 звичайних влучань наступне заклинання коштує на 25% менше мани."),
     DUELIST_RHYTHM("duelist:rhythm", "duelist", "Ритм", "Ритм", Kind.PASSIVE, 1, 1, 20, true, "%", "Звичайні влучання підвищують швидкість атаки до +10%. Скидається при отриманні шкоди."),
     DUELIST_BLITZ("duelist:blitz", "duelist", "Бліц", "Бліц", Kind.PASSIVE, 1, 1, 20, false, " с", "Ухиляння впритул до ворога скорочує кулдаун заклинань Iron's на 1 с (раз на 5 с)."),
+    DUELIST_PARRY_WINDOW("duelist:parry_window", "duelist", "Відточений відбив", "Відбив +", Kind.PASSIVE, 1, 1, 20, false, " с", "Збільшує вікно ідеального парирування з 0.15 с до 0.25 с."),
     DUELIST_F50("duelist:final_blade_dance", "duelist", "Танець клинка", "Танець", Kind.FINAL_50, 1, 5, 50, false, "", "Активно (N): 8 с кожен 3-й звичайний удар додає +30% шкоди школою останнього заклинання. КД = базова шкода зброї × 1.875 с (20–60 с)."),
 
     // ── BATTLE MAGE (4 + 1) ──
@@ -289,6 +290,7 @@ public enum ClassPerk {
             case DUELIST_FOCUS -> cfg.duelistPerks != null ? cfg.duelistPerks.focusManaReduction : 0.25;
             case DUELIST_RHYTHM -> cfg.duelistPerks != null ? cfg.duelistPerks.rhythmMaxBonus : 0.10;
             case DUELIST_BLITZ -> cfg.duelistPerks != null ? cfg.duelistPerks.blitzCooldownReduceSec : 1.0;
+            case DUELIST_PARRY_WINDOW -> (cfg.duelistPerks != null ? cfg.duelistPerks.parryWindowBonusTicks : 2) * 0.05;
 
             case BM_CONDUIT -> cfg.battleMagePerks != null ? cfg.battleMagePerks.conduitSpellBonus : 0.20;
             case BM_SHARPEN -> cfg.battleMagePerks != null ? cfg.battleMagePerks.sharpenMeleeBonus : 0.10;

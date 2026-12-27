@@ -153,6 +153,16 @@ public final class EpicFightSkillBridge {
         }
     }
 
+    public static void applyLongStun(LivingEntity target, float seconds) {
+        if (isLoaded() && target != null) {
+            EfCombatHooks.applyLongStun(target, seconds);
+        }
+    }
+
+    public static boolean isStunned(LivingEntity target) {
+        return isLoaded() && target != null && EfCombatHooks.isStunned(target);
+    }
+
     public static void playHeavySwingAnimation(ServerPlayer player) {
         if (isLoaded() && player != null) {
             EfCombatHooks.playHeavySwing(player);

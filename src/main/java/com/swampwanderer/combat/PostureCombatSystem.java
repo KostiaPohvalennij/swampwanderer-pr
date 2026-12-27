@@ -62,8 +62,10 @@ public final class PostureCombatSystem {
         float posture;
         float maxPosture;
         long lastHitTick;
+        long staggerStartTick;
         long staggeredUntilTick;
         long guardBrokenUntilTick;
+        long externalStunUntilTick;
         long guardCounterUntilTick;
         long perfectDodgeUntilTick;
         long guardStartTick;
@@ -129,6 +131,19 @@ public final class PostureCombatSystem {
         return st != null && target.level().getGameTime() < st.staggeredUntilTick;
     }
 
+    public static boolean isFinisherAvailable(LivingEntity target) {
+        return CombatCoreConfig.get().finishersEnabled && isStaggered(target);
+    }
+
+    public static void clearStagger(LivingEntity target, ServerPlayer actor) {
+        if (target == null) return;
+        PostureState st = STATES.get(target.getUUID());
+        if (st == null) return;
+        st.staggeredUntilTick = 0L;
+        st.posture = 0.0f;
+        syncPosture(target, st, actor);
+    }
+
     public static boolean isGuardBroken(LivingEntity target) {
         if (target == null) return false;
         PostureState st = STATES.get(target.getUUID());
@@ -168,7 +183,82 @@ public final class PostureCombatSystem {
         }
     }
 
+    public static final int STUN_SEVERITY_SHORT = 1;
+    public static final int STUN_SEVERITY_MEDIUM = 2;
+    public static final int STUN_SEVERITY_HEAVY = 3;
+
+    public static float computeStunPostureDamage(float maxPosture, int severity, CombatCoreConfig cfg) {
+        if (maxPosture <= 0.0f || severity <= 0 || cfg == null) {
+            return 0.0f;
+        }
+        double ratio = switch (severity) {
+            case STUN_SEVERITY_SHORT -> cfg.stunShortPostureRatio;
+            case STUN_SEVERITY_MEDIUM -> cfg.stunMediumPostureRatio;
+            default -> cfg.stunHeavyPostureRatio;
+        };
+        if (ratio <= 0.0) {
+            return 0.0f;
+        }
+        return (float) Math.max(cfg.stunMinPostureDamage, maxPosture * ratio);
+    }
+
+    public static boolean isUnarmedOrGauntlet(net.minecraft.world.item.ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return true;
+        }
+        String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return path.contains("gauntlet")
+            || path.contains("glove")
+            || path.contains("knuckle")
+            || path.contains("fist")
+            || path.contains("caestus")
+            || path.contains("cestus");
+    }
+
+    public static void onNormalBlock(ServerPlayer defender, DamageSource source) {
+        if (defender == null || !defender.isAlive() || source == null) {
+            return;
+        }
+        if (source.getEntity() instanceof LivingEntity attacker && attacker != defender && attacker.isAlive()) {
+            CombatCoreConfig cfg = CombatCoreConfig.get();
+            float blockPosture = (float) Math.max(
+                cfg.normalBlockMinPostureDamage,
+                computeMaxPosture(attacker) * cfg.normalBlockPostureRatio
+            );
+            addPostureDamage(attacker, defender, blockPosture);
+        }
+    }
+
+    public static void onExternalStunApplied(LivingEntity target, int severity, float stunSeconds) {
+        if (target == null || !target.isAlive() || target.level().isClientSide || severity <= 0) {
+            return;
+        }
+        if (isApplyingInternalStun() || isStaggered(target)) {
+            return;
+        }
+        CombatCoreConfig cfg = CombatCoreConfig.get();
+        long now = target.level().getGameTime();
+        PostureState st = getOrCreate(target);
+        long durTicks = Math.max(10L, Math.round(Math.max(0.5f, stunSeconds) * 20.0f));
+        st.externalStunUntilTick = Math.max(st.externalStunUntilTick, now + durTicks);
+
+        ServerPlayer attacker = null;
+        if (target.getLastHurtByMob() instanceof ServerPlayer sp) {
+            attacker = sp;
+        } else if (st.lastAttackerUuid != null && target.level() instanceof ServerLevel sl) {
+            attacker = sl.getServer().getPlayerList().getPlayer(st.lastAttackerUuid);
+        }
+        float stunPosture = computeStunPostureDamage(st.maxPosture, severity, cfg);
+        addPostureDamageInternal(target, attacker, stunPosture, false);
+    }
+
     public static void addPostureDamage(LivingEntity target, ServerPlayer attacker, float rawAmount) {
+        addPostureDamageInternal(target, attacker, rawAmount, true);
+    }
+
+    private static void addPostureDamageInternal(
+        LivingEntity target, ServerPlayer attacker, float rawAmount, boolean applyStunBonus
+    ) {
         if (target == null || !target.isAlive() || rawAmount <= 0.0f) {
             return;
         }
@@ -181,6 +271,9 @@ public final class PostureCombatSystem {
             return;
         }
         float effective = rawAmount;
+        if (applyStunBonus && now < st.externalStunUntilTick) {
+            effective *= (float) Math.max(1.0, CombatCoreConfig.get().stunnedIncomingPostureMult);
+        }
         if (target instanceof Player) {
             effective /= (float) Math.max(0.5, ArmorWeightSystem.getPostureStabilityMult(target));
         }
@@ -197,22 +290,17 @@ public final class PostureCombatSystem {
     }
 
     public static void triggerPostureBreak(LivingEntity target, ServerPlayer attacker) {
-        if (target == null || !target.isAlive()) {
-            return;
-        }
+        if (target == null || !target.isAlive()) return;
         CombatCoreConfig cfg = CombatCoreConfig.get();
         long now = target.level().getGameTime();
         PostureState st = getOrCreate(target);
         st.posture = 0.0f;
-        st.staggeredUntilTick = now + Math.max(20, cfg.staggerDurationTicks);
+        st.staggerStartTick = now;
+        int dur = Math.max(20, cfg.staggerDurationTicks);
+        st.staggeredUntilTick = now + dur;
         st.lastHitTick = now;
 
-        int dur = Math.max(20, cfg.staggerDurationTicks);
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, dur, 5, false, true, true));
-        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, dur, 1, false, true, true));
-        if (target instanceof Mob mob) {
-            mob.getNavigation().stop();
-        }
+        if (target instanceof Mob mob) mob.getNavigation().stop();
         target.setDeltaMovement(Vec3.ZERO);
         target.hurtMarked = true;
         runAsInternalStun(() -> EpicFightSkillBridge.applyNeutralizeStun(target, dur / 20.0f));
@@ -220,26 +308,18 @@ public final class PostureCombatSystem {
         if (target.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(), 18, 0.35, 0.35, 0.35, 0.18);
             sl.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + target.getBbHeight() * 0.7, target.getZ(), 10, 0.25, 0.25, 0.25, 0.12);
-            sl.playSound(null, target.getX(), target.getY(), target.getZ(),
-                SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 0.9f, 1.45f);
-            sl.playSound(null, target.getX(), target.getY(), target.getZ(),
-                SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5f, 1.35f);
+            sl.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 0.9f, 1.45f);
+            sl.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5f, 1.35f);
         }
 
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-            target,
-            new ProgressionNetwork.PostureSyncPayload(target.getId(), st.maxPosture, st.maxPosture, true, false)
-        );
+            target, new ProgressionNetwork.PostureSyncPayload(target.getId(), st.maxPosture, st.maxPosture, true, false));
         ProgressionNetwork.sendCombatFeel(attacker, KIND_POSTURE_BREAK, 0.65f, 3);
-        if (target instanceof ServerPlayer tp && tp != attacker) {
-            ProgressionNetwork.sendCombatFeel(tp, KIND_POSTURE_BREAK, 0.65f, 3);
-        }
+        if (target instanceof ServerPlayer tp && tp != attacker) ProgressionNetwork.sendCombatFeel(tp, KIND_POSTURE_BREAK, 0.65f, 3);
     }
 
     public static void triggerGuardBreak(LivingEntity victim, ServerPlayer attacker) {
-        if (victim == null || !victim.isAlive()) {
-            return;
-        }
+        if (victim == null || !victim.isAlive()) return;
         CombatCoreConfig cfg = CombatCoreConfig.get();
         long now = victim.level().getGameTime();
         PostureState st = getOrCreate(victim);
@@ -253,19 +333,13 @@ public final class PostureCombatSystem {
 
         if (victim.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + victim.getBbHeight() * 0.7, victim.getZ(), 16, 0.35, 0.35, 0.35, 0.15);
-            sl.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
-                SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 1.0f, 0.9f);
+            sl.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 1.0f, 0.9f);
         }
         if (victim instanceof ServerPlayer vp) {
-            vp.displayClientMessage(
-                Component.translatable("message.swampwanderer.combat.guard_break").withStyle(ChatFormatting.RED),
-                true
-            );
+            vp.displayClientMessage(Component.translatable("message.swampwanderer.combat.guard_break").withStyle(ChatFormatting.RED), true);
             ProgressionNetwork.sendCombatFeel(vp, KIND_GUARD_BREAK, 0.85f, 3);
         }
-        if (attacker != null && attacker != victim) {
-            ProgressionNetwork.sendCombatFeel(attacker, KIND_GUARD_BREAK, 0.45f, 2);
-        }
+        if (attacker != null && attacker != victim) ProgressionNetwork.sendCombatFeel(attacker, KIND_GUARD_BREAK, 0.45f, 2);
         syncPosture(victim, st, attacker);
     }
 
@@ -285,10 +359,33 @@ public final class PostureCombatSystem {
         if (now - st.lastPerfectGuardTick < 4L) {
             return false;
         }
-        if (!st.wasGuarding || (now - st.guardStartTick) > cfg.perfectGuardWindowTicks) {
+        // Guard pressed on the exact tick of impact before PlayerTickEvent.Post ran: treat as frame-0 parry
+        if (!st.wasGuarding) {
+            if (defender.isBlocking() || EpicFightSkillBridge.isHoldingGuard(defender)) {
+                st.wasGuarding = true;
+                st.guardStartTick = now;
+            } else {
+                return false;
+            }
+        }
+        int windowTicks = cfg.perfectGuardWindowTicks + ClassDuelistHandler.getExtraParryWindowTicks(defender);
+        if ((now - st.guardStartTick) > windowTicks) {
             return false;
         }
+        triggerPerfectParryEffects(defender, source);
+        return true;
+    }
 
+    public static void triggerPerfectParryEffects(ServerPlayer defender, DamageSource source) {
+        if (defender == null || !defender.isAlive() || source == null) {
+            return;
+        }
+        CombatCoreConfig cfg = CombatCoreConfig.get();
+        long now = defender.level().getGameTime();
+        PostureState st = getOrCreate(defender);
+        if (now - st.lastPerfectGuardTick < 4L) {
+            return;
+        }
         st.lastPerfectGuardTick = now;
         st.guardCounterUntilTick = now + cfg.guardCounterWindowTicks;
 
@@ -307,7 +404,17 @@ public final class PostureCombatSystem {
             );
             addPostureDamage(attacker, defender, parryPosture);
             if (!isStaggered(attacker)) {
-                runAsInternalStun(() -> EpicFightSkillBridge.applyShortStun(attacker, 0.6f));
+                // Clear 0.9s micro-stun opening after Perfect Parry (no potion effects)
+                PostureState atkSt = getOrCreate(attacker);
+                atkSt.externalStunUntilTick = Math.max(atkSt.externalStunUntilTick, now + 18L);
+                if (attacker instanceof Mob mob) mob.getNavigation().stop();
+                Vec3 push = attacker.position().subtract(defender.position());
+                double horiz = Math.hypot(push.x, push.z);
+                if (horiz > 1e-4) {
+                    attacker.setDeltaMovement(push.x / horiz * 0.26, Math.min(attacker.getDeltaMovement().y, 0.05), push.z / horiz * 0.26);
+                    attacker.hurtMarked = true;
+                }
+                runAsInternalStun(() -> EpicFightSkillBridge.applyLongStun(attacker, 0.9f));
             }
         }
 
@@ -315,36 +422,25 @@ public final class PostureCombatSystem {
             Vec3 sparkPos = defender.getEyePosition().add(defender.getLookAngle().normalize().scale(0.85)).add(0.0, -0.25, 0.0);
             sl.sendParticles(ParticleTypes.CRIT, sparkPos.x, sparkPos.y, sparkPos.z, 14, 0.18, 0.18, 0.18, 0.14);
             sl.sendParticles(ParticleTypes.WAX_ON, sparkPos.x, sparkPos.y, sparkPos.z, 8, 0.2, 0.2, 0.2, 0.05);
-            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(),
-                SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.85f, 1.85f);
-            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(),
-                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.65f, 1.65f);
+            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.85f, 1.85f);
+            sl.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.65f, 1.65f);
         }
-        defender.displayClientMessage(
-            Component.translatable("message.swampwanderer.combat.perfect_guard").withStyle(ChatFormatting.GOLD),
-            true
-        );
+        defender.displayClientMessage(Component.translatable("message.swampwanderer.combat.perfect_guard").withStyle(ChatFormatting.GOLD), true);
         ProgressionNetwork.sendCombatFeel(defender, KIND_PERFECT_GUARD, 0.35f, 2);
-        return true;
     }
 
     public static void onPerfectDodge(ServerPlayer player, float staminaRefund, boolean useMana) {
-        if (player == null || !player.isAlive()) {
-            return;
-        }
+        if (player == null || !player.isAlive()) return;
         CombatCoreConfig cfg = CombatCoreConfig.get();
         long now = player.level().getGameTime();
         PostureState st = getOrCreate(player);
-        if (now - st.lastPerfectDodgeTick < 8L) {
-            return;
-        }
+        if (now - st.lastPerfectDodgeTick < 8L) return;
         st.lastPerfectDodgeTick = now;
         st.perfectDodgeUntilTick = now + cfg.perfectDodgeWindowTicks;
 
         if (useMana && IronsSpellbooksCompat.isLoaded()) {
-            float cur = IronsSpellbooksCompat.getMana(player);
-            float max = IronsSpellbooksCompat.getMaxMana(player);
-            IronsSpellbooksCompat.setMana(player, Math.min(max, cur + (float) cfg.perfectDodgeManaRefund));
+            IronsSpellbooksCompat.setMana(player, Math.min(IronsSpellbooksCompat.getMaxMana(player),
+                IronsSpellbooksCompat.getMana(player) + (float) cfg.perfectDodgeManaRefund));
         } else {
             EpicFightSkillBridge.addStamina(player, staminaRefund);
         }
@@ -352,13 +448,9 @@ public final class PostureCombatSystem {
 
         if (player.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 0.9, player.getZ(), 10, 0.3, 0.4, 0.3, 0.12);
-            sl.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.7f, 1.9f);
+            sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.7f, 1.9f);
         }
-        player.displayClientMessage(
-            Component.translatable("message.swampwanderer.combat.perfect_dodge").withStyle(ChatFormatting.AQUA),
-            true
-        );
+        player.displayClientMessage(Component.translatable("message.swampwanderer.combat.perfect_dodge").withStyle(ChatFormatting.AQUA), true);
         ProgressionNetwork.sendCombatFeel(player, KIND_PERFECT_DODGE, 0.22f, 1);
     }
 
@@ -463,12 +555,22 @@ public final class PostureCombatSystem {
             return;
         }
         CombatCoreConfig cfg = CombatCoreConfig.get();
-        double postureDmg = event.getNewDamage() * cfg.meleePostureFactor;
+        float targetMaxPosture = computeMaxPosture(target);
+        double postureDmg;
+        if (isUnarmedOrGauntlet(sp.getMainHandItem())) {
+            postureDmg = Math.max(cfg.unarmedMinPostureDamage, targetMaxPosture * cfg.unarmedPostureRatio);
+        } else {
+            boolean twoHanded = sp.getMainHandItem().is(com.swampwanderer.classes.ClassWeaponTags.BERSERK);
+            postureDmg = event.getNewDamage() * cfg.meleePostureFactor;
+            if (twoHanded) {
+                postureDmg *= cfg.twoHandedPostureMultiplier;
+            }
+            // Hard cap per weapon hit so high-damage boss weapons cannot 1-shot posture
+            double capRatio = cfg.meleeMaxPostureRatioPerHit * (twoHanded ? cfg.twoHandedPostureMultiplier : 1.0);
+            postureDmg = Math.min(postureDmg, targetMaxPosture * capRatio);
+        }
         var st = ClassCombatCoreHandler.getStats(sp);
         postureDmg *= (1.0 + Math.max(0.0, st.impactMult()));
-        if (sp.getMainHandItem().is(com.swampwanderer.classes.ClassWeaponTags.BERSERK)) {
-            postureDmg *= cfg.twoHandedPostureMultiplier;
-        }
         Long gcTick = PENDING_GUARD_COUNTER_BONUS.remove(sp.getUUID());
         if (gcTick != null && (target.level().getGameTime() - gcTick) <= 2L) {
             postureDmg *= (1.0 + cfg.guardCounterPostureBonus);
@@ -510,6 +612,16 @@ public final class PostureCombatSystem {
                 continue;
             }
             long now = found.level().getGameTime();
+            // Keep stagger status & effects synced with Epic Fight's actual kneel animation
+            if (now < st.staggeredUntilTick
+                    && now >= st.staggerStartTick + 10L
+                    && EpicFightSkillBridge.isLoaded()
+                    && !EpicFightSkillBridge.isStunned(found)) {
+                st.staggeredUntilTick = 0L;
+                ServerPlayer atk = st.lastAttackerUuid != null ? server.getPlayerList().getPlayer(st.lastAttackerUuid) : null;
+                syncPosture(found, st, atk);
+                continue;
+            }
             if (st.posture > 0.0f && now >= st.staggeredUntilTick && (now - st.lastHitTick) >= cfg.postureDecayDelayTicks) {
                 float decay = (float) (st.maxPosture * cfg.postureDecayPerSecondRatio * 0.25);
                 st.posture = Math.max(0.0f, st.posture - decay);
