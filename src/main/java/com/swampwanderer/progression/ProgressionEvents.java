@@ -123,8 +123,9 @@ public final class ProgressionEvents {
             if (data.getQuenCooldownTicks() > 0) {
                 data.setQuenCooldownTicks(data.getQuenCooldownTicks() - 1);
             }
-            if (data.getQuenShieldHp() > 0.0f && !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
-                data.setQuenShieldHp(0.0f);
+            if ((data.getQuenShieldHp() > 0.0f || player.getPersistentData().contains(TAG_QUEN_START_TICK))
+                    && !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+                deactivateQuen(player, false);
             }
             int[] bl = BLOODLUST_STATE.get(player.getUUID());
             if (bl != null && bl[0] > 0 && player.tickCount > bl[1]) {
@@ -422,20 +423,47 @@ public final class ProgressionEvents {
             }
             // Stage 3/4 class incoming damage hooks attach here
         }
-        if (!(event.getEntity() instanceof ServerPlayer player) || !player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
-            return;
+        if (event.getEntity() instanceof ServerPlayer player && player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
+            if (handleQuenIncomingDamage(player, event.getSource(), event.getAmount())) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    public static final long QUEN_SHOCKWAVE_MIN_TICKS = 60L;
+    private static final String TAG_QUEN_START_TICK = "swampwanderer_quen_start_tick";
+    private static final String TAG_QUEN_LAST_SRC_HASH = "swampwanderer_quen_last_src_hash";
+    private static final String TAG_QUEN_LAST_SRC_TICK = "swampwanderer_quen_last_src_tick";
+
+    public static boolean shouldTriggerQuenShockwave(long elapsedTicks) {
+        return elapsedTicks >= QUEN_SHOCKWAVE_MIN_TICKS;
+    }
+
+    /**
+     * Standalone Quen damage absorption (isolated from vanilla/Epic Fight sword guard and guard break).
+     * Deduplicates per (gameTime, DamageSource identity) so Epic Fight TAKE_DAMAGE_INCOME and
+     * NeoForge LivingIncomingDamageEvent never double-charge mana for the same hit.
+     */
+    public static boolean handleQuenIncomingDamage(
+        ServerPlayer player, net.minecraft.world.damagesource.DamageSource source, float dmg
+    ) {
+        if (player == null || !player.hasEffect(SwampWandererMod.QUEN_SHIELD) || dmg <= 0.0f) {
+            return false;
         }
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
-        float shield = data.getQuenShieldHp();
-        if (shield <= 0.0f) {
-            player.removeEffect(SwampWandererMod.QUEN_SHIELD);
-            return;
+        if (data.getQuenShieldHp() <= 0.0f) {
+            deactivateQuen(player, false);
+            return false;
         }
-        float dmg = event.getAmount();
-        if (dmg <= 0.0f) {
-            return;
+        long now = player.level().getGameTime();
+        int srcHash = System.identityHashCode(source);
+        var tag = player.getPersistentData();
+        if (tag.getLong(TAG_QUEN_LAST_SRC_TICK) == now && tag.getInt(TAG_QUEN_LAST_SRC_HASH) == srcHash) {
+            return true;
         }
-        event.setCanceled(true);
+        tag.putLong(TAG_QUEN_LAST_SRC_TICK, now);
+        tag.putInt(TAG_QUEN_LAST_SRC_HASH, srcHash);
+
         ServerLevel level = player.serverLevel();
         float manaCost = dmg * 2.0f;
         if (WeaponAbilitySystem.tryConsumeMana(player, LichKatanaCombat.ABILITY_QUEN, manaCost)) {
@@ -443,18 +471,77 @@ public final class ProgressionEvents {
             level.sendParticles(ParticleTypes.GLOW, player.getX(), player.getY() + 1.0, player.getZ(), 10, 0.4, 0.5, 0.4, 0.05);
         } else {
             WeaponAbilitySystem.tryDrainAllMana(player, LichKatanaCombat.ABILITY_QUEN);
-            data.setQuenShieldHp(0.0f);
+            deactivateQuen(player, true);
+        }
+        return true;
+    }
+
+    public static void deactivateQuen(ServerPlayer player, boolean brokenByHit) {
+        if (player == null) {
+            return;
+        }
+        var tag = player.getPersistentData();
+        PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        boolean wasActive = player.hasEffect(SwampWandererMod.QUEN_SHIELD)
+            || data.getQuenShieldHp() > 0.0f
+            || tag.contains(TAG_QUEN_START_TICK);
+        if (!wasActive) {
+            return;
+        }
+        long startTick = tag.getLong(TAG_QUEN_START_TICK);
+        long elapsed = startTick > 0L ? Math.max(0L, player.level().getGameTime() - startTick) : 0L;
+        tag.remove(TAG_QUEN_START_TICK);
+        data.setQuenShieldHp(0.0f);
+        if (player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
             player.removeEffect(SwampWandererMod.QUEN_SHIELD);
-            com.swampwanderer.compat.EpicFightSkillBridge.playGuardBreak(player);
-            level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.4f);
-            level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.6, 0.6, 0.6, 0.12);
-            for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.5))) {
-                if (target != player && target instanceof Enemy) {
-                    Vec3 push = target.position().subtract(player.position()).normalize().scale(0.85);
-                    target.push(push.x, 0.35, push.z);
-                    WeaponAbilitySystem.dealDamage(player, target, LichKatanaCombat.ABILITY_QUEN, level.damageSources().magic(), 4.0f);
-                }
+        }
+
+        if (shouldTriggerQuenShockwave(elapsed)) {
+            triggerQuenShockwave(player);
+        } else if (brokenByHit) {
+            ServerLevel level = player.serverLevel();
+            level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.9f, 1.4f);
+            level.sendParticles(ParticleTypes.GLOW, player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.45, 0.5, 0.45, 0.08);
+        }
+    }
+
+    private static void triggerQuenShockwave(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        spawnQuenShockwaveVfx(level, player);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(4.5))) {
+            if (target == player || !target.isAlive() || target.isSpectator()) {
+                continue;
             }
+            if (target instanceof Player p && p.isCreative()) {
+                continue;
+            }
+            if (com.swampwanderer.classes.ClassAllyHelper.isAlly(player, target)) {
+                continue;
+            }
+            Vec3 delta = target.position().subtract(player.position());
+            Vec3 horiz = new Vec3(delta.x, 0.0, delta.z);
+            Vec3 pushDir = horiz.lengthSqr() > 1.0e-4 ? horiz.normalize() : player.getLookAngle().multiply(1.0, 0.0, 1.0).normalize();
+            target.push(pushDir.x * 1.35, 0.42, pushDir.z * 1.35);
+            target.hurtMarked = true;
+            com.swampwanderer.compat.EpicFightSkillBridge.applyShortStun(target, 0.5f);
+            WeaponAbilitySystem.dealDamage(player, target, LichKatanaCombat.ABILITY_QUEN, level.damageSources().magic(), 4.0f);
+        }
+    }
+
+    /** Placeholder shockwave VFX hook for future custom Quen shatter effects. */
+    private static void spawnQuenShockwaveVfx(ServerLevel level, ServerPlayer player) {
+        double cx = player.getX();
+        double cy = player.getY() + 1.0;
+        double cz = player.getZ();
+        level.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 1.25f);
+        level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.75f, 1.35f);
+        level.sendParticles(ParticleTypes.SONIC_BOOM, cx, cy, cz, 1, 0.0, 0.0, 0.0, 0.0);
+        for (int i = 0; i < 24; i++) {
+            double ang = (Math.PI * 2.0 * i) / 24.0;
+            double rx = cx + Math.cos(ang) * 1.8;
+            double rz = cz + Math.sin(ang) * 1.8;
+            level.sendParticles(ParticleTypes.FLAME, rx, cy, rz, 2, 0.12, 0.18, 0.12, 0.14);
+            level.sendParticles(ParticleTypes.CRIT, rx, cy, rz, 2, 0.15, 0.15, 0.15, 0.18);
         }
     }
 
@@ -671,6 +758,7 @@ public final class ProgressionEvents {
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
         data.setQuenShieldHp(9999.0f);
         data.setQuenCooldownTicks(0);
+        player.getPersistentData().putLong(TAG_QUEN_START_TICK, player.level().getGameTime());
         player.addEffect(new MobEffectInstance(SwampWandererMod.QUEN_SHIELD, 20 * 600, 0, false, false, true));
         ServerLevel level = player.serverLevel();
         level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.1f);

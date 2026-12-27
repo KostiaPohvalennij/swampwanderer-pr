@@ -6,7 +6,10 @@ import com.swampwanderer.progression.ProgressionConfig;
 import com.swampwanderer.progression.ProgressionConfig.ActiveRule;
 import com.swampwanderer.progression.ProgressionConfig.SkillAvailability;
 import com.swampwanderer.progression.ProgressionConfigManager;
+import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -15,18 +18,26 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.utils.AttackResult;
 import yesman.epicfight.gameasset.Animations;
+import yesman.epicfight.registry.entries.EpicFightSkills;
 import yesman.epicfight.registry.entries.EpicFightSounds;
 import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillCategories;
 import yesman.epicfight.skill.guard.GuardSkill;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
+import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
+import yesman.epicfight.world.capabilities.item.CapabilityItem;
+import yesman.epicfight.world.capabilities.item.WeaponCategory;
 import yesman.epicfight.world.damagesource.StunType;
 
 /**
@@ -34,7 +45,63 @@ import yesman.epicfight.world.damagesource.StunType;
  * Only loaded when Epic Fight is installed.
  */
 final class EfCombatHooks {
+    private static final Logger LOGGER = LoggerFactory.getLogger("SwampWandererEfCombat");
+    private static volatile boolean unarmedGuardRegistered = false;
+
     private EfCombatHooks() {}
+
+    @SuppressWarnings("unchecked")
+    private static void ensureUnarmedGuardRegistered() {
+        if (unarmedGuardRegistered) {
+            return;
+        }
+        try {
+            Field guardField = GuardSkill.class.getDeclaredField("guardMotions");
+            Field advField = GuardSkill.class.getDeclaredField("advancedGuardMotions");
+            Field breakField = GuardSkill.class.getDeclaredField("guardBreakMotions");
+            guardField.setAccessible(true);
+            advField.setAccessible(true);
+            breakField.setAccessible(true);
+
+            GuardSkill[] skills = {
+                EpicFightSkills.GUARD.get(),
+                EpicFightSkills.IMPACT_GUARD.get(),
+                EpicFightSkills.PARRYING.get()
+            };
+            BiFunction<CapabilityItem, PlayerPatch<?>, ?> fistGuard = (item, player) -> Animations.SWORD_DUAL_GUARD_HIT;
+            BiFunction<CapabilityItem, PlayerPatch<?>, ?> fistAdv = (item, player) -> List.of(
+                Animations.SWORD_GUARD_ACTIVE_HIT1, Animations.SWORD_GUARD_ACTIVE_HIT2);
+            BiFunction<CapabilityItem, PlayerPatch<?>, ?> fistBreak = (item, player) -> Animations.BIPED_COMMON_NEUTRALIZED;
+
+            for (GuardSkill gs : skills) {
+                if (gs == null) continue;
+                ((Map<WeaponCategory, BiFunction<CapabilityItem, PlayerPatch<?>, ?>>) guardField.get(gs))
+                    .putIfAbsent(CapabilityItem.WeaponCategories.FIST, fistGuard);
+                ((Map<WeaponCategory, BiFunction<CapabilityItem, PlayerPatch<?>, ?>>) advField.get(gs))
+                    .putIfAbsent(CapabilityItem.WeaponCategories.FIST, fistAdv);
+                ((Map<WeaponCategory, BiFunction<CapabilityItem, PlayerPatch<?>, ?>>) breakField.get(gs))
+                    .putIfAbsent(CapabilityItem.WeaponCategories.FIST, fistBreak);
+            }
+            unarmedGuardRegistered = true;
+        } catch (Throwable t) {
+            LOGGER.warn("[EfCombatHooks] Failed to enable unarmed FIST guard on Epic Fight skills", t);
+        }
+    }
+
+    private static final class ClientUnarmedGuard {
+        static void register() {
+            yesman.epicfight.api.client.event.EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE
+                .registerEvent(event -> {
+                    if (event.getMotion() == LivingMotions.BLOCK) {
+                        var patch = event.getPlayerPatch();
+                        if (patch != null && patch.getOriginal().getMainHandItem().isEmpty()
+                                && Animations.SWORD_DUAL_GUARD != null) {
+                            patch.getClientAnimator().addLivingAnimation(LivingMotions.BLOCK, Animations.SWORD_DUAL_GUARD);
+                        }
+                    }
+                });
+        }
+    }
 
     static List<ResourceLocation> getDodgeSoundIds() {
         return List.of(
@@ -92,6 +159,15 @@ final class EfCombatHooks {
         applyStun(target, StunType.SHORT, seconds);
     }
 
+    static void applyLongStun(LivingEntity target, float seconds) {
+        applyStun(target, StunType.LONG, seconds);
+    }
+
+    static boolean isStunned(LivingEntity target) {
+        var patch = EpicFightCapabilities.getEntityPatch(target, LivingEntityPatch.class);
+        return patch != null && patch.isStunned();
+    }
+
     private static void applyStun(LivingEntity target, StunType type, float seconds) {
         var patch = EpicFightCapabilities.getEntityPatch(target, LivingEntityPatch.class);
         if (patch != null) {
@@ -122,6 +198,14 @@ final class EfCombatHooks {
     }
 
     static void registerHooks() {
+        NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
+            if (!unarmedGuardRegistered && event.getEntity() instanceof Player) {
+                ensureUnarmedGuardRegistered();
+            }
+        });
+        if (FMLEnvironment.dist.isClient()) {
+            ClientUnarmedGuard.register();
+        }
         NeoForge.EVENT_BUS.addListener((LivingEquipmentChangeEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer sp
                     && event.getSlot() == EquipmentSlot.MAINHAND
@@ -201,8 +285,13 @@ final class EfCombatHooks {
             if (!(event.getEntityPatch().getOriginal() instanceof ServerPlayer player)) {
                 return;
             }
-            if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)
-                    && skill.getCategory() != SkillCategories.GUARD) {
+            if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
+                if (skill.getCategory() == SkillCategories.GUARD) {
+                    // Quen is a standalone magical shield: never drain Epic Fight guard stamina
+                    event.setAmount(0.0f);
+                    event.setResourceType(Skill.Resource.NONE);
+                    return;
+                }
                 event.cancel();
                 return;
             }
@@ -267,32 +356,74 @@ final class EfCombatHooks {
         });
         EpicFightEventHooks.Entity.APPLY_STUN.registerEvent(event -> {
             if (event.getEntityPatch().getOriginal() instanceof ServerPlayer player) {
+                if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
+                    // Quen completely absorbs hit impact; never kneel/stun player while active
+                    event.setStunTime(0.0f);
+                    return;
+                }
                 var st = com.swampwanderer.classes.ClassCombatCoreHandler.getStats(player);
                 float factor = (float) (Math.max(0.20, 1.0 - st.ccResist()) * st.incomingStunTimeMult());
                 if (Math.abs(factor - 1.0f) > 0.001f) {
                     event.setStunTime(event.getStunTime() * factor);
                 }
             } else if (event.getEntityPatch().getOriginal() instanceof LivingEntity mob
-                    && event.getStunType() == StunType.SHORT
                     && !com.swampwanderer.combat.PostureCombatSystem.isApplyingInternalStun()
                     && !com.swampwanderer.combat.PostureCombatSystem.isStaggered(mob)) {
-                // Dampen weak random Epic Fight micro-stuns so Sekiro Posture Breaks remain meaningful
-                event.setStunTime(event.getStunTime() * 0.25f);
-            }
-        });
-        EpicFightEventHooks.Entity.TAKE_DAMAGE_INCOME.registerEvent(event -> {
-            if (event.getEntityPatch().getOriginal() instanceof ServerPlayer defender && isHoldingGuard(defender)) {
-                if (com.swampwanderer.combat.PostureCombatSystem.tryHandlePerfectGuard(
-                        defender, event.getDamageSource(), event.getDamage())) {
-                    event.setResult(AttackResult.ResultType.BLOCKED);
-                    event.setParried(true);
-                    event.cancel();
+                StunType stunType = event.getStunType();
+                int severity = switch (stunType) {
+                    case LONG, HOLD -> com.swampwanderer.combat.PostureCombatSystem.STUN_SEVERITY_MEDIUM;
+                    case KNOCKDOWN, NEUTRALIZE, FALL -> com.swampwanderer.combat.PostureCombatSystem.STUN_SEVERITY_HEAVY;
+                    default -> 0;
+                };
+                if (severity > 0) {
+                    com.swampwanderer.combat.PostureCombatSystem.onExternalStunApplied(mob, severity, event.getStunTime());
+                }
+                if (stunType == StunType.SHORT) {
+                    // Dampen weak random Epic Fight micro-stuns so Sekiro Posture Breaks remain meaningful
+                    event.setStunTime(event.getStunTime() * 0.25f);
                 }
             }
         });
+        // Priority 10 runs BEFORE Epic Fight's GuardSkill (priority 1) so Quen & Perfect Parry intercept first
+        EpicFightEventHooks.Entity.TAKE_DAMAGE_INCOME.registerEvent(event -> {
+            if (event.getEntityPatch().getOriginal() instanceof ServerPlayer defender) {
+                if (defender.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
+                    if (com.swampwanderer.progression.ProgressionEvents.handleQuenIncomingDamage(
+                            defender, event.getDamageSource(), event.getDamage())) {
+                        event.setResult(AttackResult.ResultType.MISSED);
+                        event.cancel();
+                        return;
+                    }
+                }
+                if (isHoldingGuard(defender)) {
+                    if (com.swampwanderer.combat.PostureCombatSystem.tryHandlePerfectGuard(
+                            defender, event.getDamageSource(), event.getDamage())) {
+                        event.setResult(AttackResult.ResultType.BLOCKED);
+                        event.setParried(true);
+                        event.cancel();
+                    }
+                }
+            }
+        }, 10);
+        // Priority -10 (context-aware) runs AFTER GuardSkill even when GuardSkill cancels the event as BLOCKED
+        EpicFightEventHooks.Entity.TAKE_DAMAGE_INCOME.registerContextAwareEvent((event, ctx) -> {
+            if (event.getEntityPatch().getOriginal() instanceof ServerPlayer defender
+                    && !defender.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)
+                    && event.getResult() == AttackResult.ResultType.BLOCKED
+                    && !com.swampwanderer.combat.PostureCombatSystem.justPerfectGuarded(defender)) {
+                if (event.isParried()) {
+                    // Epic Fight ParryingSkill active parry -> same 1/3 posture reward as our Perfect Parry
+                    com.swampwanderer.combat.PostureCombatSystem.triggerPerfectParryEffects(defender, event.getDamageSource());
+                } else {
+                    // Regular guard block -> small posture build + immediately reveal posture bar
+                    com.swampwanderer.combat.PostureCombatSystem.onNormalBlock(defender, event.getDamageSource());
+                }
+            }
+        }, -10);
         EpicFightEventHooks.Entity.TAKE_DAMAGE_POST.registerEvent(event -> {
             if (event.getEntityPatch() instanceof ServerPlayerPatch spp
                     && spp.getOriginal() instanceof ServerPlayer defender
+                    && !defender.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)
                     && isHoldingGuard(defender)
                     && !com.swampwanderer.combat.PostureCombatSystem.justPerfectGuarded(defender)
                     && spp.getStamina() <= 0.5f) {

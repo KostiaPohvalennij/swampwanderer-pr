@@ -123,8 +123,7 @@ public final class LichKatanaCombat {
         tag.putBoolean("swampwanderer_revolver_stance", false);
         tag.putBoolean("swampwanderer_quen_guard_held", false);
         if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
-            player.removeEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
-            player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
+            com.swampwanderer.progression.ProgressionEvents.deactivateQuen(player, false);
         }
         ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
         if (patch != null) {
@@ -253,15 +252,11 @@ public final class LichKatanaCombat {
             boolean stillGuarding = player.getMainHandItem().getItem() instanceof LichBlackKatanaItem
                 && tag.getBoolean("swampwanderer_quen_guard_held");
             if (!stillGuarding) {
-                player.removeEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
-                player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
+                com.swampwanderer.progression.ProgressionEvents.deactivateQuen(player, false);
             } else if (player.tickCount % 2 == 0) {
                 // 10 mana per second (1.0 mana every 2 ticks)
                 if (!WeaponAbilitySystem.tryConsumeMana(player, ABILITY_QUEN, 1.0f)) {
-                    player.removeEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD);
-                    player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
-                    EpicFightSkillBridge.playGuardBreak(player);
-                    player.level().playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.9f, 1.4f);
+                    com.swampwanderer.progression.ProgressionEvents.deactivateQuen(player, true);
                 }
             }
         }
@@ -594,6 +589,7 @@ public final class LichKatanaCombat {
             tag.remove(TAG_BACKSTAB_LOCK_Y);
             tag.remove(TAG_BACKSTAB_LOCK_Z);
             tag.remove("swampwanderer_quen_guard_held");
+            tag.remove("swampwanderer_quen_start_tick");
             tag.remove("swampwanderer_revolver_stance");
             if (player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
                 player.removeEffect(SwampWandererMod.QUEN_SHIELD);

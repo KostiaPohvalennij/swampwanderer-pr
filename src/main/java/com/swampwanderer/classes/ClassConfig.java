@@ -99,6 +99,7 @@ public class ClassConfig {
         public double blitzCooldownReduceSec = 1.0;
         public double blitzIcdSec = 5.0;
         public double blitzCloseRange = 4.0;
+        public int parryWindowBonusTicks = 2;
         public double bladeDanceDurationSec = 8.0;
         public int bladeDanceEveryNHits = 3;
         public double bladeDanceBonusDamageRatio = 0.30;

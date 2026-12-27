@@ -91,8 +91,7 @@ final class ProgressionServerHandlers {
         if (blocking) {
             com.swampwanderer.compat.LichKatanaCombat.interruptKatanaAttack(serverPlayer);
         } else if (serverPlayer.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
-            serverPlayer.removeEffect(SwampWandererMod.QUEN_SHIELD);
-            serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
+            ProgressionEvents.deactivateQuen(serverPlayer, false);
         }
     }
 

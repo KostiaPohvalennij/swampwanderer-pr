@@ -178,6 +178,11 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
             CastBuiltInSpellPayload.TYPE, CastBuiltInSpellPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                    PlayerProgressionData pData = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+                    int maxSlots = pData.getUnlockedSpellSlotCount(ProgressionConfigManager.get());
+                    if (payload.slot() >= 0 && payload.slot() < maxSlots) {
+                        pData.setSelectedSpellSlot(payload.slot());
+                    }
                     IronsSpellbooksCompat.castBuiltInSlot(sp, payload.slot());
                 }
             })

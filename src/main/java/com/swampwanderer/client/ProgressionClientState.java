@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 public final class ProgressionClientState {
     private static final PlayerProgressionData DATA = new PlayerProgressionData();
     private static final ProgressionConfig CONFIG = new ProgressionConfig();
+    private static int localSelectedSlot = -1;
 
     private ProgressionClientState() {}
 
@@ -29,6 +30,12 @@ public final class ProgressionClientState {
             : (mc.level != null ? mc.level.registryAccess() : null);
         DATA.deserializeNBT(provider, dataTag);
         CONFIG.fromTag(configTag);
+        if (localSelectedSlot >= 0) {
+            int max = getUnlockedSpellSlotCount();
+            if (max > 0) {
+                DATA.setSelectedSpellSlot(Math.min(max - 1, localSelectedSlot));
+            }
+        }
         if (classConfigJson != null && !classConfigJson.isBlank()) {
             ClassConfigManager.applySyncedJson(classConfigJson);
         }
@@ -128,7 +135,9 @@ public final class ProgressionClientState {
     public static void setSelectedSpellSlotLocal(int slot) {
         int max = getUnlockedSpellSlotCount();
         if (max > 0) {
-            DATA.setSelectedSpellSlot(Math.floorMod(slot, max));
+            int clamped = Math.floorMod(slot, max);
+            localSelectedSlot = clamped;
+            DATA.setSelectedSpellSlot(clamped);
         }
     }
 

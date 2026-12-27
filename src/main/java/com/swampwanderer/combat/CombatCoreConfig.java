@@ -18,30 +18,50 @@ import org.slf4j.LoggerFactory;
 public final class CombatCoreConfig {
     private static final Logger LOGGER = LoggerFactory.getLogger("SwampWandererCombat");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("swampwanderer_combat.json");
     private static volatile CombatCoreConfig INSTANCE;
 
-    // Posture (#1)
-    public double mobPosturePerHp = 0.85;
-    public double bossPosturePerHp = 1.15;
-    public double minMaxPosture = 25.0;
-    public double playerMaxPosture = 100.0;
-    public int postureDecayDelayTicks = 80;
-    public double postureDecayPerSecondRatio = 0.12;
-    public int staggerDurationTicks = 55;
-    public double riposteDamageMultiplier = 1.85;
-    public double meleePostureFactor = 1.35;
-    public double twoHandedPostureMultiplier = 1.35;
+    private static Path configPath() {
+        return FMLPaths.CONFIGDIR.get().resolve("swampwanderer_combat.json");
+    }
 
-    // Perfect Guard & Guard Break (#2, #32)
-    public int perfectGuardWindowTicks = 6;
-    public double parryPostureRatio = 0.35;
-    public double parryMinPostureDamage = 25.0;
+    public static final int CURRENT_CONFIG_VERSION = 7;
+    // Defaults to 0 so legacy JSON files without "configVersion" always trigger migration
+    public int configVersion = 0;
+
+    // Posture (#1) — God of War / Sekiro hybrid (long unarmed brawl, no 2-hit stunlock)
+    public double mobPosturePerHp = 1.40;
+    public double bossPosturePerHp = 1.60;
+    public double minMaxPosture = 60.0;
+    public double playerMaxPosture = 100.0;
+    public int postureDecayDelayTicks = 120;
+    public double postureDecayPerSecondRatio = 0.08;
+    public int staggerDurationTicks = 60;
+    public double riposteDamageMultiplier = 1.85;
+    public boolean finishersEnabled = false;
+    public double meleePostureFactor = 0.03;
+    public double meleeMaxPostureRatioPerHit = 0.035;
+    public double twoHandedPostureMultiplier = 1.25;
+    public double unarmedPostureRatio = 0.08;
+    public double unarmedMinPostureDamage = 5.0;
+
+    // Guard, Perfect Parry & Guard Break (#2, #32)
+    public int perfectGuardWindowTicks = 3;
+    public double normalBlockPostureRatio = 0.07;
+    public double normalBlockMinPostureDamage = 5.0;
+    public double parryPostureRatio = 0.34;
+    public double parryMinPostureDamage = 20.0;
     public int guardCounterWindowTicks = 30;
     public double guardCounterDamageBonus = 0.35;
-    public double guardCounterPostureBonus = 0.80;
+    public double guardCounterPostureBonus = 0.85;
     public int guardBreakDurationTicks = 30;
     public double guardBreakVulnerabilityBonus = 0.25;
+
+    // Heavy Stun -> Posture amplification (SHORT weapon micro-stuns do not inflate posture)
+    public double stunShortPostureRatio = 0.0;
+    public double stunMediumPostureRatio = 0.05;
+    public double stunHeavyPostureRatio = 0.10;
+    public double stunMinPostureDamage = 3.0;
+    public double stunnedIncomingPostureMult = 1.25;
 
     // Perfect Dodge (#3)
     public double perfectDodgeStaminaRefund = 4.0;
@@ -128,23 +148,58 @@ public final class CombatCoreConfig {
     }
 
     private static CombatCoreConfig loadInternal() {
+        Path path = configPath();
         try {
-            if (Files.exists(CONFIG_PATH)) {
-                String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
+            if (Files.exists(path)) {
+                String json = Files.readString(path, StandardCharsets.UTF_8);
                 CombatCoreConfig loaded = GSON.fromJson(json, CombatCoreConfig.class);
                 if (loaded != null) {
+                    if (loaded.configVersion < CURRENT_CONFIG_VERSION) {
+                        CombatCoreConfig def = new CombatCoreConfig();
+        def.configVersion = CURRENT_CONFIG_VERSION;
+                        loaded.configVersion = CURRENT_CONFIG_VERSION;
+                        loaded.mobPosturePerHp = def.mobPosturePerHp;
+                        loaded.bossPosturePerHp = def.bossPosturePerHp;
+                        loaded.minMaxPosture = def.minMaxPosture;
+                        loaded.postureDecayDelayTicks = def.postureDecayDelayTicks;
+                        loaded.postureDecayPerSecondRatio = def.postureDecayPerSecondRatio;
+                        loaded.staggerDurationTicks = def.staggerDurationTicks;
+                        loaded.finishersEnabled = def.finishersEnabled;
+                        loaded.meleePostureFactor = def.meleePostureFactor;
+                        loaded.meleeMaxPostureRatioPerHit = def.meleeMaxPostureRatioPerHit;
+                        loaded.twoHandedPostureMultiplier = def.twoHandedPostureMultiplier;
+                        loaded.unarmedPostureRatio = def.unarmedPostureRatio;
+                        loaded.unarmedMinPostureDamage = def.unarmedMinPostureDamage;
+                        loaded.perfectGuardWindowTicks = def.perfectGuardWindowTicks;
+                        loaded.normalBlockPostureRatio = def.normalBlockPostureRatio;
+                        loaded.normalBlockMinPostureDamage = def.normalBlockMinPostureDamage;
+                        loaded.parryPostureRatio = def.parryPostureRatio;
+                        loaded.parryMinPostureDamage = def.parryMinPostureDamage;
+                        loaded.guardCounterPostureBonus = def.guardCounterPostureBonus;
+                        loaded.stunShortPostureRatio = def.stunShortPostureRatio;
+                        loaded.stunMediumPostureRatio = def.stunMediumPostureRatio;
+                        loaded.stunHeavyPostureRatio = def.stunHeavyPostureRatio;
+                        loaded.stunMinPostureDamage = def.stunMinPostureDamage;
+                        loaded.stunnedIncomingPostureMult = def.stunnedIncomingPostureMult;
+                        try {
+                            Files.writeString(path, GSON.toJson(loaded), StandardCharsets.UTF_8);
+                        } catch (IOException e) {
+                            LOGGER.warn("[CombatCoreConfig] Failed to migrate config {}", path, e);
+                        }
+                    }
                     return loaded;
                 }
             }
         } catch (Exception e) {
-            LOGGER.warn("[CombatCoreConfig] Failed to load {}, using defaults", CONFIG_PATH, e);
+            LOGGER.warn("[CombatCoreConfig] Failed to load {}, using defaults", path, e);
         }
         CombatCoreConfig def = new CombatCoreConfig();
+        def.configVersion = CURRENT_CONFIG_VERSION;
         try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            Files.writeString(CONFIG_PATH, GSON.toJson(def), StandardCharsets.UTF_8);
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, GSON.toJson(def), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            LOGGER.warn("[CombatCoreConfig] Failed to save default config to {}", CONFIG_PATH, e);
+            LOGGER.warn("[CombatCoreConfig] Failed to save default config to {}", path, e);
         }
         return def;
     }

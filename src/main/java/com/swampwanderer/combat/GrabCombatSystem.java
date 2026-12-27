@@ -144,6 +144,10 @@ public final class GrabCombatSystem {
                 return;
             }
         }
+        // Consuming posture stagger cleanly when grabbing a staggered enemy
+        if (PostureCombatSystem.isStaggered(target)) {
+            PostureCombatSystem.clearStagger(target, player);
+        }
         boolean wasNoAi = false;
         if (target instanceof Mob mob) {
             wasNoAi = mob.isNoAi();
@@ -205,6 +209,9 @@ public final class GrabCombatSystem {
                 continue;
             }
             double score = dist - dot * 1.1;
+            if (PostureCombatSystem.isStaggered(e)) {
+                score -= 2.0; // Prioritize staggered targets for quick grab finishers
+            }
             if (score < bestScore) {
                 bestScore = score;
                 best = e;
