@@ -48,7 +48,7 @@ public final class GrabConfig {
     public float elbowStrike = -0.65f;
     public int punchAnimTicks = 12;
 
-    private static GrabConfig instance;
+    private static volatile GrabConfig instance;
 
     private GrabConfig() {}
 
@@ -70,6 +70,7 @@ public final class GrabConfig {
                 String json = Files.readString(p, StandardCharsets.UTF_8);
                 GrabConfig loaded = GSON.fromJson(json, GrabConfig.class);
                 if (loaded != null && loaded.configVersion >= CURRENT_VERSION) {
+                    instance = loaded;
                     return loaded;
                 }
             } catch (Exception e) {

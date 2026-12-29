@@ -61,6 +61,17 @@ public final class GrabClientHandler {
 
     private GrabClientHandler() {}
 
+    public static void resetClientState() {
+        HOLDER_TO_TARGET.clear();
+        HOLDER_PUNCH_TICKS.clear();
+        HOLDER_STRIKE_RIGHT.clear();
+        localTotalTicks = 0;
+        localWindowTicks = 0;
+        localInfinite = false;
+        localTargetId = -1;
+        lockedCamYaw = Float.NaN;
+    }
+
     public static boolean isEntityHoldingTarget(int entityId) {
         return HOLDER_TO_TARGET.containsKey(entityId);
     }
@@ -205,6 +216,15 @@ public final class GrabClientHandler {
             }
             HOLDER_PUNCH_TICKS.replaceAll((id, ticks) -> Math.max(0, ticks - 1));
             HOLDER_PUNCH_TICKS.entrySet().removeIf(e -> e.getValue() <= 0);
+            if ((mc.player.tickCount & 15) == 0 && !HOLDER_TO_TARGET.isEmpty()) {
+                HOLDER_TO_TARGET.entrySet().removeIf(e -> {
+                    boolean gone = mc.level.getEntity(e.getKey()) == null || mc.level.getEntity(e.getValue()) == null;
+                    if (gone) {
+                        HOLDER_STRIKE_RIGHT.remove(e.getKey());
+                    }
+                    return gone;
+                });
+            }
             if (isLocalPlayerHolding()) {
                 while (mc.options.keyJump.consumeClick()) {}
                 while (mc.options.keySprint.consumeClick()) {}
@@ -309,8 +329,8 @@ public final class GrabClientHandler {
             if (!isLocalPlayerHolding()) {
                 return;
             }
-            // Intercept LMB BEFORE Epic Fight reads raw mouse input to trigger its own combo attacks
-            if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction() == GLFW.GLFW_PRESS) {
+            // Intercept bound Attack mouse button BEFORE Epic Fight reads raw mouse input
+            if (mc.options.keyAttack.matchesMouse(event.getButton()) && event.getAction() == GLFW.GLFW_PRESS) {
                 event.setCanceled(true);
                 PacketDistributor.sendToServer(new ProgressionNetwork.GrabActionPayload(GrabCombatSystem.ACTION_PUNCH));
             }

@@ -148,11 +148,13 @@ public final class SwampHudOverlay {
             revivingTargetId = -1;
             return;
         }
-        long nowMs = System.currentTimeMillis();
-        DOWNED_ENTITIES.entrySet().removeIf(e -> nowMs - e.getValue().updatedAtMs() > 3500L);
+        if (!DOWNED_ENTITIES.isEmpty()) {
+            long nowMs = System.currentTimeMillis();
+            DOWNED_ENTITIES.entrySet().removeIf(e -> nowMs - e.getValue().updatedAtMs() > 3500L);
+        }
 
         int desiredReviveTarget = -1;
-        if (mc.screen == null && mc.options.keyUse.isDown() && !DOWNED_ENTITIES.containsKey(mc.player.getId())) {
+        if (!DOWNED_ENTITIES.isEmpty() && mc.screen == null && mc.options.keyUse.isDown() && !DOWNED_ENTITIES.containsKey(mc.player.getId())) {
             Player aimed = findAimedDownedAlly(mc);
             if (aimed != null) {
                 desiredReviveTarget = aimed.getId();
@@ -636,6 +638,9 @@ public final class SwampHudOverlay {
     }
 
     private static void renderDownedOverlay(GuiGraphics g, Minecraft mc, int sw, int sh) {
+        if (DOWNED_ENTITIES.isEmpty()) {
+            return;
+        }
         ClientDownedInfo self = DOWNED_ENTITIES.get(mc.player.getId());
         if (self != null) {
             int boxW = 190;

@@ -107,7 +107,7 @@ public class BossArenaCommand {
         ServerLevel level = source.getLevel();
         BlockPos center = BlockPos.containing((Position)source.getPosition());
         int cx = center.getX();
-        int floorY = Math.max(-50, center.getY() - 1);
+        int floorY = Math.max(level.getMinBuildHeight() + 2, Math.min(level.getMaxBuildHeight() - 42, center.getY() - 1));
         int cz = center.getZ();
         Entity entity = source.getEntity();
         if (entity instanceof ServerPlayer) {
@@ -276,10 +276,10 @@ public class BossArenaCommand {
         level.setWeatherParameters(6000, 0, false, false);
         HolderLookup.RegistryLookup enchReg = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         Holder.Reference prot4 = enchReg.getOrThrow(Enchantments.PROTECTION);
-        player.setItemSlot(EquipmentSlot.HEAD, BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_HELMET, (Holder<Enchantment>)prot4));
-        player.setItemSlot(EquipmentSlot.CHEST, BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_CHESTPLATE, (Holder<Enchantment>)prot4));
-        player.setItemSlot(EquipmentSlot.LEGS, BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_LEGGINGS, (Holder<Enchantment>)prot4));
-        player.setItemSlot(EquipmentSlot.FEET, BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_BOOTS, (Holder<Enchantment>)prot4));
+        player.getInventory().add(BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_HELMET, (Holder<Enchantment>)prot4));
+        player.getInventory().add(BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_CHESTPLATE, (Holder<Enchantment>)prot4));
+        player.getInventory().add(BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_LEGGINGS, (Holder<Enchantment>)prot4));
+        player.getInventory().add(BossArenaCommand.makeUnbreakableProt4Armor(Items.NETHERITE_BOOTS, (Holder<Enchantment>)prot4));
         ItemStack fangs = new ItemStack((ItemLike)SwampWandererMod.TWIN_BOG_IRON_FANGS.get());
         fangs.enchant((Holder)enchReg.getOrThrow(Enchantments.SHARPNESS), 4);
         player.getInventory().add(fangs);

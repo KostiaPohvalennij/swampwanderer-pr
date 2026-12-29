@@ -27,9 +27,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
-import yesman.epicfight.gameasset.Animations;
-import yesman.epicfight.world.capabilities.EpicFightCapabilities;
-import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 
 import java.util.Comparator;
 import java.util.List;
@@ -70,34 +67,25 @@ public final class LichKatanaCombat {
         return tag.contains(TAG_BACKSTAB_EXEC_TICK) || tag.contains(TAG_BACKSTAB_STRIKE_TICK);
     }
 
-    private static boolean isKatanaAttackAnimation(yesman.epicfight.api.asset.AssetAccessor<? extends yesman.epicfight.api.animation.types.DynamicAnimation> anim) {
-        if (anim == null) {
+    private static int getBackstabMaxCooldownTicks() {
+        return Math.max(1, com.swampwanderer.item.WeaponBalanceConfig.get().backstabCooldownTicks);
+    }
+
+    private static boolean isValidCombatTarget(ServerPlayer player, LivingEntity target) {
+        if (target == null || target == player || !target.isAlive() || !target.isPickable() || target.isSpectator()) {
             return false;
         }
-        return anim == EpicFightCompat.LICH_KATANA_AUTO1
-            || anim == EpicFightCompat.LICH_KATANA_AUTO2
-            || anim == EpicFightCompat.LICH_KATANA_AUTO3
-            || anim == EpicFightCompat.LICH_KATANA_DASH
-            || anim == EpicFightCompat.LICH_KATANA_AIRSLASH
-            || anim.get() instanceof yesman.epicfight.api.animation.types.AttackAnimation;
+        if (target instanceof net.minecraft.world.entity.player.Player p && p.isCreative()) {
+            return false;
+        }
+        return !com.swampwanderer.classes.ClassAllyHelper.isAlly(player, target);
     }
 
     public static void interruptKatanaAttack(ServerPlayer player) {
-        if (player == null) {
+        if (player == null || !EpicFightSkillBridge.isLoaded()) {
             return;
         }
-        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
-        if (patch == null) {
-            return;
-        }
-        var animPlayer = patch.getServerAnimator().animationPlayer;
-        if (!animPlayer.isEnd()) {
-            var realAnim = animPlayer.getRealAnimation();
-            if (isKatanaAttackAnimation(realAnim)) {
-                patch.stopPlaying(realAnim);
-                patch.updateEntityState();
-            }
-        }
+        EfBridge.interruptKatanaAttack(player);
     }
 
     public static void cancelAllKatanaActions(ServerPlayer player, boolean includeDodges) {
@@ -117,7 +105,7 @@ public final class LichKatanaCombat {
             int rem = WeaponAbilitySystem.getRemainingCooldownTicks(player, ABILITY_BACKSTAB);
             PacketDistributor.sendToPlayer(
                 player,
-                new ProgressionNetwork.BackstabStatePayload(rem, BACKSTAB_COOLDOWN_TICKS, false)
+                new ProgressionNetwork.BackstabStatePayload(rem, getBackstabMaxCooldownTicks(), false)
             );
         }
         tag.putBoolean("swampwanderer_revolver_stance", false);
@@ -125,27 +113,8 @@ public final class LichKatanaCombat {
         if (player.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
             com.swampwanderer.progression.ProgressionEvents.deactivateQuen(player, false);
         }
-        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
-        if (patch != null) {
-            var animPlayer = patch.getServerAnimator().animationPlayer;
-            if (!animPlayer.isEnd()) {
-                var realAnim = animPlayer.getRealAnimation();
-                boolean shouldStop = isKatanaAttackAnimation(realAnim)
-                    || realAnim == EpicFightCompat.LICH_KATANA_GUARD
-                    || realAnim == EpicFightCompat.LICH_REVOLVER_AIMING;
-                if (!shouldStop && includeDodges && realAnim != null && realAnim.registryName() != null) {
-                    String path = realAnim.registryName().getPath();
-                    shouldStop = path.contains("shadow_step") || path.contains("step");
-                }
-                if (shouldStop) {
-                    patch.stopPlaying(realAnim);
-                    patch.updateEntityState();
-                }
-            }
-            var basicSlot = patch.getSkill(yesman.epicfight.skill.SkillSlots.COMBO_ATTACKS);
-            if (basicSlot != null && basicSlot.getDataManager().hasData(yesman.epicfight.registry.entries.EpicFightSkillDataKeys.COMBO_COUNTER)) {
-                basicSlot.getDataManager().setData(yesman.epicfight.registry.entries.EpicFightSkillDataKeys.COMBO_COUNTER, 0);
-            }
+        if (EpicFightSkillBridge.isLoaded()) {
+            EfBridge.cancelAnimationsAndResetCombo(player, includeDodges);
         }
     }
 
@@ -223,8 +192,13 @@ public final class LichKatanaCombat {
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
-        if (event.getEntity().level().isClientSide()
-                || !(event.getSource().getEntity() instanceof ServerPlayer player)
+        if (event.getEntity().level().isClientSide()) {
+            return;
+        }
+        if (event.getEntity() instanceof ServerPlayer victim) {
+            cancelAllKatanaActions(victim, false);
+        }
+        if (!(event.getSource().getEntity() instanceof ServerPlayer player)
                 || event.getEntity() == player) {
             return;
         }
@@ -282,13 +256,14 @@ public final class LichKatanaCombat {
             executeDelayedBackstabStrike(player);
         }
         int remainingCd = WeaponAbilitySystem.getRemainingCooldownTicks(player, ABILITY_BACKSTAB);
-        if (locked || remainingCd > 0 || player.tickCount % 20 == 0) {
+        boolean holdingKatana = player.getMainHandItem().getItem() instanceof LichBlackKatanaItem;
+        if (locked || remainingCd > 0 || (holdingKatana && player.tickCount % 20 == 0)) {
             PacketDistributor.sendToPlayer(
                 player,
-                new ProgressionNetwork.BackstabStatePayload(remainingCd, BACKSTAB_COOLDOWN_TICKS, locked)
+                new ProgressionNetwork.BackstabStatePayload(remainingCd, getBackstabMaxCooldownTicks(), locked)
             );
         }
-        if (player.tickCount == 1 || (player.tickCount % 40 == 0 && player.getMainHandItem().getItem() instanceof LichBlackKatanaItem)) {
+        if (player.tickCount == 1 || (player.tickCount % 40 == 0 && holdingKatana)) {
             syncAmmo(player);
         }
     }
@@ -354,7 +329,7 @@ public final class LichKatanaCombat {
             // Piercing Red Eldritch Blast along the beam
             AABB searchBox = new AABB(eye, endPos).inflate(1.25);
             List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, searchBox,
-                e -> e != player && e.isAlive() && e.isPickable());
+                e -> isValidCombatTarget(player, e));
             for (LivingEntity target : targets) {
                 AABB inflated = target.getBoundingBox().inflate(0.65);
                 if (inflated.clip(eye, endPos).isPresent() || inflated.contains(eye)) {
@@ -381,7 +356,7 @@ public final class LichKatanaCombat {
             AABB searchBox = player.getBoundingBox().expandTowards(look.scale(maxDist)).inflate(1.0);
             EntityHitResult entHit = ProjectileUtil.getEntityHitResult(
                 player, eye, endPos, searchBox,
-                e -> e instanceof LivingEntity && e.isAlive() && e.isPickable(),
+                e -> e instanceof LivingEntity le && isValidCombatTarget(player, le),
                 maxDist * maxDist
             );
             if (entHit != null && entHit.getEntity() instanceof LivingEntity target) {
@@ -430,7 +405,7 @@ public final class LichKatanaCombat {
         List<LivingEntity> candidates = sl.getEntitiesOfClass(
             LivingEntity.class,
             player.getBoundingBox().inflate(maxRange),
-            e -> e != player && e.isAlive() && e.isPickable() && player.hasLineOfSight(e)
+            e -> isValidCombatTarget(player, e) && player.hasLineOfSight(e)
         );
         LivingEntity target = candidates.stream()
             .filter(e -> {
@@ -490,7 +465,7 @@ public final class LichKatanaCombat {
         int rem = WeaponAbilitySystem.getRemainingCooldownTicks(player, ABILITY_BACKSTAB);
         PacketDistributor.sendToPlayer(
             player,
-            new ProgressionNetwork.BackstabStatePayload(rem, BACKSTAB_COOLDOWN_TICKS, false)
+            new ProgressionNetwork.BackstabStatePayload(rem, getBackstabMaxCooldownTicks(), false)
         );
         if (!tag.hasUUID(TAG_BACKSTAB_TARGET_UUID) || !(player.level() instanceof ServerLevel sl)) {
             tag.remove(TAG_BACKSTAB_TARGET_UUID);
@@ -500,7 +475,7 @@ public final class LichKatanaCombat {
         Entity ent = sl.getEntity(tag.getUUID(TAG_BACKSTAB_TARGET_UUID));
         player.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);
 
-        if (!(ent instanceof LivingEntity target) || !target.isAlive()) {
+        if (!(ent instanceof LivingEntity target) || !isValidCombatTarget(player, target)) {
             tag.remove(TAG_BACKSTAB_TARGET_UUID);
             return;
         }
@@ -515,6 +490,10 @@ public final class LichKatanaCombat {
             } else {
                 behindPos = target.position();
             }
+        }
+        if (com.swampwanderer.block.LocationBarrierBlock.crossesBarrier(sl, player.getX(), player.getZ(), behindPos.x, behindPos.z)) {
+            tag.remove(TAG_BACKSTAB_TARGET_UUID);
+            return;
         }
 
         player.teleportTo(behindPos.x, behindPos.y, behindPos.z);
@@ -531,9 +510,8 @@ public final class LichKatanaCombat {
         player.setYRot(faceYaw);
         player.setYHeadRot(faceYaw);
 
-        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
-        if (patch != null) {
-            patch.setModelYRot(faceYaw, true);
+        if (EpicFightSkillBridge.isLoaded()) {
+            EfBridge.setModelYaw(player, faceYaw);
         }
 
         // Strike immediately on the next tick after teleportation completes (1 tick = 0.05s)
@@ -550,15 +528,11 @@ public final class LichKatanaCombat {
         Entity ent = sl.getEntity(tag.getUUID(TAG_BACKSTAB_TARGET_UUID));
         tag.remove(TAG_BACKSTAB_TARGET_UUID);
 
-        ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
-        if (patch != null) {
-            // Left-to-right horizontal katana slash (no left arm motion)
-            if (EpicFightCompat.LICH_KATANA_AUTO2 != null) {
-                patch.playAnimationSynchronized(EpicFightCompat.LICH_KATANA_AUTO2, 0.0f);
-            }
+        if (EpicFightSkillBridge.isLoaded()) {
+            EfBridge.playBackstabSlash(player);
         }
 
-        if (!(ent instanceof LivingEntity target) || !target.isAlive()) {
+        if (!(ent instanceof LivingEntity target) || !isValidCombatTarget(player, target)) {
             return;
         }
         // If target dodged away (> 4.5 blocks) during the 0.5s reaction window, slash whiffs
@@ -594,6 +568,81 @@ public final class LichKatanaCombat {
             if (player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
                 player.removeEffect(SwampWandererMod.QUEN_SHIELD);
                 player.getData(com.swampwanderer.progression.ProgressionAttachments.PLAYER_PROGRESSION).setQuenShieldHp(0.0f);
+            }
+        }
+    }
+
+    private static final class EfBridge {
+        private static boolean isKatanaAttackAnimation(
+            yesman.epicfight.api.asset.AssetAccessor<? extends yesman.epicfight.api.animation.types.DynamicAnimation> anim
+        ) {
+            if (anim == null) {
+                return false;
+            }
+            return anim == EpicFightCompat.LICH_KATANA_AUTO1
+                || anim == EpicFightCompat.LICH_KATANA_AUTO2
+                || anim == EpicFightCompat.LICH_KATANA_AUTO3
+                || anim == EpicFightCompat.LICH_KATANA_DASH
+                || anim == EpicFightCompat.LICH_KATANA_AIRSLASH
+                || anim.get() instanceof yesman.epicfight.api.animation.types.AttackAnimation;
+        }
+
+        static void interruptKatanaAttack(ServerPlayer player) {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+            if (patch == null) {
+                return;
+            }
+            var animPlayer = patch.getServerAnimator().animationPlayer;
+            if (!animPlayer.isEnd()) {
+                var realAnim = animPlayer.getRealAnimation();
+                if (isKatanaAttackAnimation(realAnim)) {
+                    patch.stopPlaying(realAnim);
+                    patch.updateEntityState();
+                }
+            }
+        }
+
+        static void cancelAnimationsAndResetCombo(ServerPlayer player, boolean includeDodges) {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+            if (patch == null) {
+                return;
+            }
+            var animPlayer = patch.getServerAnimator().animationPlayer;
+            if (!animPlayer.isEnd()) {
+                var realAnim = animPlayer.getRealAnimation();
+                boolean shouldStop = isKatanaAttackAnimation(realAnim)
+                    || realAnim == EpicFightCompat.LICH_KATANA_GUARD
+                    || realAnim == EpicFightCompat.LICH_REVOLVER_AIMING;
+                if (!shouldStop && includeDodges && realAnim != null && realAnim.registryName() != null) {
+                    String path = realAnim.registryName().getPath();
+                    shouldStop = path.contains("shadow_step") || path.contains("step");
+                }
+                if (shouldStop) {
+                    patch.stopPlaying(realAnim);
+                    patch.updateEntityState();
+                }
+            }
+            var basicSlot = patch.getSkill(yesman.epicfight.skill.SkillSlots.COMBO_ATTACKS);
+            if (basicSlot != null && basicSlot.getDataManager().hasData(yesman.epicfight.registry.entries.EpicFightSkillDataKeys.COMBO_COUNTER)) {
+                basicSlot.getDataManager().setData(yesman.epicfight.registry.entries.EpicFightSkillDataKeys.COMBO_COUNTER, 0);
+            }
+        }
+
+        static void setModelYaw(ServerPlayer player, float faceYaw) {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+            if (patch != null) {
+                patch.setModelYRot(faceYaw, true);
+            }
+        }
+
+        static void playBackstabSlash(ServerPlayer player) {
+            var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+            if (patch != null && EpicFightCompat.LICH_KATANA_AUTO2 != null) {
+                patch.playAnimationSynchronized(EpicFightCompat.LICH_KATANA_AUTO2, 0.0f);
             }
         }
     }

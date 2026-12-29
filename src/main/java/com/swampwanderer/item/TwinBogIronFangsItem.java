@@ -164,7 +164,7 @@ implements GeoItem {
     }
 
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
-        return super.supportsEnchantment(stack, enchantment) || enchantment.is(EnchantmentTags.IN_ENCHANTING_TABLE) || enchantment.is(Enchantments.SHARPNESS) || enchantment.is(Enchantments.SMITE) || enchantment.is(Enchantments.BANE_OF_ARTHROPODS) || enchantment.is(Enchantments.FIRE_ASPECT) || enchantment.is(Enchantments.LOOTING) || enchantment.is(Enchantments.SWEEPING_EDGE) || enchantment.is(Enchantments.KNOCKBACK) || enchantment.is(Enchantments.UNBREAKING) || enchantment.is(Enchantments.MENDING) || enchantment.is(Enchantments.VANISHING_CURSE);
+        return super.supportsEnchantment(stack, enchantment) || enchantment.is(Enchantments.SHARPNESS) || enchantment.is(Enchantments.SMITE) || enchantment.is(Enchantments.BANE_OF_ARTHROPODS) || enchantment.is(Enchantments.FIRE_ASPECT) || enchantment.is(Enchantments.LOOTING) || enchantment.is(Enchantments.SWEEPING_EDGE) || enchantment.is(Enchantments.KNOCKBACK) || enchantment.is(Enchantments.UNBREAKING) || enchantment.is(Enchantments.MENDING) || enchantment.is(Enchantments.VANISHING_CURSE);
     }
 
     public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
@@ -184,7 +184,12 @@ implements GeoItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (hand != InteractionHand.MAIN_HAND) {
+        if (hand != InteractionHand.MAIN_HAND || !player.isAlive() || player.isSpectator()) {
+            return InteractionResultHolder.pass(stack);
+        }
+        if (!level.isClientSide && (com.swampwanderer.combat.CoopDownedSystem.isDowned(player.getUUID())
+                || com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(player)
+                || com.swampwanderer.combat.GrabCombatSystem.isGrabbed(player))) {
             return InteractionResultHolder.pass(stack);
         }
 
@@ -227,7 +232,7 @@ implements GeoItem {
                 com.swampwanderer.combat.WeaponAbilitySystem.tagEntity(proj, ABILITY_VINE_FANG);
                 level.addFreshEntity(proj);
             });
-            if (player instanceof ServerPlayer sp) {
+            if (player instanceof ServerPlayer sp && net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
                 EpicFightCompat.playFangThrowAnimation(sp, useLeftHand);
             }
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -237,23 +242,31 @@ implements GeoItem {
         return InteractionResultHolder.consume(stack);
     }
 
-    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (!target.level().isClientSide) {
-            AttributeInstance armorAttr = target.getAttribute(Attributes.ARMOR);
-            if (armorAttr != null) {
-                armorAttr.removeModifier(ARMOR_SHRED_ID);
-                armorAttr.addTransientModifier(new AttributeModifier(ARMOR_SHRED_ID, -0.1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-                target.getPersistentData().putLong(TAG_SHRED_EXPIRY, target.level().getGameTime() + 60L);
-            }
-            float armorBypassBonus = Math.max(0.5f, (float)target.getArmorValue() * 0.1f);
-            Player playerAttacker = attacker instanceof Player p ? p : null;
-            com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
-                playerAttacker, target, ABILITY_ARMOR_SHRED, target.damageSources().magic(), armorBypassBonus
-            );
-            com.swampwanderer.combat.WeaponAbilitySystem.applyEffect(
-                playerAttacker, target, ABILITY_ARMOR_SHRED, new MobEffectInstance(MobEffects.POISON, 80, 0)
-            );
+    public static void applyArmorShredHit(LivingEntity target, LivingEntity attacker) {
+        if (target == null || target.level().isClientSide) {
+            return;
         }
+        double shredPct = Math.max(0.01, Math.min(0.90, WeaponBalanceConfig.get().twinFangsArmorShredPct));
+        AttributeInstance armorAttr = target.getAttribute(Attributes.ARMOR);
+        if (armorAttr != null) {
+            armorAttr.removeModifier(ARMOR_SHRED_ID);
+            armorAttr.addTransientModifier(new AttributeModifier(ARMOR_SHRED_ID, -shredPct, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            target.getPersistentData().putLong(TAG_SHRED_EXPIRY, target.level().getGameTime() + 60L);
+            com.swampwanderer.event.WeaponEvents.markArmorShredded(target.getUUID());
+        }
+        float armorBypassBonus = Math.max(0.5f, (float) (target.getArmorValue() * shredPct));
+        Player playerAttacker = attacker instanceof Player p ? p : null;
+        var src = attacker != null ? target.damageSources().indirectMagic(attacker, attacker) : target.damageSources().magic();
+        com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+            playerAttacker, target, ABILITY_ARMOR_SHRED, src, armorBypassBonus
+        );
+        com.swampwanderer.combat.WeaponAbilitySystem.applyEffect(
+            playerAttacker, target, ABILITY_ARMOR_SHRED, new MobEffectInstance(MobEffects.POISON, 80, 0)
+        );
+    }
+
+    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        applyArmorShredHit(target, attacker);
         return super.hurtEnemy(stack, target, attacker);
     }
 

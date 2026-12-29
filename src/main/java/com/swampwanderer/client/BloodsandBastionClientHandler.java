@@ -47,6 +47,15 @@ public final class BloodsandBastionClientHandler {
     private static long throwAnimUntilMs = 0L;
     private static int hookedPlayerEntityId = -1;
 
+    public static void resetClientState() {
+        THROWN_OWNERS.clear();
+        holdingViscous = false;
+        aiming = false;
+        aimStartMs = 0L;
+        throwAnimUntilMs = 0L;
+        hookedPlayerEntityId = -1;
+    }
+
     public static boolean isPlayerAimingOrThrowing(int entityId) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.getId() != entityId) {
@@ -97,46 +106,41 @@ public final class BloodsandBastionClientHandler {
         }
     }
 
+    private static void drainKey(net.minecraft.client.KeyMapping k) {
+        while (k.consumeClick()) {}
+        k.setDown(false);
+    }
+
+    private static void drainEfKey(net.minecraft.client.KeyMapping k) {
+        while (k.consumeClick()) {}
+        yesman.epicfight.client.events.engine.ControlEngine.makeUnpressed(k);
+    }
+
     private static void consumeBlockedInputs(Minecraft mc, boolean shielding) {
         if (mc.player == null) return;
         // Block attack, use/block, offhand swap, drop, pick item (NEVER clear Shift during shield or WEAPON_ABILITY_KEY during aim)
-        for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{
-            mc.options.keyAttack,
-            mc.options.keyUse,
-            mc.options.keySwapOffhand,
-            mc.options.keyDrop,
-            mc.options.keyPickItem
-        }) {
-            while (k.consumeClick()) {}
-            k.setDown(false);
-        }
+        drainKey(mc.options.keyAttack);
+        drainKey(mc.options.keyUse);
+        drainKey(mc.options.keySwapOffhand);
+        drainKey(mc.options.keyDrop);
+        drainKey(mc.options.keyPickItem);
         while (GrabClientHandler.GRAB_KEY.consumeClick()) {}
         while (InventoryTabsHandler.BACKSTAB_STRIKE_KEY.consumeClick()) {}
         if (shielding) {
-            for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{
-                mc.options.keyJump,
-                mc.options.keySprint,
-                InventoryTabsHandler.WEAPON_ABILITY_KEY
-            }) {
-                while (k.consumeClick()) {}
-                k.setDown(false);
-            }
+            drainKey(mc.options.keyJump);
+            drainKey(mc.options.keySprint);
+            drainKey(InventoryTabsHandler.WEAPON_ABILITY_KEY);
             mc.player.setSprinting(false);
         }
         if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
             try {
-                for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{
-                    yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK,
-                    yesman.epicfight.client.input.EpicFightKeyMappings.DODGE,
-                    yesman.epicfight.client.input.EpicFightKeyMappings.GUARD,
-                    yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL,
-                    yesman.epicfight.client.input.EpicFightKeyMappings.MOVER_SKILL,
-                    yesman.epicfight.client.input.EpicFightKeyMappings.SWITCH_MODE,
-                    yesman.epicfight.client.input.EpicFightKeyMappings.OPEN_EMOTE_WHEEL
-                }) {
-                    while (k.consumeClick()) {}
-                    yesman.epicfight.client.events.engine.ControlEngine.makeUnpressed(k);
-                }
+                drainEfKey(yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK);
+                drainEfKey(yesman.epicfight.client.input.EpicFightKeyMappings.DODGE);
+                drainEfKey(yesman.epicfight.client.input.EpicFightKeyMappings.GUARD);
+                drainEfKey(yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL);
+                drainEfKey(yesman.epicfight.client.input.EpicFightKeyMappings.MOVER_SKILL);
+                drainEfKey(yesman.epicfight.client.input.EpicFightKeyMappings.SWITCH_MODE);
+                drainEfKey(yesman.epicfight.client.input.EpicFightKeyMappings.OPEN_EMOTE_WHEEL);
                 var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
                     mc.player,
                     yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class

@@ -50,6 +50,11 @@ public final class CombatHudSyncSystem {
 
     private CombatHudSyncSystem() {}
 
+    public static void clearAllRuntimeState() {
+        HAD_PARTY.clear();
+        HAD_PROCS.clear();
+    }
+
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
@@ -63,6 +68,7 @@ public final class CombatHudSyncSystem {
     }
 
     private static void syncPartyHuds(MinecraftServer server) {
+        Map<UUID, Integer> aggroByPlayer = new java.util.HashMap<>();
         for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
             ListTag members = new ListTag();
             int count = 0;
@@ -96,7 +102,7 @@ public final class CombatHudSyncSystem {
                 m.putString("sub", sub);
                 m.putByte("downed", CoopDownedSystem.getDownedPhase(cand.getUUID()));
                 m.putInt("downTicks", CoopDownedSystem.getDownedTicksLeft(cand));
-                m.putInt("aggro", ThreatSystem.countHostilesTargeting(cand));
+                m.putInt("aggro", aggroByPlayer.computeIfAbsent(cand.getUUID(), k -> ThreatSystem.countHostilesTargeting(cand)));
 
                 int buffs = 0;
                 int debuffs = 0;

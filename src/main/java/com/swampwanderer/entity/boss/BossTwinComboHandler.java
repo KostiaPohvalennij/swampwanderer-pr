@@ -119,7 +119,11 @@ public class BossTwinComboHandler {
                     }
                     AABB box = this.boss.getBoundingBox().inflate(3.8, 1.2, 3.8);
                     for (LivingEntity hit : this.boss.level().getEntitiesOfClass(LivingEntity.class, box)) {
-                        if (hit == this.boss || hit instanceof ForgottenSwampWandererEntity || !(this.boss.distanceToSqr(hit) <= 14.44)) {
+                        if (hit == this.boss
+                            || hit instanceof ForgottenSwampWandererEntity
+                            || (hit instanceof net.minecraft.world.entity.player.Player p
+                                && (p.isCreative() || p.isSpectator() || com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID())))
+                            || !(this.boss.distanceToSqr(hit) <= 14.44)) {
                             continue;
                         }
                         float dmg = nowElapsed == 4
@@ -166,7 +170,10 @@ public class BossTwinComboHandler {
     public void hitFrontalArc(Vec3 forward, double range, double minDot, float damage, boolean applyDaggerStacks, int poisonTicks, int poisonAmp, double knockback) {
         AABB box = this.boss.getBoundingBox().inflate(range, 1.2, range);
         for (LivingEntity hit : this.boss.level().getEntitiesOfClass(LivingEntity.class, box)) {
-            if (hit == this.boss || hit instanceof ForgottenSwampWandererEntity) {
+            if (hit == this.boss
+                || hit instanceof ForgottenSwampWandererEntity
+                || (hit instanceof net.minecraft.world.entity.player.Player p
+                    && (p.isCreative() || p.isSpectator() || com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID())))) {
                 continue;
             }
             Vec3 toTarget = new Vec3(hit.getX() - this.boss.getX(), 0.0, hit.getZ() - this.boss.getZ());

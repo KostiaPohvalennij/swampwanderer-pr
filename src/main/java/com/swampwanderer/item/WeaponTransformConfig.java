@@ -157,8 +157,8 @@ public final class WeaponTransformConfig {
             }
             Files.createDirectories(CONFIG_PATH.getParent());
             Files.writeString(CONFIG_PATH, GSON.toJson(cfg));
-        } catch (IOException e) {
-            LOGGER.warn("Failed to load weapon transform config at {}", CONFIG_PATH, e);
+        } catch (IOException | com.google.gson.JsonParseException e) {
+            LOGGER.warn("Failed to load weapon transform config at {}, using defaults", CONFIG_PATH, e);
         }
         return cfg;
     }

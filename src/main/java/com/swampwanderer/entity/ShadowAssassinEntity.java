@@ -727,7 +727,8 @@ public class ShadowAssassinEntity extends Monster {
                 double cx = destBase.x + side.x * sOff;
                 double cy = destBase.y + dy;
                 double cz = destBase.z + side.z * sOff;
-                if (sl.noCollision(this, this.getBoundingBox().move(cx - oldPos.x, cy - oldPos.y, cz - oldPos.z))) {
+                if (!com.swampwanderer.block.LocationBarrierBlock.crossesBarrier(sl, oldPos.x, oldPos.z, cx, cz)
+                        && sl.noCollision(this, this.getBoundingBox().move(cx - oldPos.x, cy - oldPos.y, cz - oldPos.z))) {
                     this.teleportTo(cx, cy, cz);
                     this.faceTarget(target);
                     this.ambushReady = true;

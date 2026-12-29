@@ -19,11 +19,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.util.INBTSerializable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Persistent player progression data storing separate category points and ranks.
  */
 public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PlayerProgressionData.class);
     private static final String TAG_PASSIVES = "Passives";
     private static final String TAG_ACTIVES = "Actives";
     private static final String TAG_MAGICS = "Magics";
@@ -42,16 +45,6 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private static final String TAG_UNLOCKED_MAGIC_SPELLS = "UnlockedMagicSpells";
     private static final String TAG_QUEN_SHIELD_HP = "QuenShieldHp";
     private static final String TAG_QUEN_COOLDOWN_TICKS = "QuenCooldownTicks";
-    private static final String TAG_BASE_CLASS = "BaseClass";
-    private static final String TAG_SUBCLASS = "Subclass";
-    private static final String TAG_MAGE_SUBCLASS = "MageSubclass";
-    private static final String TAG_WARRIOR_SUBCLASS = "WarriorSubclass";
-    private static final String TAG_BASE_CLASS_RANK = "BaseClassRank";
-    private static final String TAG_SUBCLASS_RANK = "SubclassRank";
-    private static final String TAG_BASE_CLASS_RANKS = "BaseClassRanks";
-    private static final String TAG_SUBCLASS_RANKS = "SubclassRanks";
-    private static final String TAG_BRIDGE_SUBCLASS = "BridgeSubclass";
-    private static final String TAG_BRIDGE_RANK = "BridgeRank";
     private static final String TAG_MULTICLASS_ENDERSTEP = "MulticlassEnderstep";
     public static final int BASE_SPELL_SLOTS = 2;
     public static final int MAX_SPELL_SLOTS_CAP = 12;
@@ -89,7 +82,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     }
 
     public void addSkillPoints(int delta) {
-        setSkillPoints(this.skillPoints + delta);
+        long next = (long) this.skillPoints + delta;
+        setSkillPoints((int) Math.max(0L, Math.min(Integer.MAX_VALUE, next)));
     }
 
     public int getRpgLevel() {
@@ -127,16 +121,18 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
             this.rpgXp = 0;
             return 0;
         }
-        this.rpgXp += amount;
+        long xpPool = (long) this.rpgXp + amount;
         int gained = 0;
-        while (this.rpgLevel < maxLevel && this.rpgXp >= xpForNextLevel(this.rpgLevel)) {
-            this.rpgXp -= xpForNextLevel(this.rpgLevel);
+        while (this.rpgLevel < maxLevel && xpPool >= xpForNextLevel(this.rpgLevel)) {
+            xpPool -= xpForNextLevel(this.rpgLevel);
             this.rpgLevel++;
-            this.skillPoints += Math.max(0, cfg.skillPointsPerLevel);
+            addSkillPoints(Math.max(0, cfg.skillPointsPerLevel));
             gained++;
         }
         if (this.rpgLevel >= maxLevel) {
             this.rpgXp = 0;
+        } else {
+            this.rpgXp = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, xpPool));
         }
         return gained;
     }
@@ -533,12 +529,16 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
             for (int i = 0; i < extraBag.size(); i++) {
                 ItemStack stack = extraBag.get(i);
                 if (!stack.isEmpty()) {
-                    CompoundTag entry = new CompoundTag();
-                    entry.putByte("Slot", (byte) i);
-                    Tag itemTag = stack.save(provider);
-                    if (itemTag instanceof CompoundTag compound) {
-                        entry.put("Item", compound);
-                        bagList.add(entry);
+                    try {
+                        Tag itemTag = stack.save(provider);
+                        if (itemTag instanceof CompoundTag compound) {
+                            CompoundTag entry = new CompoundTag();
+                            entry.putByte("Slot", (byte) i);
+                            entry.put("Item", compound);
+                            bagList.add(entry);
+                        }
+                    } catch (Exception e) {
+                        LOGGER.error("Failed to serialize ExtraBag slot {} ({})", i, stack.getItem(), e);
                     }
                 }
             }
@@ -682,7 +682,11 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
                 CompoundTag entry = bagList.getCompound(i);
                 int slot = entry.getByte("Slot") & 255;
                 if (slot >= 0 && slot < extraBag.size() && entry.contains("Item", Tag.TAG_COMPOUND)) {
-                    extraBag.set(slot, ItemStack.parseOptional(provider, entry.getCompound("Item")));
+                    try {
+                        extraBag.set(slot, ItemStack.parseOptional(provider, entry.getCompound("Item")));
+                    } catch (Exception e) {
+                        LOGGER.error("Failed to deserialize ExtraBag slot {}", slot, e);
+                    }
                 }
             }
         }

@@ -63,6 +63,7 @@ public class RenderBloodsandBastion extends RenderItemBase {
                     LOGGER.warn("[RenderBloodsandBastion] Failed to compute world hand matrix offset for Viscous Armor trident", t);
                 }
             }
+            poseStack.popPose();
             return;
         }
         WeaponTransformConfig.WeaponPairTransform pair = WeaponTransformConfig.get().getWeapon("bloodsand_bastion");

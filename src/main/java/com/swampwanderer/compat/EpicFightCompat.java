@@ -411,30 +411,6 @@ public final class EpicFightCompat {
         }
     }
 
-    private static float sampleKeyframes(float[] times, float[] values, float t) {
-        if (t <= times[0]) return values[0];
-        int last = times.length - 1;
-        if (t >= times[last]) return values[last];
-        for (int i = 0; i < last; i++) {
-            if (t <= times[i + 1]) {
-                float span = Math.max(0.0001f, times[i + 1] - times[i]);
-                float frac = (t - times[i]) / span;
-                return net.minecraft.util.Mth.lerp(frac, values[i], values[i + 1]);
-            }
-        }
-        return values[last];
-    }
-
-    private static float grabEaseOut(float t) {
-        float u = 1.0f - net.minecraft.util.Mth.clamp(t, 0.0f, 1.0f);
-        return 1.0f - u * u * u;
-    }
-
-    private static float grabEaseInOut(float t) {
-        t = net.minecraft.util.Mth.clamp(t, 0.0f, 1.0f);
-        return t < 0.5f ? 4.0f * t * t * t : 1.0f - (float) Math.pow(-2.0f * t + 2.0f, 3) * 0.5f;
-    }
-
     private static void registerAnimations(AnimationManager.AnimationRegistryEvent event) {
         event.newBuilder("swampwanderer", EpicFightCompat::buildAnimations);
     }

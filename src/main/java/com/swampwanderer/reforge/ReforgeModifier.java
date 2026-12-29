@@ -179,6 +179,10 @@ public final class ReforgeModifier {
         return m;
     }
 
+    public boolean supports(TargetCategory targetCat) {
+        return targetCat != null && this.category == targetCat;
+    }
+
     public static ReforgeModifier byId(String id) {
         return id == null ? null : REGISTRY.get(id);
     }

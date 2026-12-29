@@ -20,6 +20,19 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class DummyDamageHudOverlay {
+    private static final Component TITLE = Component.translatable("hud.swampwanderer.dummy.title");
+    private static final Component CRIT_TAG = Component.translatable("hud.swampwanderer.dummy.crit_tag");
+    private static final Component LBL_LAST = Component.translatable("hud.swampwanderer.dummy.last_hit");
+    private static final Component LBL_TOTAL = Component.translatable("hud.swampwanderer.dummy.total");
+    private static final Component LBL_DPS = Component.translatable("hud.swampwanderer.dummy.dps");
+    private static final Component LBL_DPS_5S = Component.translatable("hud.swampwanderer.dummy.dps_5s");
+    private static final Component LBL_MAX = Component.translatable("hud.swampwanderer.dummy.max_hit");
+    private static final Component LBL_NORMAL = Component.translatable("hud.swampwanderer.dummy.cat_normal");
+    private static final Component LBL_SPELL = Component.translatable("hud.swampwanderer.dummy.cat_spell");
+    private static final Component LBL_ABILITY = Component.translatable("hud.swampwanderer.dummy.cat_weapon_ability");
+    private static final Component LBL_OTHER = Component.translatable("hud.swampwanderer.dummy.cat_other");
+    private static final Component HINT = Component.translatable("hud.swampwanderer.dummy.hint");
+
     private static volatile ProgressionNetwork.DummyStatsPayload currentStats = null;
 
     private DummyDamageHudOverlay() {}
@@ -50,30 +63,30 @@ public final class DummyDamageHudOverlay {
         int pad = 6;
         int rowH = 10;
 
-        Component title = Component.translatable("hud.swampwanderer.dummy.title");
+        Component title = TITLE;
         Component duration = Component.translatable("hud.swampwanderer.dummy.duration", fmt(stats.durationSec()));
-        Component critTag = Component.translatable("hud.swampwanderer.dummy.crit_tag");
+        Component critTag = CRIT_TAG;
 
-        Component lblLast = Component.translatable("hud.swampwanderer.dummy.last_hit");
+        Component lblLast = LBL_LAST;
         String valLast = fmt(stats.lastHit());
-        Component lblTotal = Component.translatable("hud.swampwanderer.dummy.total");
+        Component lblTotal = LBL_TOTAL;
         String valTotal = fmt(stats.totalDamage());
-        Component lblDps = Component.translatable("hud.swampwanderer.dummy.dps");
+        Component lblDps = LBL_DPS;
         String valDps = fmt(stats.totalDps());
-        Component lblDps5 = Component.translatable("hud.swampwanderer.dummy.dps_5s");
+        Component lblDps5 = LBL_DPS_5S;
         String valDps5 = fmt(stats.dps5s());
-        Component lblMax = Component.translatable("hud.swampwanderer.dummy.max_hit");
+        Component lblMax = LBL_MAX;
         String valMax = fmt(stats.maxHit());
 
-        Component lblNormal = Component.translatable("hud.swampwanderer.dummy.cat_normal");
+        Component lblNormal = LBL_NORMAL;
         String valNormal = fmt(stats.normalDamage());
-        Component lblSpell = Component.translatable("hud.swampwanderer.dummy.cat_spell");
+        Component lblSpell = LBL_SPELL;
         String valSpell = fmt(stats.spellDamage());
-        Component lblAbility = Component.translatable("hud.swampwanderer.dummy.cat_weapon_ability");
+        Component lblAbility = LBL_ABILITY;
         String valAbility = fmt(stats.weaponAbilityDamage());
-        Component lblOther = Component.translatable("hud.swampwanderer.dummy.cat_other");
+        Component lblOther = LBL_OTHER;
         String valOther = fmt(stats.otherDamage());
-        Component hint = Component.translatable("hud.swampwanderer.dummy.hint");
+        Component hint = HINT;
 
         int critW = font.width(critTag) + 4;
         int maxContentW = font.width(title) + 12 + font.width(duration);

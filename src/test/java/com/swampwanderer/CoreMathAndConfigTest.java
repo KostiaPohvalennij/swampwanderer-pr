@@ -127,4 +127,50 @@ class CoreMathAndConfigTest {
         assertTrue(com.swampwanderer.progression.ProgressionEvents.shouldTriggerQuenShockwave(60L));
         assertTrue(com.swampwanderer.progression.ProgressionEvents.shouldTriggerQuenShockwave(120L));
     }
+
+    @Test
+    void passiveRuleClampsNonFiniteValues() {
+        com.swampwanderer.progression.PassiveStat stat = com.swampwanderer.progression.PassiveStat.MAX_HEALTH;
+        var nanRule = new com.swampwanderer.progression.ProgressionConfig.PassiveRule(
+            true, Double.NaN, 50, 2, java.util.List.of(Double.NaN, Double.POSITIVE_INFINITY, -5.0, 2.5)
+        ).clamped(stat);
+        assertTrue(Double.isFinite(nanRule.perLevel()));
+        assertEquals(stat.defaultPerLevel(), nanRule.perLevel(), 1e-6);
+        assertEquals(0.0, nanRule.levelValues().get(0), 1e-6);
+        assertEquals(0.0, nanRule.levelValues().get(1), 1e-6);
+        assertEquals(0.0, nanRule.levelValues().get(2), 1e-6);
+        assertEquals(2.5, nanRule.levelValues().get(3), 1e-6);
+
+        var infLayout = new com.swampwanderer.progression.ProgressionConfig.ActiveNodeLayout(
+            Float.NaN, Float.NEGATIVE_INFINITY, java.util.List.of()
+        );
+        assertEquals(0.0f, infLayout.x(), 1e-6f);
+        assertEquals(0.0f, infLayout.y(), 1e-6f);
+    }
+
+    @Test
+    void playerProgressionXpAndSkillPointsResistOverflow() {
+        var data = new com.swampwanderer.progression.PlayerProgressionData();
+        data.setSkillPoints(Integer.MAX_VALUE - 2);
+        data.addSkillPoints(100);
+        assertEquals(Integer.MAX_VALUE, data.getSkillPoints());
+
+        data.setRpgLevel(1);
+        data.setRpgXp(Integer.MAX_VALUE - 10);
+        int gained = data.addRpgXp(1000);
+        assertTrue(gained >= 0);
+        assertTrue(data.getRpgXp() >= 0);
+    }
+
+    @Test
+    void reforgeModifierCategoryFilterSeparatesWeaponAndArmor() {
+        var armorMod = com.swampwanderer.reforge.ReforgeModifier.byId("titanic");
+        var weaponMod = com.swampwanderer.reforge.ReforgeModifier.byId("cataclysmic");
+        assertNotNull(armorMod);
+        assertNotNull(weaponMod);
+        assertTrue(armorMod.supports(com.swampwanderer.reforge.ReforgeModifier.TargetCategory.ARMOR));
+        assertFalse(armorMod.supports(com.swampwanderer.reforge.ReforgeModifier.TargetCategory.WEAPON_OR_TOMB));
+        assertTrue(weaponMod.supports(com.swampwanderer.reforge.ReforgeModifier.TargetCategory.WEAPON_OR_TOMB));
+        assertFalse(weaponMod.supports(com.swampwanderer.reforge.ReforgeModifier.TargetCategory.ARMOR));
+    }
 }

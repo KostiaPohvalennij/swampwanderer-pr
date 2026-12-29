@@ -76,6 +76,14 @@ public final class BloodsandBastionCombat {
         return isPlayerShielding(player) || isPlayerAiming(player);
     }
 
+    public static void clearAllRuntimeState() {
+        LAST_THROW_TICK.clear();
+        PENDING_THROW_TICKS.clear();
+        HOLDING_VISCOUS.clear();
+        HOLDING_AIM.clear();
+        ACTIVE_THROWN_OWNERS.clear();
+    }
+
     private static void stopActiveEpicFightGuardOrHold(ServerPlayer player) {
         if (player == null || !ModList.get().isLoaded("epicfight")) return;
         try {
@@ -428,21 +436,6 @@ public final class BloodsandBastionCombat {
             ServerPlayer sp = server.getPlayerList().getPlayer(id);
             if (sp == null || !sp.isAlive() || !isHolding(sp) || ACTIVE_THROWN_OWNERS.contains(id)) {
                 HOLDING_AIM.remove(id);
-                continue;
-            }
-            if (ModList.get().isLoaded("epicfight")) {
-                try {
-                    var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
-                        sp, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
-                    if (patch != null) {
-                        ensureSpearGuardEnabled(patch);
-                    }
-                } catch (Throwable t) {
-                    // Optional Epic Fight bridge; per-tick log-once
-                    if (LOGGED_ERRORS.add("serverTickAimGuard")) {
-                        LOGGER.warn("[BloodsandBastion] Failed to ensure Epic Fight spear guard while aiming on server tick", t);
-                    }
-                }
             }
         }
         for (UUID id : new java.util.ArrayList<>(PENDING_THROW_TICKS.keySet())) {
@@ -476,6 +469,7 @@ public final class BloodsandBastionCombat {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
+            LAST_THROW_TICK.remove(sp.getUUID());
             PENDING_THROW_TICKS.remove(sp.getUUID());
             HOLDING_VISCOUS.remove(sp.getUUID());
             HOLDING_AIM.remove(sp.getUUID());

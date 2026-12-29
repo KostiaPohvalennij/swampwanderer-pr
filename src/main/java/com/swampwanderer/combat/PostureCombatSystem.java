@@ -70,6 +70,8 @@ public final class PostureCombatSystem {
         long perfectDodgeUntilTick;
         long guardStartTick;
         boolean wasGuarding;
+        boolean syncedStaggerActive;
+        boolean syncedGuardBrokenActive;
         long lastPerfectGuardTick = -100L;
         long lastPerfectDodgeTick = -100L;
         UUID lastAttackerUuid;
@@ -125,6 +127,11 @@ public final class PostureCombatSystem {
         return st;
     }
 
+    public static void clearAllRuntimeState() {
+        STATES.clear();
+        PENDING_GUARD_COUNTER_BONUS.clear();
+    }
+
     public static boolean isStaggered(LivingEntity target) {
         if (target == null) return false;
         PostureState st = STATES.get(target.getUUID());
@@ -172,6 +179,8 @@ public final class PostureCombatSystem {
         long now = target.level().getGameTime();
         boolean staggered = now < st.staggeredUntilTick;
         boolean broken = now < st.guardBrokenUntilTick;
+        st.syncedStaggerActive = staggered;
+        st.syncedGuardBrokenActive = broken;
         ProgressionNetwork.PostureSyncPayload payload = new ProgressionNetwork.PostureSyncPayload(
             target.getId(), st.posture, st.maxPosture, staggered, broken
         );
@@ -274,9 +283,6 @@ public final class PostureCombatSystem {
         if (applyStunBonus && now < st.externalStunUntilTick) {
             effective *= (float) Math.max(1.0, CombatCoreConfig.get().stunnedIncomingPostureMult);
         }
-        if (target instanceof Player) {
-            effective /= (float) Math.max(0.5, ArmorWeightSystem.getPostureStabilityMult(target));
-        }
         st.posture = Math.min(st.maxPosture, st.posture + effective);
         st.lastHitTick = now;
         if (attacker != null) {
@@ -312,6 +318,8 @@ public final class PostureCombatSystem {
             sl.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5f, 1.35f);
         }
 
+        st.syncedStaggerActive = true;
+        st.syncedGuardBrokenActive = false;
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(
             target, new ProgressionNetwork.PostureSyncPayload(target.getId(), st.maxPosture, st.maxPosture, true, false));
         ProgressionNetwork.sendCombatFeel(attacker, KIND_POSTURE_BREAK, 0.65f, 3);
@@ -551,7 +559,7 @@ public final class PostureCombatSystem {
             return;
         }
         LivingEntity target = event.getEntity();
-        if (target == sp || !target.isAlive()) {
+        if (target == sp || !target.isAlive() || com.swampwanderer.classes.ClassAllyHelper.isAlly(sp, target)) {
             return;
         }
         CombatCoreConfig cfg = CombatCoreConfig.get();
@@ -592,9 +600,13 @@ public final class PostureCombatSystem {
             ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
             if (owner != null) {
                 long now = owner.level().getGameTime();
+                boolean statusExpired = (st.syncedStaggerActive && now >= st.staggeredUntilTick)
+                    || (st.syncedGuardBrokenActive && now >= st.guardBrokenUntilTick);
                 if (st.posture > 0.0f && now >= st.staggeredUntilTick && (now - st.lastHitTick) >= cfg.postureDecayDelayTicks) {
                     float decay = (float) (st.maxPosture * cfg.postureDecayPerSecondRatio * 0.25);
                     st.posture = Math.max(0.0f, st.posture - decay);
+                    syncPosture(owner, st, null);
+                } else if (statusExpired) {
                     syncPosture(owner, st, null);
                 }
                 continue;
@@ -618,18 +630,24 @@ public final class PostureCombatSystem {
                     && EpicFightSkillBridge.isLoaded()
                     && !EpicFightSkillBridge.isStunned(found)) {
                 st.staggeredUntilTick = 0L;
-                ServerPlayer atk = st.lastAttackerUuid != null ? server.getPlayerList().getPlayer(st.lastAttackerUuid) : null;
-                syncPosture(found, st, atk);
-                continue;
             }
+            boolean statusExpired = (st.syncedStaggerActive && now >= st.staggeredUntilTick)
+                || (st.syncedGuardBrokenActive && now >= st.guardBrokenUntilTick);
+            boolean decayed = false;
             if (st.posture > 0.0f && now >= st.staggeredUntilTick && (now - st.lastHitTick) >= cfg.postureDecayDelayTicks) {
                 float decay = (float) (st.maxPosture * cfg.postureDecayPerSecondRatio * 0.25);
                 st.posture = Math.max(0.0f, st.posture - decay);
+                decayed = true;
+            }
+            if (statusExpired || decayed) {
                 ServerPlayer atk = st.lastAttackerUuid != null ? server.getPlayerList().getPlayer(st.lastAttackerUuid) : null;
                 syncPosture(found, st, atk);
-                if (st.posture <= 0.0f && now >= st.guardBrokenUntilTick) {
-                    it.remove();
-                }
+            }
+            if (st.posture <= 0.0f
+                    && now >= st.staggeredUntilTick
+                    && now >= st.guardBrokenUntilTick
+                    && now >= st.externalStunUntilTick) {
+                it.remove();
             }
         }
     }

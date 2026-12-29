@@ -144,13 +144,34 @@ public final class ArmorBalanceConfig {
                 String json = Files.readString(CONFIG_PATH);
                 ArmorBalanceConfig loaded = GSON.fromJson(json, ArmorBalanceConfig.class);
                 if (loaded != null) {
+                    if (loaded.apprenticeMage == null) loaded.apprenticeMage = cfg.apprenticeMage;
+                    if (loaded.alchemistT1 == null) loaded.alchemistT1 = cfg.alchemistT1;
+                    if (loaded.alchemistT2 == null) loaded.alchemistT2 = cfg.alchemistT2;
+                    if (loaded.alchemistT3 == null) loaded.alchemistT3 = cfg.alchemistT3;
+                    if (loaded.healerT1 == null) loaded.healerT1 = cfg.healerT1;
+                    if (loaded.healerT2 == null) loaded.healerT2 = cfg.healerT2;
+                    if (loaded.healerT3 == null) loaded.healerT3 = cfg.healerT3;
+                    if (loaded.assassinT1 == null) loaded.assassinT1 = cfg.assassinT1;
+                    if (loaded.assassinT2 == null) loaded.assassinT2 = cfg.assassinT2;
+                    if (loaded.assassinT3 == null) loaded.assassinT3 = cfg.assassinT3;
+                    if (loaded.blightT1 == null) loaded.blightT1 = cfg.blightT1;
+                    if (loaded.blightT2 == null) loaded.blightT2 = cfg.blightT2;
+                    if (loaded.pyromancerT1 == null) loaded.pyromancerT1 = cfg.pyromancerT1;
+                    if (loaded.pyromancerT2 == null) loaded.pyromancerT2 = cfg.pyromancerT2;
+                    if (loaded.pyromancerT3 == null) loaded.pyromancerT3 = cfg.pyromancerT3;
+                    if (loaded.electromancerT1 == null) loaded.electromancerT1 = cfg.electromancerT1;
+                    if (loaded.electromancerT2 == null) loaded.electromancerT2 = cfg.electromancerT2;
+                    if (loaded.electromancerT3 == null) loaded.electromancerT3 = cfg.electromancerT3;
+                    if (loaded.cryomancerT1 == null) loaded.cryomancerT1 = cfg.cryomancerT1;
+                    if (loaded.cryomancerT2 == null) loaded.cryomancerT2 = cfg.cryomancerT2;
+                    if (loaded.cryomancerT3 == null) loaded.cryomancerT3 = cfg.cryomancerT3;
                     cfg = loaded;
                 }
             }
             Files.createDirectories(CONFIG_PATH.getParent());
             Files.writeString(CONFIG_PATH, GSON.toJson(cfg));
-        } catch (IOException e) {
-            LOGGER.warn("Failed to load/save armor balance config at {}", CONFIG_PATH, e);
+        } catch (IOException | com.google.gson.JsonParseException e) {
+            LOGGER.warn("Failed to load/save armor balance config at {}, using defaults", CONFIG_PATH, e);
         }
         return cfg;
     }

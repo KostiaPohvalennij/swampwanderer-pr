@@ -45,10 +45,19 @@ final class LichKatanaClientInput {
     private static boolean lichRevolverStanceHeld = false;
     private static boolean wasHoldingLichKatana = false;
     private static boolean clientQuenGuardHeld = false;
-    @SuppressWarnings("unused")
-    private static int revolverChargeTicks = 0;
 
     private LichKatanaClientInput() {}
+
+    static void resetClientState() {
+        lastDodgeTapMs = 0L;
+        lichStepDistance = 3;
+        wasDodgeDownLich = false;
+        lastSentShadowStepHold = false;
+        lastShadowStepMoveYaw = Float.NaN;
+        lichRevolverStanceHeld = false;
+        wasHoldingLichKatana = false;
+        clientQuenGuardHeld = false;
+    }
 
     static int lichStepDistance() {
         return lichStepDistance;
@@ -80,16 +89,45 @@ final class LichKatanaClientInput {
         if (ShoulderSurfingCompat.isShoulderSurfingActive()) {
             return ShoulderSurfingCompat.getCameraYaw(mc.player.getYRot());
         }
-        var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
-        return cam.isTPSMode() ? cam.getCameraYRot() : mc.player.getYRot();
+        if (!EpicFightSkillBridge.isLoaded()) {
+            return mc.player.getYRot();
+        }
+        return EfCameraPart.getAimYaw(mc);
     }
 
     private static float getAimPitch(Minecraft mc) {
         if (ShoulderSurfingCompat.isShoulderSurfingActive()) {
             return ShoulderSurfingCompat.getCameraPitch(mc.player.getXRot());
         }
-        var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
-        return cam.isTPSMode() ? cam.getCameraXRot() : mc.player.getXRot();
+        if (!EpicFightSkillBridge.isLoaded()) {
+            return mc.player.getXRot();
+        }
+        return EfCameraPart.getAimPitch(mc);
+    }
+
+    private static final class EfCameraPart {
+        static float getAimYaw(Minecraft mc) {
+            var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
+            return cam.isTPSMode() ? cam.getCameraYRot() : mc.player.getYRot();
+        }
+
+        static float getAimPitch(Minecraft mc) {
+            var cam = yesman.epicfight.api.client.camera.EpicFightCameraAPI.getInstance();
+            return cam.isTPSMode() ? cam.getCameraXRot() : mc.player.getXRot();
+        }
+
+        static boolean isDodgeDown() {
+            return yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.isDown();
+        }
+
+        static boolean isGuardDown() {
+            return yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.isDown();
+        }
+
+        static void drainAttackAndGuardClicks() {
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {}
+            while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
+        }
     }
 
     private static boolean interruptClientKatanaAttack(Minecraft mc, boolean includeGuardAndAim) {
@@ -259,8 +297,6 @@ final class LichKatanaClientInput {
             }
             while (yesman.epicfight.client.input.EpicFightKeyMappings.WEAPON_INNATE_SKILL.consumeClick()) {}
         }
-        revolverChargeTicks = 0;
-        LichShadowVfxRenderer.setClientChargeProgress(0.0f);
         boolean holdingLichKatana = mc.player.getMainHandItem().getItem() instanceof LichBlackKatanaItem;
         boolean quenActive = mc.player.hasEffect(SwampWandererMod.QUEN_SHIELD);
         if (holdingLichKatana && !lichRevolverStanceHeld && !quenActive
@@ -455,7 +491,7 @@ final class LichKatanaClientInput {
         if (!(mc.player.getMainHandItem().getItem() instanceof LichBlackKatanaItem)) {
             return;
         }
-        if (!yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.isDown()) {
+        if (!EpicFightSkillBridge.isLoaded() || !EfCameraPart.isDodgeDown()) {
             return;
         }
         double dy = event.getScrollDeltaY();
@@ -485,7 +521,7 @@ final class LichKatanaClientInput {
         boolean holdingBlock = mc.screen == null
             && holdingLich
             && !lichRevolverStanceHeld
-            && (mc.options.keyUse.isDown() || yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.isDown());
+            && (mc.options.keyUse.isDown() || (EpicFightSkillBridge.isLoaded() && EfCameraPart.isGuardDown()));
         if (holdingBlock != clientQuenGuardHeld) {
             clientQuenGuardHeld = holdingBlock;
             PacketDistributor.sendToServer(new ProgressionNetwork.QuenGuardStatePayload(holdingBlock));
@@ -499,9 +535,10 @@ final class LichKatanaClientInput {
             lichRevolverStanceHeld = shouldHoldRevolver;
             if (shouldHoldRevolver) {
                 interruptClientKatanaAttack(mc, false);
-                while (yesman.epicfight.client.input.EpicFightKeyMappings.ATTACK.consumeClick()) {}
+                if (EpicFightSkillBridge.isLoaded()) {
+                    EfCameraPart.drainAttackAndGuardClicks();
+                }
                 while (mc.options.keyAttack.consumeClick()) {}
-                while (yesman.epicfight.client.input.EpicFightKeyMappings.GUARD.consumeClick()) {}
                 while (mc.options.keyUse.consumeClick()) {}
             }
             PacketDistributor.sendToServer(new ProgressionNetwork.RevolverStancePayload(shouldHoldRevolver));

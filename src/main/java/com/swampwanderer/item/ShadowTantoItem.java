@@ -135,7 +135,6 @@ public class ShadowTantoItem extends SwordItem {
     @Override
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
         return super.supportsEnchantment(stack, enchantment)
-            || enchantment.is(EnchantmentTags.IN_ENCHANTING_TABLE)
             || enchantment.is(Enchantments.SHARPNESS)
             || enchantment.is(Enchantments.SMITE)
             || enchantment.is(Enchantments.BANE_OF_ARTHROPODS)

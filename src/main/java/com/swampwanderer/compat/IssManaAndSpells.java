@@ -155,18 +155,30 @@ final class IssManaAndSpells {
         }
     }
 
+    private static final java.util.Set<String> LOGGED_PARTICLE_ERRORS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     static void spawnZapArc(ServerLevel level, double sx, double sy, double sz, double ex, double ey, double ez) {
         try {
             var opt = new ZapParticleOption(new Vec3(ex, ey, ez));
             level.sendParticles(opt, sx, sy, sz, 1, 0.0, 0.0, 0.0, 0.0);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            if (LOGGED_PARTICLE_ERRORS.add("zap")) {
+                org.slf4j.LoggerFactory.getLogger(IssManaAndSpells.class)
+                    .warn("Failed to spawn Iron's Spellbooks zap particle", t);
+            }
+        }
     }
 
     static void spawnSparkParticle(ServerLevel level, double x, double y, double z, float r, float g, float b) {
         try {
             var opt = new SparkParticleOptions(r, g, b);
             level.sendParticles(opt, x, y, z, 1, 0.12, 0.12, 0.12, 0.05);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            if (LOGGED_PARTICLE_ERRORS.add("spark")) {
+                org.slf4j.LoggerFactory.getLogger(IssManaAndSpells.class)
+                    .warn("Failed to spawn Iron's Spellbooks spark particle", t);
+            }
+        }
     }
 
     static void unlockEldritchSpells(ServerPlayer player) {

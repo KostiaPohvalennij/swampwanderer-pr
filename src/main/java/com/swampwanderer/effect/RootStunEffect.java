@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 public class RootStunEffect
 extends MobEffect {
     private static final ResourceLocation ROOT_STUN_SPEED_ID = ResourceLocation.fromNamespaceAndPath((String)"swampwanderer", (String)"root_stun_speed");
+    private static final BlockParticleOption ROOT_BLOCK_PARTICLE = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.MANGROVE_ROOTS.defaultBlockState());
 
     public RootStunEffect() {
         super(MobEffectCategory.HARMFUL, 2373148);
@@ -47,19 +48,19 @@ extends MobEffect {
 
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
         Vec3 dm = entity.getDeltaMovement();
-        entity.setDeltaMovement(0.0, dm.y <= 0.0 ? dm.y : 0.0, 0.0);
-        entity.hurtMarked = true;
+        if (Math.abs(dm.x) > 1.0E-4 || Math.abs(dm.z) > 1.0E-4 || dm.y > 1.0E-4) {
+            entity.setDeltaMovement(0.0, dm.y <= 0.0 ? dm.y : 0.0, 0.0);
+            entity.hurtMarked = true;
+        }
         Level level = entity.level();
-        if (level instanceof ServerLevel) {
-            ServerLevel sl = (ServerLevel)level;
-            BlockParticleOption rootBlock = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.MANGROVE_ROOTS.defaultBlockState());
+        if (level instanceof ServerLevel sl && entity.tickCount % 4 == 0) {
             for (int i = 0; i < 4; ++i) {
                 double ang = (double)entity.tickCount * 0.45 + Math.PI * 2 * (double)i / 4.0;
                 double r = 0.55;
                 double px = entity.getX() + Math.cos(ang) * r;
                 double pz = entity.getZ() + Math.sin(ang) * r;
                 double py = entity.getY() + 0.2 + (double)((entity.tickCount + i * 3) % 14) * 0.1;
-                sl.sendParticles((ParticleOptions)(i % 2 == 0 ? ParticleTypes.SPORE_BLOSSOM_AIR : rootBlock), px, py, pz, 1, 0.05, 0.02, 0.05, 0.01);
+                sl.sendParticles((ParticleOptions)(i % 2 == 0 ? ParticleTypes.SPORE_BLOSSOM_AIR : ROOT_BLOCK_PARTICLE), px, py, pz, 1, 0.05, 0.02, 0.05, 0.01);
             }
         }
         return true;

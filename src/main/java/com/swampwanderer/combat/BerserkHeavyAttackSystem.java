@@ -58,6 +58,11 @@ public final class BerserkHeavyAttackSystem {
 
     private BerserkHeavyAttackSystem() {}
 
+    public static void clearAllRuntimeState() {
+        CHARGING.clear();
+        LAST_USE_TICK.clear();
+    }
+
     public static int getCooldownTicksLeft(ServerPlayer player) {
         if (player == null) {
             return 0;
@@ -74,7 +79,11 @@ public final class BerserkHeavyAttackSystem {
         if (!data.getClassData().isSubclassActive(SubclassType.BERSERK)) {
             return false;
         }
-        if (BloodsandBastionCombat.isPlayerControlsLocked(player)) {
+        if (BloodsandBastionCombat.isPlayerControlsLocked(player)
+                || CoopDownedSystem.isDowned(player.getUUID())
+                || GrabCombatSystem.isGrabbed(player)
+                || PostureCombatSystem.isStaggered(player)
+                || player.hasEffect(SwampWandererMod.ROOT_STUN)) {
             return false;
         }
         ItemStack main = player.getMainHandItem();

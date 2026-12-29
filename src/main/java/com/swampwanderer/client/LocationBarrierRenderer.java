@@ -40,8 +40,18 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
     private static final int SEGMENTS_PER_HALF = 4;
     private static final int V_SEGMENTS = 12;
     private static final float[] LAYER_OFFSETS = {-0.14f, 0.0f, 0.14f};
+    private static final float[] VERTICAL_FADE_LUT = new float[V_SEGMENTS + 1];
+    static {
+        for (int vy = 0; vy <= V_SEGMENTS; vy++) {
+            VERTICAL_FADE_LUT[vy] = computeVerticalFade((float) vy / V_SEGMENTS);
+        }
+    }
 
     private static final List<LocationBarrierBlockEntity> PENDING = new ArrayList<>();
+
+    public static void resetClientState() {
+        PENDING.clear();
+    }
 
     public LocationBarrierRenderer(BlockEntityRendererProvider.Context context) {}
 
@@ -121,9 +131,9 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
                 renderBarrier(be, level, pos, time, vc, poseStack.last().pose());
                 poseStack.popPose();
             }
-            PENDING.clear();
             bufferSource.endBatch(renderType);
         } finally {
+            PENDING.clear();
             mvStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }
@@ -255,8 +265,8 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
                 float y0 = v0 * CURTAIN_HEIGHT;
                 float y1 = v1 * CURTAIN_HEIGHT;
 
-                float fade0 = computeVerticalFade(v0);
-                float fade1 = computeVerticalFade(v1);
+                float fade0 = VERTICAL_FADE_LUT[vy];
+                float fade1 = VERTICAL_FADE_LUT[vy + 1];
 
                 float i00 = ray0 * fade0;
                 float i10 = ray1 * fade0;

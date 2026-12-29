@@ -314,6 +314,10 @@ public final class ReforgeHelper {
         }
     }
 
+    public static void clearAllReforgeCache() {
+        REFORGE_CACHE.clear();
+    }
+
     public static EquippedReforgeBonuses collectEquippedBonuses(LivingEntity entity) {
         long now = entity.level().getGameTime();
         ItemStack main = entity.getMainHandItem();

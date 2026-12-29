@@ -63,13 +63,28 @@ public final class ClassCombatCoreHandler {
     private static final Map<UUID, Long> LAST_ELEMENT_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> RECENT_BUFF_SPELL_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, UUID> RECENT_BUFF_SPELL_CASTER_ID = new ConcurrentHashMap<>();
+    private static final java.util.Set<UUID> ACTIVE_BLEED_ENTITIES = ConcurrentHashMap.newKeySet();
 
     private static final String KEY_LAST_COMBAT = "swampwanderer_last_combat_tick";
     private static final String KEY_BLEED_UNTIL = "swampwanderer_bleed_until";
     private static final String KEY_BLEED_TICK = "swampwanderer_bleed_next_tick";
+    private static final String KEY_BLEED_ATTACKER = "swampwanderer_bleed_attacker";
     private static final String KEY_STUN_ICD = "swampwanderer_class_stun_icd";
 
     private ClassCombatCoreHandler() {}
+
+    public static void clearAllRuntimeState() {
+        RECENT_POTION_DRINK_TICK.clear();
+        RECENT_HEALING_POTION_TICK.clear();
+        RECENT_SPELL_HEAL_TICK.clear();
+        RECENT_SPELL_HEAL_BONUS.clear();
+        RECENT_SPELL_HEAL_CASTER_ID.clear();
+        LAST_ELEMENT_SCHOOL.clear();
+        LAST_ELEMENT_TICK.clear();
+        RECENT_BUFF_SPELL_TICK.clear();
+        RECENT_BUFF_SPELL_CASTER_ID.clear();
+        ACTIVE_BLEED_ENTITIES.clear();
+    }
 
     public static ClassStatCalculator.ComputedClassStats getStats(ServerPlayer player) {
         if (player == null) {
@@ -373,9 +388,11 @@ public final class ClassCombatCoreHandler {
                 // Assassin bleed (+5%/rank, 4s DoT)
                 if (atkStats.bleedChance() > 0.001 && attacker.getRandom().nextDouble() < atkStats.bleedChance()) {
                     victim.getPersistentData().putLong(KEY_BLEED_UNTIL, now + 80L);
+                    victim.getPersistentData().putUUID(KEY_BLEED_ATTACKER, attacker.getUUID());
                     if (victim.getPersistentData().getLong(KEY_BLEED_TICK) < now) {
                         victim.getPersistentData().putLong(KEY_BLEED_TICK, now + 20L);
                     }
+                    ACTIVE_BLEED_ENTITIES.add(victim.getUUID());
                 }
                 // Assassin poison (+5%/rank)
                 if (atkStats.poisonChance() > 0.001 && attacker.getRandom().nextDouble() < atkStats.poisonChance()) {
@@ -584,23 +601,45 @@ public final class ClassCombatCoreHandler {
 
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LivingEntity entity) || entity.level().isClientSide() || !entity.isAlive()) {
+        if (ACTIVE_BLEED_ENTITIES.isEmpty()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof LivingEntity entity) || entity.level().isClientSide()) {
+            return;
+        }
+        if (!ACTIVE_BLEED_ENTITIES.contains(entity.getUUID())) {
+            return;
+        }
+        if (!entity.isAlive()) {
+            ACTIVE_BLEED_ENTITIES.remove(entity.getUUID());
             return;
         }
         long bleedUntil = entity.getPersistentData().getLong(KEY_BLEED_UNTIL);
         if (bleedUntil <= 0L) {
+            ACTIVE_BLEED_ENTITIES.remove(entity.getUUID());
             return;
         }
         long now = entity.level().getGameTime();
         if (now > bleedUntil) {
             entity.getPersistentData().remove(KEY_BLEED_UNTIL);
             entity.getPersistentData().remove(KEY_BLEED_TICK);
+            entity.getPersistentData().remove(KEY_BLEED_ATTACKER);
+            ACTIVE_BLEED_ENTITIES.remove(entity.getUUID());
             return;
         }
         long nextTick = entity.getPersistentData().getLong(KEY_BLEED_TICK);
         if (now >= nextTick) {
             entity.getPersistentData().putLong(KEY_BLEED_TICK, now + 20L);
-            entity.hurt(entity.damageSources().generic(), 1.5f);
+            ServerPlayer bleedAttacker = null;
+            if (entity.getPersistentData().hasUUID(KEY_BLEED_ATTACKER) && entity.getServer() != null) {
+                bleedAttacker = entity.getServer().getPlayerList().getPlayer(
+                    entity.getPersistentData().getUUID(KEY_BLEED_ATTACKER)
+                );
+            }
+            DamageSource bleedSrc = bleedAttacker != null
+                ? entity.damageSources().indirectMagic(bleedAttacker, bleedAttacker)
+                : entity.damageSources().generic();
+            entity.hurt(bleedSrc, 1.5f);
             if (entity.level() instanceof ServerLevel srv) {
                 srv.sendParticles(
                     ParticleTypes.DAMAGE_INDICATOR,
@@ -675,7 +714,9 @@ public final class ClassCombatCoreHandler {
         ClassStatCalculator.ComputedClassStats stats = getStats(sp);
 
         // Alchemist save potion chance (+5%/rank)
-        if (stats.savePotionChance() > 0.001 && sp.getRandom().nextDouble() < stats.savePotionChance()) {
+        if (!sp.getAbilities().instabuild
+                && stats.savePotionChance() > 0.001
+                && sp.getRandom().nextDouble() < stats.savePotionChance()) {
             ItemStack refund = event.getItem().copy();
             refund.setCount(1);
             if (!sp.getInventory().add(refund)) {
@@ -728,9 +769,20 @@ public final class ClassCombatCoreHandler {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void onRightClickThrowablePotion(PlayerInteractEvent.RightClickItem event) {
-        if (!(event.getEntity() instanceof ServerPlayer sp) || !(event.getItemStack().getItem() instanceof ThrowablePotionItem)) {
+        if (event.isCanceled()
+                || !(event.getEntity() instanceof ServerPlayer sp)
+                || !(event.getItemStack().getItem() instanceof ThrowablePotionItem)) {
+            return;
+        }
+        if (!sp.isAlive()
+                || sp.isSpectator()
+                || sp.getAbilities().instabuild
+                || sp.getCooldowns().isOnCooldown(event.getItemStack().getItem())
+                || com.swampwanderer.combat.CoopDownedSystem.isDowned(sp.getUUID())
+                || com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(sp)
+                || com.swampwanderer.combat.GrabCombatSystem.isGrabbed(sp)) {
             return;
         }
         double saveChance = getStats(sp).savePotionChance();
@@ -814,8 +866,8 @@ public final class ClassCombatCoreHandler {
                     }
                     if (stats.shieldBonus() > 0.001 && cur.is(MobEffects.ABSORPTION)) {
                         durationMult *= (1.0 + stats.shieldBonus());
-                        float bonusAbs = (float) ((cur.getAmplifier() + 1) * 4.0 * stats.shieldBonus());
-                        entity.setAbsorptionAmount(entity.getAbsorptionAmount() + bonusAbs);
+                        float cappedTarget = (float) ((cur.getAmplifier() + 1) * 4.0 * (1.0 + stats.shieldBonus()));
+                        entity.setAbsorptionAmount(Math.max(entity.getAbsorptionAmount(), cappedTarget));
                     }
                 }
             }
@@ -890,12 +942,17 @@ public final class ClassCombatCoreHandler {
 
         if (Math.abs(durationMult - 1.0) > 0.005 || extraAmplifier != 0) {
             int newDuration = Math.max(1, (int) Math.round(cur.getDuration() * durationMult));
+            int newAmp = Math.max(0, cur.getAmplifier() + extraAmplifier);
+            boolean mustReplace = newDuration < cur.getDuration() || newAmp < cur.getAmplifier();
             ADJUSTING_EFFECT.set(Boolean.TRUE);
             try {
+                if (mustReplace) {
+                    entity.removeEffect(cur.getEffect());
+                }
                 entity.addEffect(new MobEffectInstance(
                     cur.getEffect(),
                     newDuration,
-                    Math.max(0, cur.getAmplifier() + extraAmplifier),
+                    newAmp,
                     cur.isAmbient(),
                     cur.isVisible(),
                     cur.showIcon()
@@ -929,12 +986,7 @@ public final class ClassCombatCoreHandler {
     }
 
     private static boolean isSpellDamageSource(DamageSource source) {
-        return source != null && (
-            source.getClass().getName().endsWith("SpellDamageSource")
-                || source.typeHolder().unwrapKey()
-                    .map(k -> "irons_spellbooks".equals(k.location().getNamespace()))
-                    .orElse(false)
-        );
+        return WeaponAbilitySystem.isSpellDamageSource(source);
     }
 
     private static ServerPlayer resolveBuffCaster(MobEffectEvent.Added event, LivingEntity entity) {
@@ -998,11 +1050,6 @@ public final class ClassCombatCoreHandler {
             || cur.is(MobEffects.BLINDNESS)
             || cur.is(MobEffects.LEVITATION)
             || cur.is(SwampWandererMod.ROOT_STUN);
-    }
-
-    private static boolean isAoEDamageSource(DamageSource source) {
-        return source.is(DamageTypeTags.IS_EXPLOSION)
-            || source.getDirectEntity() instanceof AreaEffectCloud;
     }
 
     private static boolean isPoisonOrDebuffDamage(DamageSource source) {

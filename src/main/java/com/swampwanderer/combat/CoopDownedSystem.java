@@ -61,6 +61,11 @@ public final class CoopDownedSystem {
 
     private CoopDownedSystem() {}
 
+    public static void clearAllRuntimeState() {
+        DOWNED.clear();
+        ACTIVE_REVIVERS.clear();
+    }
+
     public static boolean isDowned(UUID playerId) {
         return playerId != null && DOWNED.containsKey(playerId);
     }

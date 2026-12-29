@@ -115,6 +115,33 @@ public final class ClassDuelistHandler {
         return player != null && IN_ARCANE_BLADE_ECHO.contains(player.getUUID());
     }
 
+    public static void clearAllRuntimeState() {
+        LAST_SPELL_SCHOOL.clear();
+        ALT_READY_UNTIL.clear();
+        ALT_CD_UNTIL.clear();
+        FOCUS_HITS.clear();
+        FOCUS_EXPIRE_TICK.clear();
+        RHYTHM_STACKS.clear();
+        RHYTHM_EXPIRE_TICK.clear();
+        BLITZ_ICD_UNTIL.clear();
+        BLADE_DANCE_END_TICK.clear();
+        BLADE_DANCE_HITS.clear();
+        IN_BLADE_DANCE_PROC.clear();
+        CONDUIT_READY_UNTIL.clear();
+        CONDUIT_CD_UNTIL.clear();
+        CONDUIT_ACTIVE_TICK.clear();
+        SHARPEN_SPELLS.clear();
+        SHARPEN_CHARGES.clear();
+        SHARPEN_EXPIRE_TICK.clear();
+        RESONANCE_STACKS.clear();
+        RESONANCE_EXPIRE_TICK.clear();
+        RETREAT_ICD_UNTIL.clear();
+        ARCANE_BLADE_END_TICK.clear();
+        ARCANE_BLADE_SPELLS.clear();
+        PENDING_ARCANE_ECHOES.clear();
+        IN_ARCANE_BLADE_ECHO.clear();
+    }
+
     public static List<HudProcSnapshot> collectHudProcs(ServerPlayer player) {
         List<HudProcSnapshot> out = new ArrayList<>();
         if (player == null) {
@@ -200,17 +227,9 @@ public final class ClassDuelistHandler {
         return cd.getCenterClass() == ClassType.BATTLE_MAGE && cd.getPerkRank(perk.id()) >= 1;
     }
 
-    /**
-     * Returns base weapon damage from item default attributes (MAINHAND ADD_VALUE + player base 1.0),
-     * ignoring all buffs, potions, reforges, class bonuses, crits, and enchantments.
-     */
-    public static double getBaseWeaponDamage(ServerPlayer player) {
+    private static double getStackBaseWeaponDamage(ItemStack stack) {
         double base = 1.0;
-        if (player == null) {
-            return base;
-        }
-        ItemStack stack = player.getMainHandItem();
-        if (!stack.isEmpty()) {
+        if (stack != null && !stack.isEmpty()) {
             ItemAttributeModifiers mods = stack.getItem().getDefaultAttributeModifiers(stack);
             for (ItemAttributeModifiers.Entry entry : mods.modifiers()) {
                 if (entry.attribute().is(Attributes.ATTACK_DAMAGE)
@@ -221,6 +240,31 @@ public final class ClassDuelistHandler {
             }
         }
         return Math.max(1.0, base);
+    }
+
+    /**
+     * Returns base weapon damage from item default attributes (MAINHAND ADD_VALUE + player base 1.0),
+     * ignoring all buffs, potions, reforges, class bonuses, crits, and enchantments.
+     */
+    public static double getBaseWeaponDamage(ServerPlayer player) {
+        return player == null ? 1.0 : getStackBaseWeaponDamage(player.getMainHandItem());
+    }
+
+    /**
+     * Prevents weapon-swap ult cooldown bypass by taking the highest base weapon damage across hotbar (0..8) and offhand.
+     */
+    public static double getMaxHotbarOrHandWeaponDamage(ServerPlayer player) {
+        if (player == null) {
+            return 1.0;
+        }
+        double best = getStackBaseWeaponDamage(player.getMainHandItem());
+        best = Math.max(best, getStackBaseWeaponDamage(player.getOffhandItem()));
+        var items = player.getInventory().items;
+        int limit = Math.min(9, items.size());
+        for (int i = 0; i < limit; i++) {
+            best = Math.max(best, getStackBaseWeaponDamage(items.get(i)));
+        }
+        return best;
     }
 
     public static int getExtraParryWindowTicks(ServerPlayer player) {
@@ -241,10 +285,7 @@ public final class ClassDuelistHandler {
 
     private static boolean isSpellDamageSource(DamageSource source) {
         return source != null && (
-            source.getClass().getName().endsWith("SpellDamageSource")
-                || source.typeHolder().unwrapKey()
-                    .map(k -> "irons_spellbooks".equals(k.location().getNamespace()))
-                    .orElse(false)
+            WeaponAbilitySystem.isSpellDamageSource(source)
                 || source.is(DamageTypes.MAGIC)
                 || source.is(DamageTypes.INDIRECT_MAGIC)
         );
@@ -471,7 +512,7 @@ public final class ClassDuelistHandler {
             return;
         }
         ClassConfig.DuelistPerksCfg dc = cfg.duelistPerks;
-        double baseDmg = getBaseWeaponDamage(player);
+        double baseDmg = getMaxHotbarOrHandWeaponDamage(player);
         double cdSec = calcFinalCooldownSec(baseDmg, dc.bladeDanceCdPerWeaponDmg, dc.bladeDanceMinCdSec, dc.bladeDanceMaxCdSec);
         long durTicks = Math.max(20L, Math.round(dc.bladeDanceDurationSec * 20.0));
 
@@ -506,7 +547,7 @@ public final class ClassDuelistHandler {
             return;
         }
         ClassConfig.BattleMagePerksCfg bm = cfg.battleMagePerks;
-        double baseDmg = getBaseWeaponDamage(player);
+        double baseDmg = getMaxHotbarOrHandWeaponDamage(player);
         double cdSec = calcFinalCooldownSec(baseDmg, bm.arcaneBladeCdPerWeaponDmg, bm.arcaneBladeMinCdSec, bm.arcaneBladeMaxCdSec);
         long durTicks = Math.max(20L, Math.round(bm.arcaneBladeDurationSec * 20.0));
 
@@ -710,6 +751,12 @@ public final class ClassDuelistHandler {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             clearStates(player);
+            UUID id = player.getUUID();
+            LAST_SPELL_SCHOOL.remove(id);
+            ALT_CD_UNTIL.remove(id);
+            BLITZ_ICD_UNTIL.remove(id);
+            CONDUIT_CD_UNTIL.remove(id);
+            RETREAT_ICD_UNTIL.remove(id);
         }
     }
 

@@ -190,6 +190,7 @@ public final class ReforgeEvents {
                     return;
                 }
                 ItemStack out = left.copy();
+                out.setCount(1);
                 ReforgeHelper.ensureAndUpdateComponent(out, leftComp.withRecombobulated());
                 out.set(DataComponents.REPAIR_COST, 0);
                 stripMending(out);
@@ -248,17 +249,25 @@ public final class ReforgeEvents {
             if (!ReforgeHelper.isReforgeable(result)) {
                 return;
             }
+            ReforgeModifier.TargetCategory resultCat = ReforgeHelper.getCategory(result);
             Container inv = event.getInventory();
             for (int i = 0; i < inv.getContainerSize(); i++) {
                 ItemStack ing = inv.getItem(i);
                 if (ing.isEmpty()) continue;
                 ReforgeComponent old = ing.get(SwampWandererMod.REFORGE_COMPONENT.get());
                 if (old != null && (old.hasReforge() || old.recombobulated() || old.extraSlots() > 0)) {
+                    java.util.List<String> compatibleIds = new java.util.ArrayList<>();
+                    for (String rid : old.reforgeIds()) {
+                        ReforgeModifier mod = ReforgeModifier.byId(rid);
+                        if (mod != null && mod.supports(resultCat)) {
+                            compatibleIds.add(rid);
+                        }
+                    }
                     ItemRarity natural = ReforgeHelper.getDefaultBaseRarity(result);
                     ItemRarity newBase = ItemRarity.max(old.baseRarity(), natural);
                     ReforgeHelper.ensureAndUpdateComponent(
                         result,
-                        new ReforgeComponent(old.reforgeIds(), newBase, old.recombobulated(), old.extraSlots())
+                        new ReforgeComponent(compatibleIds, newBase, old.recombobulated(), old.extraSlots())
                     );
                     break;
                 }

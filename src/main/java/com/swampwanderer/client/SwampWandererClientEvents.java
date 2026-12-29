@@ -83,19 +83,40 @@ public final class SwampWandererClientEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             CuriosRendererRegistry.register((Item) SwampWandererMod.FORGOTTEN_CROWN_MASK.get(), ForgottenCrownMaskCurioRenderer::new);
+            boolean efLoaded = net.neoforged.fml.ModList.get().isLoaded("epicfight");
             net.minecraft.client.renderer.item.ItemProperties.register(
                 SwampWandererMod.CHIMERA_YAMATO.get(),
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "sheathed"),
                 (stack, level, entity, seed) ->
-                    net.neoforged.fml.ModList.get().isLoaded("epicfight") && RenderChimeraYamato.RENDERING_SHEATHED
-                        ? 1.0f : 0.0f
+                    efLoaded && RenderChimeraYamato.RENDERING_SHEATHED ? 1.0f : 0.0f
             );
             net.minecraft.client.renderer.item.ItemProperties.register(
                 SwampWandererMod.CHIMERA_YAMATO.get(),
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "charged"),
                 (stack, level, entity, seed) ->
-                    ChimeraYamatoClientHandler.getClientCharges() > 0 ? 1.0f : 0.0f
+                    entity == net.minecraft.client.Minecraft.getInstance().player
+                        && ChimeraYamatoClientHandler.getClientCharges() > 0 ? 1.0f : 0.0f
             );
         });
+    }
+
+    @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+    public static final class ClientGameBus {
+        private ClientGameBus() {}
+
+        @SubscribeEvent
+        public static void onClientLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+            LichShadowVfxRenderer.resetClientState();
+            LichKatanaClientInput.resetClientState();
+            CombatFeelClientHandler.resetClientState();
+            ChimeraYamatoClientHandler.resetClientState();
+            ProgressionClientState.resetClientState();
+            BloodsandBastionClientHandler.resetClientState();
+            GrabClientHandler.resetClientState();
+            LocationBarrierRenderer.resetClientState();
+            QuenRenderer.resetClientState();
+            HudBarsAndIndicatorsRenderer.resetClientState();
+            com.swampwanderer.compat.ShadowStepAirFix.resetClientState();
+        }
     }
 }

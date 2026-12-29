@@ -44,6 +44,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * Server-authoritative runtime handler for all 12 Special (Lv 35) & Final (Lv 50) class perks.
@@ -78,6 +79,21 @@ public final class ClassActiveSkillsHandler {
 
     public static boolean isMobTaunted(UUID mobId) {
         return mobId != null && TAUNTED_MOBS.containsKey(mobId);
+    }
+
+    public static void clearAllRuntimeState() {
+        RAGE_END_TICK.clear();
+        RAGE_INCOMING_DEBUFF.clear();
+        NOT_TODAY_INVULN_END.clear();
+        TAUNT_END_TICK.clear();
+        TAUNTED_MOBS.clear();
+        BASTION_END_TICK.clear();
+        OVERLOAD_END_TICK.clear();
+        OVERHEAL_SHIELD_END_TICK.clear();
+        OVERHEAL_SHIELD_AMOUNT.clear();
+        STONE_END_TICK.clear();
+        LAST_RESONANCE_SCHOOL.clear();
+        LAST_RESONANCE_TICK.clear();
     }
 
     public static Map<String, Long> getActiveBuffRemainingTicks(ServerPlayer player) {
@@ -434,10 +450,11 @@ public final class ClassActiveSkillsHandler {
     // ── Events: Death (Berserk 50 & Healer 50), Incoming Damage, Taunt Lock, Tick Cleanup ──
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onLivingDeath(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) {
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) {
             return;
         }
         if (event.getSource().is(DamageTypes.GENERIC_KILL)) {
+            clearActiveRuntimeStates(player);
             return;
         }
         long now = player.level().getGameTime();
@@ -461,6 +478,7 @@ public final class ClassActiveSkillsHandler {
         if (com.swampwanderer.combat.CoopDownedSystem.tryEnterDowned(player, event)) {
             return;
         }
+        clearActiveRuntimeStates(player);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -495,7 +513,7 @@ public final class ClassActiveSkillsHandler {
         }
 
         // Tank 50: "Бастіон" (-40% incoming damage for allies behind the Tank)
-        if (victim.level() instanceof ServerLevel srv) {
+        if (!BASTION_END_TICK.isEmpty() && victim.level() instanceof ServerLevel srv) {
             ClassConfig cfg = ClassConfigManager.get();
             for (ServerPlayer tank : srv.getPlayers(p -> p != victim && p.isAlive())) {
                 Long end = BASTION_END_TICK.get(tank.getUUID());
@@ -593,12 +611,43 @@ public final class ClassActiveSkillsHandler {
                 player.setAbsorptionAmount(Math.max(0.0f, player.getAbsorptionAmount() - amt));
             }
         }
+    }
 
-        if (now % 40L == 0L) {
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        var server = event.getServer();
+        if (server.getTickCount() % 40 != 0) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        if (!TAUNTED_MOBS.isEmpty()) {
             Iterator<Map.Entry<UUID, TauntEntry>> it = TAUNTED_MOBS.entrySet().iterator();
             while (it.hasNext()) {
                 if (now > it.next().getValue().endTick()) {
                     it.remove();
+                }
+            }
+        }
+        if (!OVERHEAL_SHIELD_END_TICK.isEmpty()) {
+            Iterator<Map.Entry<UUID, Long>> it = OVERHEAL_SHIELD_END_TICK.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<UUID, Long> entry = it.next();
+                UUID targetId = entry.getKey();
+                if (server.getPlayerList().getPlayer(targetId) != null) {
+                    continue;
+                }
+                if (now > entry.getValue()) {
+                    it.remove();
+                    Float amt = OVERHEAL_SHIELD_AMOUNT.remove(targetId);
+                    if (amt != null && amt > 0.0f) {
+                        for (ServerLevel sl : server.getAllLevels()) {
+                            var ent = sl.getEntity(targetId);
+                            if (ent instanceof LivingEntity le) {
+                                le.setAbsorptionAmount(Math.max(0.0f, le.getAbsorptionAmount() - amt));
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }

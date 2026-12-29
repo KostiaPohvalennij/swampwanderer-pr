@@ -124,6 +124,10 @@ public class ProgressionScreen extends Screen {
 
     Button upgradeButton;
     Button equipButton;
+    private long lastGraphSyncVersion = -1L;
+    private Tab lastGraphTab = null;
+    private String lastGraphClassTreeId = null;
+    boolean graphDirty = true;
 
     public ProgressionScreen(Tab initialTab) {
         super(ProgressionLocalization.tr("screen.swampwanderer.progression.title"));
@@ -144,6 +148,10 @@ public class ProgressionScreen extends Screen {
 
     <T extends GuiEventListener & Renderable & NarratableEntry> T attachWidget(T widget) {
         return this.addRenderableWidget(widget);
+    }
+
+    <T extends GuiEventListener & NarratableEntry> T attachManualRenderWidget(T widget) {
+        return this.addWidget(widget);
     }
 
     @Override
@@ -309,6 +317,10 @@ public class ProgressionScreen extends Screen {
     }
 
     void rebuildGraphAndSelection() {
+        this.graphDirty = false;
+        this.lastGraphSyncVersion = ProgressionClientState.getSyncVersion();
+        this.lastGraphTab = this.activeTab;
+        this.lastGraphClassTreeId = this.selectedClassTreeId;
         ProgressionConfig config = activeConfig();
         this.currentGraph = switch (this.activeTab) {
             case PASSIVE -> ProgressionTreeLayout.buildPassiveTree(config);
@@ -472,7 +484,12 @@ public class ProgressionScreen extends Screen {
         this.customClicks.clear();
         this.customRightClicks.clear();
         this.hoverHints.clear();
-        rebuildGraphAndSelection();
+        if (this.graphDirty
+                || this.lastGraphSyncVersion != ProgressionClientState.getSyncVersion()
+                || this.lastGraphTab != this.activeTab
+                || !java.util.Objects.equals(this.lastGraphClassTreeId, this.selectedClassTreeId)) {
+            rebuildGraphAndSelection();
+        }
         ProgressionInspectorView.syncInspectorButtons(this);
 
         super.render(g, mouseX, mouseY, partialTick);
@@ -505,17 +522,29 @@ public class ProgressionScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return ProgressionInputController.mouseClicked(this, mouseX, mouseY, button);
+        boolean handled = ProgressionInputController.mouseClicked(this, mouseX, mouseY, button);
+        if (this.editMode) {
+            this.graphDirty = true;
+        }
+        return handled;
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return ProgressionInputController.mouseDragged(this, mouseX, mouseY, button, dragX, dragY);
+        boolean handled = ProgressionInputController.mouseDragged(this, mouseX, mouseY, button, dragX, dragY);
+        if (this.editMode && this.draggingSkillId != null) {
+            this.graphDirty = true;
+        }
+        return handled;
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return ProgressionInputController.mouseReleased(this, mouseX, mouseY, button);
+        boolean handled = ProgressionInputController.mouseReleased(this, mouseX, mouseY, button);
+        if (this.editMode) {
+            this.graphDirty = true;
+        }
+        return handled;
     }
 
     @Override

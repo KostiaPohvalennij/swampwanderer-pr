@@ -32,6 +32,8 @@ import java.util.List;
  * (kept outside com.swampwanderer.mixin.* to satisfy SpongeMixin classloading rules).
  */
 public final class ArmorClothPhysics {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(ArmorClothPhysics.class);
+    private static final java.util.Set<String> LOGGED_ERRORS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     // Epic Fight GeoModelTransformer meter-scaled chest weight table & reflection cache
     private static final float[] METER_WEIGHT_Y = {
         13.6666f / 16.0f,
@@ -116,6 +118,9 @@ public final class ArmorClothPhysics {
             vertexWeightCtor = vwCls.getDeclaredConstructor(float.class, float.class, float.class);
             vertexWeightCtor.setAccessible(true);
         } catch (Throwable ignored) {
+            if (LOGGED_ERRORS.add("chestReflect")) {
+                LOGGER.warn("[ArmorClothPhysics] Failed to reflect Epic Fight ChestPartTransformer fields", ignored);
+            }
             vertexWeightCtor = null;
         }
     }
@@ -132,7 +137,10 @@ public final class ArmorClothPhysics {
                     yClipField.setFloat(arr[i], METER_WEIGHT_Y[i]);
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (LOGGED_ERRORS.add("chestWeights")) {
+                LOGGER.warn("[ArmorClothPhysics] Failed to fix Epic Fight chest weight table units", t);
+            }
         }
     }
 
@@ -166,6 +174,9 @@ public final class ArmorClothPhysics {
         try {
             return vertexWeightCtor.newInstance(y, cw, tw);
         } catch (Throwable ignored) {
+            if (LOGGED_ERRORS.add("vertexWeight")) {
+                LOGGER.warn("[ArmorClothPhysics] Failed to create interpolated VertexWeight", ignored);
+            }
             return null;
         }
     }
@@ -191,6 +202,9 @@ public final class ArmorClothPhysics {
             partitionCtor = partitionCls.getDeclaredConstructor(partCls, GeoBone.class);
             partitionCtor.setAccessible(true);
         } catch (Throwable ignored) {
+            if (LOGGED_ERRORS.add("partitionReflect")) {
+                LOGGER.warn("[ArmorClothPhysics] Failed to reflect Epic Fight GeoModelPartition", ignored);
+            }
             partitionCtor = null;
         }
     }
@@ -238,7 +252,10 @@ public final class ArmorClothPhysics {
                     partitions.add(partitionCtor.newInstance(chestTransformer, waistBone));
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (LOGGED_ERRORS.add("waistPartition")) {
+                LOGGER.warn("[ArmorClothPhysics] Failed to attach legging torso partition", t);
+            }
         }
         return partitions;
     }

@@ -97,6 +97,12 @@ public final class EpicFightSkillBridge {
         EfActiveSkills.clearPlayerAux(playerId);
     }
 
+    public static void clearAllRuntimeState() {
+        if (isLoaded()) {
+            EfDodgeAndStep.clearAllState();
+        }
+    }
+
     public static List<ResourceLocation> getDodgeSoundIds() {
         if (!isLoaded()) {
             return List.of();

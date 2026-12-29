@@ -200,6 +200,8 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
     public void clearCurrentSkill() {
         this.currentSkill = null;
         this.activeAbilityTicks = 0;
+        this.noPhysics = false;
+        this.impaledTarget = null;
         this.entityData.set(ACTIVE_ANIM, "");
         this.entityData.set(ACTIVE_ANIM_SPEED, 1.0f);
     }
@@ -304,6 +306,8 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
             boolean rooted = IronsSpellbooksCompat.isRooted(this);
             if (rooted) {
                 this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
+                this.noPhysics = false;
+                this.impaledTarget = null;
                 this.activeAbilityTicks = 0;
                 this.scheduler.animationLockTicks = 0;
                 this.pendingBudTicks = 0;
@@ -332,6 +336,9 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
 
     @Override
     public void die(DamageSource cause) {
+        this.noPhysics = false;
+        this.impaledTarget = null;
+        this.bossEvent.setProgress(0.0f);
         super.die(cause);
         if (!this.level().isClientSide()) {
             this.pendingBudTicks = 0;
@@ -662,14 +669,41 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
         }
     }
 
+    private double resolveArenaFloorY(double wx, double refY, double wz) {
+        int bx = Mth.floor(wx);
+        int bz = Mth.floor(wz);
+        int startY = Mth.floor(refY) + 4;
+        int endY = Math.max(this.level().getMinBuildHeight() + 1, Mth.floor(refY) - 8);
+        net.minecraft.core.BlockPos.MutableBlockPos mpos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int y = startY; y >= endY; y--) {
+            mpos.set(bx, y - 1, bz);
+            var below = this.level().getBlockState(mpos);
+            if (!below.blocksMotion()) {
+                continue;
+            }
+            mpos.set(bx, y, bz);
+            var at = this.level().getBlockState(mpos);
+            mpos.set(bx, y + 1, bz);
+            var above = this.level().getBlockState(mpos);
+            if (!at.blocksMotion() && !above.blocksMotion()) {
+                return y;
+            }
+        }
+        return this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+    }
+
     private void tickIndependentPhase2Bud(LivingEntity target) {
+        if (!this.isPhase2()) {
+            this.pendingBudTicks = 0;
+            return;
+        }
         if (this.pendingBudTicks > 0) {
             --this.pendingBudTicks;
             if (this.level() instanceof ServerLevel sl) {
                 double progress = (10.0 - (double) this.pendingBudTicks) / 10.0;
                 double px = Mth.lerp(progress, this.getX(), this.pendingBudX);
                 double pz = Mth.lerp(progress, this.getZ(), this.pendingBudZ);
-                double py = (double) this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(px), (int) Math.floor(pz)) + 0.15;
+                double py = Mth.lerp(progress, this.getY(), this.pendingBudY) + 0.15;
                 sl.sendParticles(AMBER_GLINT, px, py, pz, 4, 0.2, 0.05, 0.2, 0.02);
                 sl.sendParticles(CRIMSON_GLINT, px, py + 0.1, pz, 3, 0.2, 0.05, 0.2, 0.02);
                 sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.MUD.defaultBlockState()), px, py, pz, 2, 0.2, 0.1, 0.2, 0.04);
@@ -689,7 +723,7 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
             double dist = 6.0 + this.random.nextDouble() * 8.0;
             this.pendingBudX = target.getX() + Math.cos(angle) * dist;
             this.pendingBudZ = target.getZ() + Math.sin(angle) * dist;
-            this.pendingBudY = this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(this.pendingBudX), (int) Math.floor(this.pendingBudZ));
+            this.pendingBudY = resolveArenaFloorY(this.pendingBudX, target.getY(), this.pendingBudZ);
             this.pendingBudTicks = 10;
             this.playSound(SoundEvents.WARDEN_HEARTBEAT, 1.5f, 0.6f);
             this.budCooldownTicks = 200;

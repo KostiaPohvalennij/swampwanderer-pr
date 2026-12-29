@@ -14,6 +14,8 @@ import com.swampwanderer.progression.ProgressionCorePayloads.ActiveSkillActionPa
 import com.swampwanderer.progression.ProgressionCorePayloads.EquipBuiltInSpellPayload;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -27,7 +29,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * right 4x3 built-in spell slots + compact bottom upgrade/equip action bar.
  */
 final class ProgressionMagicTabView {
+    private static final Map<String, ResourceLocation> MAGIC_CAT_TEXTURES = new ConcurrentHashMap<>();
+
     private ProgressionMagicTabView() {}
+
+    private static ResourceLocation magicCatTexture(String key) {
+        return MAGIC_CAT_TEXTURES.computeIfAbsent(
+            key, k -> ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/magic_cat_" + k + ".png")
+        );
+    }
 
     static void renderWitcherMagicScreen(ProgressionScreen s, GuiGraphics g, int mouseX, int mouseY) {
         ProgressionConfig config = s.activeConfig();
@@ -58,7 +68,7 @@ final class ProgressionMagicTabView {
             g.fill(fx, fy + tabH - 1, fx + tabW, fy + tabH, border);
             g.fill(fx, fy, fx + 1, fy + tabH, border);
             g.fill(fx + tabW - 1, fy, fx + tabW, fy + tabH, border);
-            ResourceLocation catTex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/magic_cat_" + key + ".png");
+            ResourceLocation catTex = magicCatTexture(key);
             g.blit(catTex, fx + (tabW - 16) / 2, fy + 1, 16, 16, 0.0f, 0.0f, 16, 16, 16, 16);
             s.customClicks.add(new UiClick(fx, fy, tabW, tabH, () -> {
                 s.focusCategory = key;

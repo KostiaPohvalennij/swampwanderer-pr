@@ -55,6 +55,11 @@ public final class ElementalReactionSystem {
 
     private ElementalReactionSystem() {}
 
+    public static void clearAllRuntimeState() {
+        ACTIVE_PRIMERS.clear();
+        REACTION_ICD.clear();
+    }
+
     private static String normalize(String elem) {
         return elem == null ? "" : elem.trim().toLowerCase(Locale.ROOT);
     }

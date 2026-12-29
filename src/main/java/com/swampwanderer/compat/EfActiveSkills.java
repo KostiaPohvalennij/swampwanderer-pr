@@ -68,7 +68,9 @@ final class EfActiveSkills {
             try {
                 Object[] args = skill.getTooltipArgsOfScreen(new ArrayList<>()).toArray();
                 desc = Component.translatable(skill.getTranslationKey() + ".tooltip", args);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                org.slf4j.LoggerFactory.getLogger(EfActiveSkills.class)
+                    .warn("Failed to build tooltip args for skill {}", id, e);
                 desc = Component.empty();
             }
             list.add(new ActiveSkillView(

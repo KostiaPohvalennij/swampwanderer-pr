@@ -1,13 +1,14 @@
 package com.swampwanderer.compat;
 
 import com.swampwanderer.SwampWandererMod;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * While the WOM "Shadow Step" dodge animation is playing:
@@ -17,15 +18,24 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class ShadowStepAirFix {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ShadowStepAirFix.class);
+    private static boolean loggedExtendError = false;
+    private static boolean loggedCheckError = false;
     private static final String TAG_FROZEN = "swampwanderer_shadow_step_nograv";
     private static final String TAG_HOLD = "swampwanderer_shadow_step_hold";
-    private static final String TAG_YROT = "swampwanderer_shadow_step_yrot";
     private static final float MANA_PCT_PER_SEC = 0.05f; // 5% of max mana per second (20 ticks)
 
     private ShadowStepAirFix() {}
 
+    public static void resetClientState() {
+        ClientPart.resetAll();
+    }
+
     @SubscribeEvent
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
+        if (!EpicFightSkillBridge.isLoaded()) {
+            return;
+        }
         Player player = event.getEntity();
         boolean inShadowStep = isInShadowStep(player);
         var tag = player.getPersistentData();
@@ -68,7 +78,7 @@ public final class ShadowStepAirFix {
             }
         } else {
             if (player.level().isClientSide()) {
-                ClientPart.resetSteer();
+                ClientPart.resetSteer(player);
             }
             if (frozen) {
                 tag.putBoolean(TAG_FROZEN, false);
@@ -132,7 +142,12 @@ public final class ShadowStepAirFix {
                 sl.sendParticles(wisp, cx, cy, cz, 8, 0.32, 0.58, 0.32, 0.015);
                 sl.sendParticles(aura, cx, cy, cz, 8, 0.34, 0.60, 0.34, 0.01);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            if (!loggedExtendError) {
+                loggedExtendError = true;
+                LOGGER.warn("[ShadowStepAirFix] Failed to extend Shadow Step animation", t);
+            }
+        }
     }
 
     private static boolean isInShadowStep(Player player) {
@@ -140,6 +155,18 @@ public final class ShadowStepAirFix {
             if (player.level().isClientSide()) {
                 return ClientPart.isInShadowStep(player);
             }
+            return EfServerPart.isInShadowStep(player);
+        } catch (Throwable t) {
+            if (!loggedCheckError) {
+                loggedCheckError = true;
+                LOGGER.warn("[ShadowStepAirFix] Failed to inspect Shadow Step animation state", t);
+            }
+            return false;
+        }
+    }
+
+    private static final class EfServerPart {
+        static boolean isInShadowStep(Player player) {
             var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
                 player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
             if (patch == null) {
@@ -147,16 +174,14 @@ public final class ShadowStepAirFix {
             }
             var player0 = patch.getServerAnimator().animationPlayer;
             return !player0.isEnd() && isShadowStepAnimation(player0.getRealAnimation());
-        } catch (Throwable ignored) {
-            return false;
         }
-    }
 
-    private static boolean isShadowStepAnimation(yesman.epicfight.api.asset.AssetAccessor<?> anim) {
-        if (anim == null || anim.registryName() == null) {
-            return false;
+        static boolean isShadowStepAnimation(yesman.epicfight.api.asset.AssetAccessor<?> anim) {
+            if (anim == null || anim.registryName() == null) {
+                return false;
+            }
+            return anim.registryName().getPath().contains("shadow_step");
         }
-        return anim.registryName().getPath().contains("shadow_step");
     }
 
     /** Isolated so server-side class loading never touches client-only Epic Fight classes. */
@@ -164,7 +189,15 @@ public final class ShadowStepAirFix {
         private static float activeSteerYaw = Float.NaN;
         private static boolean wasInShadowStep = false;
 
-        static void resetSteer() {
+        static void resetAll() {
+            activeSteerYaw = Float.NaN;
+            wasInShadowStep = false;
+        }
+
+        static void resetSteer(Player player) {
+            if (player != net.minecraft.client.Minecraft.getInstance().player) {
+                return;
+            }
             activeSteerYaw = Float.NaN;
             wasInShadowStep = false;
         }
@@ -179,7 +212,7 @@ public final class ShadowStepAirFix {
                 return false;
             }
             var ap = patch.getClientAnimator().baseLayer.animationPlayer;
-            return !ap.isEnd() && isShadowStepAnimation(ap.getRealAnimation());
+            return !ap.isEnd() && EfServerPart.isShadowStepAnimation(ap.getRealAnimation());
         }
 
         static void tickControl(Player player) {

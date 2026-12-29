@@ -307,6 +307,11 @@ public final class InventoryTabsHandler {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onRenderChatLayerPre(RenderGuiLayerEvent.Pre event) {
+        HudBarsAndIndicatorsRenderer.onRenderChatLayerPre(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderGuiLayerPost(RenderGuiLayerEvent.Post event) {
         HudBarsAndIndicatorsRenderer.onRenderGuiLayerPost(event);
     }

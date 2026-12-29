@@ -75,6 +75,12 @@ public final class DummyDamageMeter {
 
     private DummyDamageMeter() {}
 
+    public static void clearAllRuntimeState() {
+        SESSIONS.clear();
+        DUMMY_LAST_ATTACKER.clear();
+        RECENT_CRIT_TICK.clear();
+    }
+
     public static boolean wasRecentCrit(ServerPlayer player) {
         if (player == null) {
             return false;
@@ -271,10 +277,7 @@ public final class DummyDamageMeter {
     }
 
     private static boolean isSpellDamageSource(DamageSource source) {
-        return source.getClass().getName().endsWith("SpellDamageSource")
-            || source.typeHolder().unwrapKey()
-                .map(k -> "irons_spellbooks".equals(k.location().getNamespace()))
-                .orElse(false);
+        return com.swampwanderer.combat.WeaponAbilitySystem.isSpellDamageSource(source);
     }
 
     private static boolean isOtherDotDamage(DamageSource source) {

@@ -20,13 +20,30 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Class & Subclass right-hand slot panel, top mode banner, slot-eligibility checks,
  * and circle/ring drawing primitives for the Specialization tab.
  */
 final class ProgressionClassTabView {
+    private static final Map<String, ResourceLocation> SPEC_SUB_TEXTURES = new ConcurrentHashMap<>();
+    private static final Map<String, ResourceLocation> SPEC_BASE_TEXTURES = new ConcurrentHashMap<>();
+
     private ProgressionClassTabView() {}
+
+    private static ResourceLocation specSubTex(String id) {
+        return SPEC_SUB_TEXTURES.computeIfAbsent(
+            id, k -> ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + k + ".png")
+        );
+    }
+
+    private static ResourceLocation specBaseTex(String id) {
+        return SPEC_BASE_TEXTURES.computeIfAbsent(
+            id, k -> ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_base_" + k + ".png")
+        );
+    }
 
     static boolean isNodeEligibleForSlot(TreeNode node, byte slot) {
         if (node == null || slot < 0) {
@@ -134,7 +151,7 @@ final class ProgressionClassTabView {
 
         renderSpecEquipSlot(
             s, g, sx, sy1, slotSize,
-            storedWar != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + storedWar.id() + ".png") : null,
+            storedWar != null ? specSubTex(storedWar.id()) : null,
             storedWar != null && !warLocked ? InventoryThemeConfig.hpText() : InventoryThemeConfig.border(),
             warLocked && storedWar != null ? "🔒" : "",
             warLocked,
@@ -168,7 +185,7 @@ final class ProgressionClassTabView {
 
         renderSpecEquipSlot(
             s, g, sx, syMid, slotSize,
-            curBase != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_base_" + curBase.id() + ".png") : null,
+            curBase != null ? specBaseTex(curBase.id()) : null,
             curBase != null ? InventoryThemeConfig.accent() : InventoryThemeConfig.border(),
             "",
             false,
@@ -198,7 +215,7 @@ final class ProgressionClassTabView {
 
         renderSpecEquipSlot(
             s, g, sx, sy2, slotSize,
-            storedMage != null ? ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/spec_sub_" + storedMage.id() + ".png") : null,
+            storedMage != null ? specSubTex(storedMage.id()) : null,
             storedMage != null && !mageLocked ? InventoryThemeConfig.manaText() : InventoryThemeConfig.border(),
             mageLocked && storedMage != null ? "🔒" : "",
             mageLocked,

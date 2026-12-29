@@ -166,7 +166,6 @@ public class GoblinSlayerPartisanItem extends SwordItem {
     @Override
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
         return super.supportsEnchantment(stack, enchantment)
-            || enchantment.is(EnchantmentTags.IN_ENCHANTING_TABLE)
             || enchantment.is(Enchantments.SHARPNESS)
             || enchantment.is(Enchantments.SMITE)
             || enchantment.is(Enchantments.BANE_OF_ARTHROPODS)
@@ -202,6 +201,13 @@ public class GoblinSlayerPartisanItem extends SwordItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (!player.isAlive() || player.isSpectator()) {
+            return InteractionResultHolder.pass(stack);
+        }
+        if (!level.isClientSide && (CoopDownedSystem.isDowned(player.getUUID())
+                || BloodsandBastionCombat.isPlayerControlsLocked(player))) {
+            return InteractionResultHolder.pass(stack);
+        }
         // Plain RMB raises the paired heater shield to block frontal melee & projectile attacks
         if (!player.isShiftKeyDown()) {
             player.startUsingItem(hand);
@@ -210,11 +216,7 @@ public class GoblinSlayerPartisanItem extends SwordItem {
         if (level.isClientSide) {
             return InteractionResultHolder.sidedSuccess(stack, true);
         }
-        if (!(player instanceof ServerPlayer sp)
-            || !sp.isAlive()
-            || sp.isSpectator()
-            || CoopDownedSystem.isDowned(sp.getUUID())
-            || BloodsandBastionCombat.isPlayerControlsLocked(sp)) {
+        if (!(player instanceof ServerPlayer sp)) {
             return InteractionResultHolder.pass(stack);
         }
         if (WeaponAbilitySystem.isOnCooldown(sp, ABILITY_BASTION_CALL)) {
@@ -231,20 +233,24 @@ public class GoblinSlayerPartisanItem extends SwordItem {
                     return false;
                 }
             }
+            // Only start WeaponAbilitySystem cooldown — do NOT add vanilla ItemCooldowns or RMB shield block is locked out!
             WeaponAbilitySystem.startCooldown(sp, ABILITY_BASTION_CALL, wc.goblinSlayerPartisanCallCooldownTicks);
-            sp.getCooldowns().addCooldown(this, wc.goblinSlayerPartisanCallCooldownTicks);
 
             double radius = wc.goblinSlayerPartisanCallRadius;
             AABB box = sp.getBoundingBox().inflate(radius, 2.0, radius);
             int debuffTicks = Math.max(20, wc.goblinSlayerPartisanCallDebuffTicks);
             int hits = 0;
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box,
-                    e -> e != sp && e.isAlive() && !ClassAllyHelper.isAlly(sp, e))) {
+                    e -> e != sp && e.isAlive() && !e.isSpectator()
+                        && !(e instanceof Player p && p.isCreative())
+                        && !ClassAllyHelper.isAlly(sp, e))) {
                 if (target.distanceToSqr(sp) > radius * radius) {
                     continue;
                 }
-                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, debuffTicks, 1, false, true, true));
-                target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, debuffTicks, 0, false, true, true));
+                WeaponAbilitySystem.applyEffect(sp, target, ABILITY_BASTION_CALL,
+                    new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, debuffTicks, 1, false, true, true));
+                WeaponAbilitySystem.applyEffect(sp, target, ABILITY_BASTION_CALL,
+                    new MobEffectInstance(MobEffects.WEAKNESS, debuffTicks, 0, false, true, true));
                 Vec3 push = target.position().subtract(sp.position());
                 Vec3 flat = new Vec3(push.x, 0.0, push.z);
                 if (flat.lengthSqr() > 1.0e-4) {
@@ -255,7 +261,7 @@ public class GoblinSlayerPartisanItem extends SwordItem {
                 hits++;
             }
 
-            // Track only the absorption granted by this ability so expiry never strips unrelated shields
+            // Track baseline absorption floor so expiry never strips unrelated shields if Bastion Call shield was already broken
             float prevTracked = sp.getPersistentData().getFloat(TAG_CALL_SHIELD_AMT);
             float baseAbs = Math.max(0.0f, sp.getAbsorptionAmount() - prevTracked);
             float shield = (float) Math.min(
@@ -263,6 +269,7 @@ public class GoblinSlayerPartisanItem extends SwordItem {
                 Math.max(wc.goblinSlayerPartisanCallShieldPerEnemy, hits * wc.goblinSlayerPartisanCallShieldPerEnemy)
             );
             sp.setAbsorptionAmount(baseAbs + shield);
+            sp.getPersistentData().putFloat("swampwanderer_bastion_call_floor", baseAbs);
             sp.getPersistentData().putFloat(TAG_CALL_SHIELD_AMT, shield);
             sp.getPersistentData().putLong(TAG_CALL_SHIELD_UNTIL, level.getGameTime() + wc.goblinSlayerPartisanCallShieldDurationTicks);
 
@@ -295,10 +302,13 @@ public class GoblinSlayerPartisanItem extends SwordItem {
         }
         if (sp.level().getGameTime() > until) {
             float amt = sp.getPersistentData().getFloat(TAG_CALL_SHIELD_AMT);
+            float floor = sp.getPersistentData().getFloat("swampwanderer_bastion_call_floor");
             sp.getPersistentData().remove(TAG_CALL_SHIELD_UNTIL);
             sp.getPersistentData().remove(TAG_CALL_SHIELD_AMT);
-            if (amt > 0.0f) {
-                sp.setAbsorptionAmount(Math.max(0.0f, sp.getAbsorptionAmount() - amt));
+            sp.getPersistentData().remove("swampwanderer_bastion_call_floor");
+            float curAbs = sp.getAbsorptionAmount();
+            if (amt > 0.0f && curAbs > floor) {
+                sp.setAbsorptionAmount(Math.max(floor, curAbs - amt));
             }
         }
     }

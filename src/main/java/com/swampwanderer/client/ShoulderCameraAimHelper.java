@@ -16,6 +16,9 @@ final class ShoulderCameraAimHelper {
         if (mc == null || mc.player == null || mc.gameRenderer == null) {
             return;
         }
+        if (mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_FRONT) {
+            return;
+        }
         Camera cam = mc.gameRenderer.getMainCamera();
         float yaw = cam.getYRot();
         float pitch = cam.getXRot();

@@ -258,10 +258,14 @@ public class LocationBarrierBlock extends BaseEntityBlock {
         AABB box = player.getBoundingBox();
 
         boolean overlapping = overlapsBarrierColumn(level, box);
-        boolean crossed = safe != null && segmentCrossesBarrier(level, safe.x(), safe.z(), player.getX(), player.getZ(), player.getBbWidth() * 0.45);
+        double moveDist = safe != null ? Math.hypot(player.getX() - safe.x(), player.getZ() - safe.z()) : 0.0;
+        // Long-distance jumps (> 32 blocks in one tick) are /tp, respawns, or warps — do not snap back across the map
+        boolean crossed = safe != null
+            && moveDist <= 32.0
+            && segmentCrossesBarrier(level, safe.x(), safe.z(), player.getX(), player.getZ(), player.getBbWidth() * 0.45);
 
         if (overlapping || crossed) {
-            if (safe != null && !overlapsBarrierColumnAt(level, player, safe.x(), safe.z())) {
+            if (safe != null && moveDist <= 32.0 && !overlapsBarrierColumnAt(level, player, safe.x(), safe.z())) {
                 player.setPos(safe.x(), player.getY(), safe.z());
                 Vec3 vel = player.getDeltaMovement();
                 player.setDeltaMovement(0.0, vel.y, 0.0);
@@ -378,14 +382,26 @@ public class LocationBarrierBlock extends BaseEntityBlock {
         return false;
     }
 
+    public static boolean crossesBarrier(Level level, double x0, double z0, double x1, double z1) {
+        if (level == null) {
+            return false;
+        }
+        return hasBarrierInColumn(level, Mth.floor(x1), Mth.floor(z1))
+            || segmentCrossesBarrier(level, x0, z0, x1, z1, 0.25);
+    }
+
     private static boolean segmentCrossesBarrier(Level level, double x0, double z0, double x1, double z1, double radius) {
         double dx = x1 - x0;
         double dz = z1 - z0;
         double dist = Math.hypot(dx, dz);
-        if (dist < 1.0E-4) {
+        if (dist < 1.0E-4 || dist > 128.0) {
             return false;
         }
-        int steps = Math.max(1, Mth.ceil(dist / 0.15));
+        int steps = Math.min(512, Math.max(1, Mth.ceil(dist / 0.25)));
+        int prevMinX = Integer.MIN_VALUE;
+        int prevMaxX = Integer.MIN_VALUE;
+        int prevMinZ = Integer.MIN_VALUE;
+        int prevMaxZ = Integer.MIN_VALUE;
         for (int i = 1; i <= steps; i++) {
             double t = (double) i / steps;
             double sx = x0 + dx * t;
@@ -394,6 +410,13 @@ public class LocationBarrierBlock extends BaseEntityBlock {
             int maxX = Mth.floor(sx + radius);
             int minZ = Mth.floor(sz - radius);
             int maxZ = Mth.floor(sz + radius);
+            if (minX == prevMinX && maxX == prevMaxX && minZ == prevMinZ && maxZ == prevMaxZ) {
+                continue;
+            }
+            prevMinX = minX;
+            prevMaxX = maxX;
+            prevMinZ = minZ;
+            prevMaxZ = maxZ;
             for (int bx = minX; bx <= maxX; bx++) {
                 for (int bz = minZ; bz <= maxZ; bz++) {
                     if (hasBarrierInColumn(level, bx, bz)) {

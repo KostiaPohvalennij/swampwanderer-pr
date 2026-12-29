@@ -112,32 +112,56 @@ public class BossAbilityExecutor {
                     }
                 }
             }
-            this.boss.noPhysics = true;
-            this.boss.setDeltaMovement(this.boss.ramDir.x * 1.15, 0.0, this.boss.ramDir.z * 1.15);
-            this.boss.hurtMarked = true;
-            if (this.boss.ramDir.horizontalDistanceSqr() > 1.0E-4) {
-                float ramYaw = (float) (Mth.atan2(this.boss.ramDir.z, this.boss.ramDir.x) * 57.29577951308232) - 90.0f;
-                this.boss.setYRot(ramYaw);
-                this.boss.yBodyRot = ramYaw;
-                this.boss.yHeadRot = ramYaw;
-            }
-            if (this.boss.impaledTarget == null) {
-                AABB box = this.boss.getBoundingBox().inflate(1.2, 0.5, 1.2);
-                for (LivingEntity hit : this.boss.level().getEntitiesOfClass(LivingEntity.class, box)) {
-                    if (hit == this.boss || hit instanceof ForgottenSwampWandererEntity) {
-                        continue;
-                    }
-                    this.boss.impaledTarget = hit;
-                    float dmg = this.comboHandler.applyPhase2DaggerHit(hit, 25.0f);
-                    hit.hurt(this.boss.damageSources().mobAttack(this.boss), dmg);
-                    break;
+            // Stop dash cleanly before phasing into solid arena walls or dragging the player into solid stone
+            AABB wallProbe = this.boss.getBoundingBox()
+                .move(this.boss.ramDir.x * 1.15, 0.25, this.boss.ramDir.z * 1.15)
+                .deflate(0.15, 0.25, 0.15);
+            if (!this.boss.level().noCollision(this.boss, wallProbe)) {
+                this.boss.noPhysics = false;
+                this.boss.setDeltaMovement(0.0, this.boss.getDeltaMovement().y, 0.0);
+                this.boss.hurtMarked = true;
+                this.boss.impaledTarget = null;
+            } else {
+                this.boss.noPhysics = true;
+                this.boss.setDeltaMovement(this.boss.ramDir.x * 1.15, 0.0, this.boss.ramDir.z * 1.15);
+                this.boss.hurtMarked = true;
+                if (this.boss.ramDir.horizontalDistanceSqr() > 1.0E-4) {
+                    float ramYaw = (float) (Mth.atan2(this.boss.ramDir.z, this.boss.ramDir.x) * 57.29577951308232) - 90.0f;
+                    this.boss.setYRot(ramYaw);
+                    this.boss.yBodyRot = ramYaw;
+                    this.boss.yHeadRot = ramYaw;
                 }
-            }
-            if (this.boss.impaledTarget != null && this.boss.impaledTarget.isAlive()) {
-                Vec3 dragPos = this.boss.position().add(this.boss.ramDir.scale(1.4));
-                this.boss.impaledTarget.teleportTo(dragPos.x, this.boss.getY(), dragPos.z);
-                this.boss.impaledTarget.setDeltaMovement(this.boss.ramDir.x * 1.0, 0.0, this.boss.ramDir.z * 1.0);
-                this.boss.impaledTarget.hurtMarked = true;
+                if (this.boss.impaledTarget == null) {
+                    AABB box = this.boss.getBoundingBox().inflate(1.2, 0.5, 1.2);
+                    for (LivingEntity hit : this.boss.level().getEntitiesOfClass(LivingEntity.class, box)) {
+                        if (hit == this.boss || hit instanceof ForgottenSwampWandererEntity || !hit.isAlive() || hit.isSpectator()) {
+                            continue;
+                        }
+                        if (hit instanceof net.minecraft.world.entity.player.Player p
+                                && (p.isCreative() || com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID()))) {
+                            continue;
+                        }
+                        this.boss.impaledTarget = hit;
+                        float dmg = this.comboHandler.applyPhase2DaggerHit(hit, 25.0f);
+                        hit.hurt(this.boss.damageSources().mobAttack(this.boss), dmg);
+                        break;
+                    }
+                }
+                if (this.boss.impaledTarget != null && this.boss.impaledTarget.isAlive()) {
+                    Vec3 dragPos = this.boss.position().add(this.boss.ramDir.scale(1.4));
+                    AABB targetProbe = this.boss.impaledTarget.getBoundingBox().move(
+                        dragPos.x - this.boss.impaledTarget.getX(),
+                        this.boss.getY() - this.boss.impaledTarget.getY() + 0.1,
+                        dragPos.z - this.boss.impaledTarget.getZ()
+                    );
+                    if (this.boss.level().noCollision(this.boss.impaledTarget, targetProbe)) {
+                        this.boss.impaledTarget.teleportTo(dragPos.x, this.boss.getY(), dragPos.z);
+                        this.boss.impaledTarget.setDeltaMovement(this.boss.ramDir.x * 1.0, 0.0, this.boss.ramDir.z * 1.0);
+                        this.boss.impaledTarget.hurtMarked = true;
+                    } else {
+                        this.boss.impaledTarget = null;
+                    }
+                }
             }
         } else {
             // Deceleration & release (1.55s .. 1.95s)
@@ -248,13 +272,17 @@ public class BossAbilityExecutor {
                 AABB box = this.boss.getBoundingBox().inflate(5.3, 1.0, 5.3);
                 for (LivingEntity hit : this.boss.level().getEntitiesOfClass(LivingEntity.class, box)) {
                     double dist;
-                    if (hit == this.boss || hit instanceof ForgottenSwampWandererEntity || (dist = Math.sqrt(this.boss.distanceToSqr(hit))) > 6.0) {
+                    if (hit == this.boss || hit instanceof ForgottenSwampWandererEntity || !hit.isAlive() || hit.isSpectator()
+                            || (hit instanceof net.minecraft.world.entity.player.Player p
+                                && (p.isCreative() || com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID())))
+                            || (dist = Math.sqrt(this.boss.distanceToSqr(hit))) > 6.0) {
                         continue;
                     }
                     float dmg = (float) Math.max(17.0, 27.0 - 10.0 * (dist / 6.0));
-                    hit.hurt(this.boss.damageSources().mobAttack(this.boss), dmg);
-                    hit.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 1));
-                    BossCombatUtils.applyClampedKnockback(hit, this.boss.getX(), this.boss.getZ(), 1.4);
+                    if (hit.hurt(this.boss.damageSources().mobAttack(this.boss), dmg)) {
+                        hit.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 1));
+                        BossCombatUtils.applyClampedKnockback(hit, this.boss.getX(), this.boss.getZ(), 1.4);
+                    }
                 }
             }
             case PETAL_NOVA -> {

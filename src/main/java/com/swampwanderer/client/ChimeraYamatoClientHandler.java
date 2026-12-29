@@ -58,8 +58,21 @@ public final class ChimeraYamatoClientHandler {
 
     // Tracked Electroshock visual timers (entityId -> remaining ticks)
     private static final Map<Integer, Integer> SHOCKED_ENTITIES = new ConcurrentHashMap<>();
+    private static final Random SCRATCH_RNG = new Random();
 
     private ChimeraYamatoClientHandler() {}
+
+    public static void resetClientState() {
+        clientCharges = 0;
+        clientProgress = 0.0f;
+        clientCharging = false;
+        wasHoldingChargeBtn = false;
+        lastEfAttackInstance = null;
+        firedForCurrentEfAttack = false;
+        lastVanillaSwingTime = 0;
+        firedForCurrentVanillaSwing = false;
+        SHOCKED_ENTITIES.clear();
+    }
 
     public static int getClientCharges() {
         return clientCharges;
@@ -91,11 +104,7 @@ public final class ChimeraYamatoClientHandler {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
-            wasHoldingChargeBtn = false;
-            clientCharging = false;
-            lastEfAttackInstance = null;
-            firedForCurrentEfAttack = false;
-            SHOCKED_ENTITIES.clear();
+            resetClientState();
             return;
         }
 
@@ -163,15 +172,11 @@ public final class ChimeraYamatoClientHandler {
                 return true;
             }
             // Detect when a new attack animation starts (same clip played again resets elapsedTime)
-            if (animAcc != lastEfAttackInstance || ap.getElapsedTime() < 0.08f) {
-                if (ap.getElapsedTime() < 0.08f || animAcc != lastEfAttackInstance) {
-                    if (firedForCurrentEfAttack && ap.getElapsedTime() < 0.08f) {
-                        firedForCurrentEfAttack = false;
-                    } else if (animAcc != lastEfAttackInstance) {
-                        lastEfAttackInstance = animAcc;
-                        firedForCurrentEfAttack = false;
-                    }
-                }
+            if (animAcc != lastEfAttackInstance) {
+                lastEfAttackInstance = animAcc;
+                firedForCurrentEfAttack = false;
+            } else if (ap.getElapsedTime() < 0.08f) {
+                firedForCurrentEfAttack = false;
             }
             float total = Math.max(0.05f, animObj.getTotalTime());
             float progress = ap.getElapsedTime() / total;
@@ -201,6 +206,7 @@ public final class ChimeraYamatoClientHandler {
             firedForCurrentVanillaSwing = false;
         } else if (!firedForCurrentVanillaSwing && st >= 3) {
             firedForCurrentVanillaSwing = true;
+            ShoulderCameraAimHelper.alignPlayerToCamera(mc);
             PacketDistributor.sendToServer(new ProgressionNetwork.YamatoActionPayload(
                 ChimeraYamatoCombat.ACTION_SWING_SLASH
             ));
@@ -211,7 +217,7 @@ public final class ChimeraYamatoClientHandler {
     @SubscribeEvent
     public static void onRenderHud(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null || !isHoldingYamato(mc)) {
+        if (mc.player == null || mc.screen != null || mc.options.hideGui || !isHoldingYamato(mc)) {
             return;
         }
         GuiGraphics g = event.getGuiGraphics();
@@ -312,7 +318,8 @@ public final class ChimeraYamatoClientHandler {
         float w = Math.max(0.32f, entity.getBbWidth() * 0.62f);
         float h = Math.max(0.9f, entity.getBbHeight());
         long seed = (entity.getId() * 31L) ^ ((entity.tickCount / 2) * 1315423911L);
-        Random rng = new Random(seed);
+        Random rng = SCRATCH_RNG;
+        rng.setSeed(seed);
         Matrix4f mat = ps.last().pose();
 
         int segs = 5;

@@ -287,8 +287,10 @@ public class ClassGeoArmorItem extends ArmorItem implements GeoItem {
         controllers.add(new AnimationController<>(this, "idle", 0, this::predicate));
     }
 
+    private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
+
     private PlayState predicate(AnimationState<ClassGeoArmorItem> state) {
-        state.getController().setAnimation(RawAnimation.begin().thenLoop("idle"));
+        state.getController().setAnimation(IDLE_ANIM);
         return PlayState.CONTINUE;
     }
 

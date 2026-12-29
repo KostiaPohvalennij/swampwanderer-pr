@@ -36,7 +36,13 @@ public final class QuenRenderer {
     private QuenRenderer() {}
 
     public static void setHandOffset(int entityId, double ox, double oz) {
-        HAND_OFFSETS.put(entityId, new double[]{ox, oz});
+        double[] slot = HAND_OFFSETS.computeIfAbsent(entityId, k -> new double[2]);
+        slot[0] = ox;
+        slot[1] = oz;
+    }
+
+    public static void resetClientState() {
+        HAND_OFFSETS.clear();
     }
 
     @SubscribeEvent
@@ -175,6 +181,7 @@ public final class QuenRenderer {
         var itemRenderer = mc.getItemRenderer();
         var buffers = mc.renderBuffers().bufferSource();
         ItemStack stack = null;
+        boolean rendered = false;
 
         for (Player player : level.players()) {
             if (!player.isAlive() || !player.hasEffect(SwampWandererMod.VISCOUS_ARMOR)) {
@@ -224,8 +231,11 @@ public final class QuenRenderer {
                 player.getId()
             );
             poseStack.popPose();
+            rendered = true;
         }
-        buffers.endBatch();
+        if (rendered) {
+            buffers.endBatch();
+        }
     }
 
     private static void addFresnelVertex(

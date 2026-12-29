@@ -57,6 +57,9 @@ extends PathfinderMob
 implements GeoEntity {
     private static final DustParticleOptions PETAL_ROSE = new DustParticleOptions(new Vector3f(0.65f, 0.22f, 0.35f), 1.4f);
     private static final DustParticleOptions PETAL_GLOW = new DustParticleOptions(new Vector3f(0.95f, 0.45f, 0.25f), 1.5f);
+    private static final RawAnimation ANIM_BUD_SPAWN = RawAnimation.begin().thenPlay("bud_spawn");
+    private static final RawAnimation ANIM_BUD_EXPLODE = RawAnimation.begin().thenPlayAndHold("bud_explode");
+    private static final RawAnimation ANIM_BUD_BLOOM = RawAnimation.begin().thenPlayAndHold("bud_bloom_charge");
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public ExplosiveBudEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -98,7 +101,12 @@ implements GeoEntity {
         sl.sendParticles((ParticleOptions)ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 1.0, this.getZ(), 2, 0.5, 0.5, 0.5, 0.0);
         sl.sendParticles((ParticleOptions)PETAL_GLOW, this.getX(), this.getY() + 1.0, this.getZ(), 60, 4.0, 2.0, 4.0, 0.15);
         AABB box = this.getBoundingBox().inflate(50.0, 20.0, 50.0);
-        List<Player> players = this.level().getEntitiesOfClass(Player.class, box, p -> p.isAlive() && !p.isCreative() && !p.isSpectator() && p.distanceToSqr((Entity)this) <= 2500.0);
+        List<Player> players = this.level().getEntitiesOfClass(
+            Player.class, box,
+            p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+                && !com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID())
+                && p.distanceToSqr((Entity)this) <= 2500.0
+        );
         for (Player p2 : players) {
             p2.hurt(this.damageSources().magic(), 25.0f);
             p2.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
@@ -124,14 +132,14 @@ implements GeoEntity {
             int t = this.tickCount;
             if (t < 12) {
                 state.setControllerSpeed(1.0f);
-                return state.setAndContinue(RawAnimation.begin().thenPlay("bud_spawn"));
+                return state.setAndContinue(ANIM_BUD_SPAWN);
             }
             if (t >= 87) {
                 state.setControllerSpeed(1.0f);
-                return state.setAndContinue(RawAnimation.begin().thenPlayAndHold("bud_explode"));
+                return state.setAndContinue(ANIM_BUD_EXPLODE);
             }
             state.setControllerSpeed(0.38f);
-            return state.setAndContinue(RawAnimation.begin().thenPlayAndHold("bud_bloom_charge"));
+            return state.setAndContinue(ANIM_BUD_BLOOM);
         }));
     }
 

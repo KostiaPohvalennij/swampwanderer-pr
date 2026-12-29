@@ -109,6 +109,25 @@ public abstract class GrabCameraMixin {
         double camY = mid.y + cfg.camHeightOffset;
         double camZ = mid.z - fwdZ * cfg.backShift + sideZ * cfg.sideOffset;
 
+        Vec3 desiredCam = new Vec3(camX, camY, camZ);
+        var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(
+            mid, desiredCam,
+            net.minecraft.world.level.ClipContext.Block.VISUAL,
+            net.minecraft.world.level.ClipContext.Fluid.NONE,
+            mc.player
+        ));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+            Vec3 toCam = desiredCam.subtract(mid);
+            double len = toCam.length();
+            if (len > 0.25) {
+                double safeDist = Math.max(0.25, hit.getLocation().distanceTo(mid) - 0.18);
+                Vec3 clipped = mid.add(toCam.scale(safeDist / len));
+                camX = clipped.x;
+                camY = clipped.y;
+                camZ = clipped.z;
+            }
+        }
+
         double dx = mid.x - camX;
         double dy = mid.y - camY;
         double dz = mid.z - camZ;

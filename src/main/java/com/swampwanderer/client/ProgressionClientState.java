@@ -20,8 +20,20 @@ public final class ProgressionClientState {
     private static final PlayerProgressionData DATA = new PlayerProgressionData();
     private static final ProgressionConfig CONFIG = new ProgressionConfig();
     private static int localSelectedSlot = -1;
+    private static long syncVersion = 0L;
 
     private ProgressionClientState() {}
+
+    public static long getSyncVersion() {
+        return syncVersion;
+    }
+
+    public static void resetClientState() {
+        DATA.deserializeNBT(null, new CompoundTag());
+        CONFIG.fromTag(new CompoundTag());
+        localSelectedSlot = -1;
+        syncVersion++;
+    }
 
     public static void applySync(CompoundTag dataTag, CompoundTag configTag, String classConfigJson) {
         Minecraft mc = Minecraft.getInstance();
@@ -39,6 +51,7 @@ public final class ProgressionClientState {
         if (classConfigJson != null && !classConfigJson.isBlank()) {
             ClassConfigManager.applySyncedJson(classConfigJson);
         }
+        syncVersion++;
     }
 
     public static ProgressionConfig getConfig() {

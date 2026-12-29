@@ -97,6 +97,12 @@ public class SlimeTridentProjectileEntity extends Projectile {
         }
 
         Entity ownerEnt = this.level().getEntity(this.getOwnerEntityId());
+        if (ownerEnt == null && !this.level().isClientSide) {
+            ownerEnt = this.getOwner();
+            if (ownerEnt != null) {
+                this.entityData.set(DATA_OWNER_ID, ownerEnt.getId());
+            }
+        }
         if (this.level().isClientSide) {
             Vec3 vel = this.getDeltaMovement();
             this.setPos(this.getX() + vel.x, this.getY() + vel.y, this.getZ() + vel.z);
@@ -218,6 +224,20 @@ public class SlimeTridentProjectileEntity extends Projectile {
         tag.putInt("Life", this.life);
         if (this.hookedTargetUuid != null) tag.putUUID("Hooked", this.hookedTargetUuid);
         tag.putBoolean("Returning", this.isReturning());
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        if (this.level() instanceof ServerLevel sl) {
+            Entity ownerEnt = this.getOwner();
+            if (!(ownerEnt instanceof net.minecraft.server.level.ServerPlayer) && this.getOwnerEntityId() >= 0) {
+                ownerEnt = sl.getEntity(this.getOwnerEntityId());
+            }
+            if (ownerEnt instanceof net.minecraft.server.level.ServerPlayer sp) {
+                BloodsandBastionCombat.setTridentThrown(sp, false);
+            }
+        }
     }
 
     @Override

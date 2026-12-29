@@ -64,6 +64,7 @@ public final class GrabCombatSystem {
         final int holderId;
         final UUID targetUuid;
         final int targetId;
+        final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> targetDim;
         final boolean targetWasNoAi;
         final boolean holderWasEpicFightMode;
         final boolean strikeRightHand;
@@ -92,6 +93,7 @@ public final class GrabCombatSystem {
             this.holderId = holder.getId();
             this.targetUuid = target.getUUID();
             this.targetId = target.getId();
+            this.targetDim = target.level().dimension();
             this.targetWasNoAi = targetWasNoAi;
             this.holderWasEpicFightMode = holderWasEpicFightMode;
             this.strikeRightHand = strikeRightHand;
@@ -198,13 +200,19 @@ public final class GrabCombatSystem {
     private static LivingEntity findGrabTarget(ServerPlayer player) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle().normalize();
-        Vec3 end = eye.add(look.scale(GRAB_RANGE));
         AABB box = player.getBoundingBox().expandTowards(look.scale(GRAB_RANGE)).inflate(1.2);
 
         List<LivingEntity> candidates = player.level().getEntitiesOfClass(
             LivingEntity.class,
             box,
-            e -> e != player && e.isAlive() && !e.isSpectator()
+            e -> e != player
+                && e.isAlive()
+                && !e.isSpectator()
+                && !(e instanceof net.minecraft.world.entity.player.Player p && p.isCreative())
+                && !com.swampwanderer.classes.ClassAllyHelper.isAlly(player, e)
+                && !BloodsandBastionCombat.isUnpullable(e)
+                && e.getMaxHealth() < 150.0f
+                && !com.swampwanderer.block.LocationBarrierBlock.crossesBarrier(player.level(), player.getX(), player.getZ(), e.getX(), e.getZ())
         );
         LivingEntity best = null;
         double bestScore = Double.MAX_VALUE;
@@ -319,28 +327,63 @@ public final class GrabCombatSystem {
         target.setYBodyRot(faceYaw);
     }
 
-    private static void release(ServerPlayer player, boolean pushAway) {
-        GrabSession session = SESSIONS.remove(player.getUUID());
-        if (session == null) {
+    private static LivingEntity findSessionTarget(net.minecraft.server.MinecraftServer server, GrabSession session) {
+        if (server == null || session == null) {
+            return null;
+        }
+        ServerLevel dimLevel = server.getLevel(session.targetDim);
+        if (dimLevel != null) {
+            Entity byUuid = dimLevel.getEntity(session.targetUuid);
+            if (byUuid instanceof LivingEntity le) {
+                return le;
+            }
+            Entity byId = dimLevel.getEntity(session.targetId);
+            if (byId instanceof LivingEntity le && le.getUUID().equals(session.targetUuid)) {
+                return le;
+            }
+        }
+        for (ServerLevel sl : server.getAllLevels()) {
+            Entity byUuid = sl.getEntity(session.targetUuid);
+            if (byUuid instanceof LivingEntity le) {
+                return le;
+            }
+        }
+        return null;
+    }
+
+    private static void releaseSession(net.minecraft.server.MinecraftServer server, UUID holderUuid, boolean pushAway) {
+        GrabSession session = SESSIONS.remove(holderUuid);
+        if (session == null || server == null) {
             return;
         }
-        ServerLevel level = player.serverLevel();
-        Entity ent = level.getEntity(session.targetId);
-        if (ent instanceof LivingEntity target) {
+        ServerPlayer player = server.getPlayerList().getPlayer(holderUuid);
+        LivingEntity target = findSessionTarget(server, session);
+        if (target != null) {
             if (target instanceof Mob mob) {
-                if (!session.targetWasNoAi) {
-                    mob.setNoAi(false);
-                }
+                mob.setNoAi(session.targetWasNoAi);
                 mob.getPersistentData().remove(TAG_GRAB_PREV_NOAI);
             }
-            if (pushAway && target.isAlive()) {
+            if (pushAway && player != null && target.isAlive() && target.level() == player.level()) {
                 Vec3 push = player.getLookAngle().normalize().scale(0.45);
                 target.setDeltaMovement(push.x, 0.18, push.z);
                 target.hurtMarked = true;
             }
         }
-        stopHolderGrabAnimation(player, session.holderWasEpicFightMode);
-        broadcastState(player, session, false, false);
+        if (player != null) {
+            stopHolderGrabAnimation(player, session.holderWasEpicFightMode);
+            broadcastState(player, session, false, false);
+        } else if (target != null) {
+            var payload = new ProgressionNetwork.GrabStatePayload(
+                session.holderId, session.targetId, false, 0, 0, false, session.strikeRightHand
+            );
+            PacketDistributor.sendToPlayersTrackingEntity(target, payload);
+        }
+    }
+
+    private static void release(ServerPlayer player, boolean pushAway) {
+        if (player != null) {
+            releaseSession(player.getServer(), player.getUUID(), pushAway);
+        }
     }
 
     private static void broadcastState(ServerPlayer holder, GrabSession session, boolean active, boolean punched) {
@@ -417,20 +460,10 @@ public final class GrabCombatSystem {
         }
 
         for (UUID id : toReleaseNoPush) {
-            ServerPlayer p = server.getPlayerList().getPlayer(id);
-            if (p != null) {
-                release(p, false);
-            } else {
-                SESSIONS.remove(id);
-            }
+            releaseSession(server, id, false);
         }
         for (UUID id : toRelease) {
-            ServerPlayer p = server.getPlayerList().getPlayer(id);
-            if (p != null) {
-                release(p, true);
-            } else {
-                SESSIONS.remove(id);
-            }
+            releaseSession(server, id, true);
         }
     }
 
@@ -442,16 +475,19 @@ public final class GrabCombatSystem {
     }
 
     @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            release(sp, false);
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
         var server = event.getServer();
         for (UUID id : new ArrayList<>(SESSIONS.keySet())) {
-            ServerPlayer p = server.getPlayerList().getPlayer(id);
-            if (p != null) {
-                release(p, false);
-            } else {
-                SESSIONS.remove(id);
-            }
+            releaseSession(server, id, false);
         }
+        SESSIONS.clear();
     }
 
     @SubscribeEvent
@@ -497,12 +533,7 @@ public final class GrabCombatSystem {
         UUID deadId = dead.getUUID();
         for (GrabSession s : new ArrayList<>(SESSIONS.values())) {
             if (s.targetUuid.equals(deadId) && dead.getServer() != null) {
-                ServerPlayer holder = dead.getServer().getPlayerList().getPlayer(s.holderUuid);
-                if (holder != null) {
-                    release(holder, false);
-                } else {
-                    SESSIONS.remove(s.holderUuid);
-                }
+                releaseSession(dead.getServer(), s.holderUuid, false);
             }
         }
     }

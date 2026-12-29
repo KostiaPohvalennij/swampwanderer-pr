@@ -1,7 +1,7 @@
 package com.swampwanderer.entity;
 
 import com.swampwanderer.SwampWandererMod;
-import com.swampwanderer.compat.EpicFightCompat;
+import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -56,6 +56,7 @@ public class VineFangProjectileEntity extends Entity {
     public static float clientSteerX = 0.0f;
     public static float clientSteerZ = 0.0f;
 
+    private UUID ownerUuid;
     private int activePullTicks = 0;
     private boolean suppressAnimReset = false;
 
@@ -68,9 +69,15 @@ public class VineFangProjectileEntity extends Entity {
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
         if (!this.level().isClientSide && !this.suppressAnimReset) {
-            if (getOwnerPlayer() instanceof ServerPlayer sp) {
-                EpicFightCompat.stopFangThrowAnimation(sp);
+            if (getOwnerPlayer() instanceof ServerPlayer sp && net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
+                EfAnimBridge.stopFangThrow(sp);
             }
+        }
+    }
+
+    private static final class EfAnimBridge {
+        static void stopFangThrow(ServerPlayer sp) {
+            com.swampwanderer.compat.EpicFightCompat.stopFangThrowAnimation(sp);
         }
     }
 
@@ -81,6 +88,7 @@ public class VineFangProjectileEntity extends Entity {
 
     public static VineFangProjectileEntity create(Level level, Player owner, boolean leftHand, Vec3 lookDir) {
         VineFangProjectileEntity proj = new VineFangProjectileEntity(SwampWandererMod.VINE_FANG.get(), level);
+        proj.ownerUuid = owner.getUUID();
         proj.setOwnerId(owner.getId());
         proj.setLeftHand(leftHand);
         proj.setState(STATE_FLYING);
@@ -152,7 +160,19 @@ public class VineFangProjectileEntity extends Entity {
 
     public Player getOwnerPlayer() {
         Entity e = this.level().getEntity(getOwnerId());
-        return e instanceof Player p ? p : null;
+        if (e instanceof Player p) {
+            return p;
+        }
+        if (this.ownerUuid != null) {
+            Player byUuid = this.level().getPlayerByUUID(this.ownerUuid);
+            if (byUuid != null) {
+                if (!this.level().isClientSide && getOwnerId() != byUuid.getId()) {
+                    setOwnerId(byUuid.getId());
+                }
+                return byUuid;
+            }
+        }
+        return null;
     }
 
     private void updateRotationFromVec(Vec3 vec) {
@@ -192,10 +212,19 @@ public class VineFangProjectileEntity extends Entity {
         Vec3 nextPos = curPos.add(vel);
 
         if (!this.level().isClientSide) {
+            if (com.swampwanderer.block.LocationBarrierBlock.crossesBarrier(this.level(), curPos.x, curPos.z, nextPos.x, nextPos.z)) {
+                setState(STATE_RETURNING);
+                return;
+            }
             EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
                 this.level(), this, curPos, nextPos,
                 this.getBoundingBox().expandTowards(vel).inflate(0.65),
-                e -> e instanceof LivingEntity le && le.isAlive() && e != owner && !e.isSpectator()
+                e -> e instanceof LivingEntity le
+                    && le.isAlive()
+                    && e != owner
+                    && !e.isSpectator()
+                    && !(le instanceof Player p && p.isCreative())
+                    && !(owner instanceof ServerPlayer sp && com.swampwanderer.classes.ClassAllyHelper.isAlly(sp, le))
             );
 
             if (entityHit != null && entityHit.getEntity() instanceof LivingEntity target) {
@@ -376,6 +405,17 @@ public class VineFangProjectileEntity extends Entity {
             return;
         }
 
+        double maxHoldDist = MAX_RANGE + 6.0;
+        boolean invalidTarget = !(target instanceof LivingEntity aliveTarget && aliveTarget.isAlive())
+            || target.level() != owner.level()
+            || com.swampwanderer.block.LocationBarrierBlock.crossesBarrier(this.level(), owner.getX(), owner.getZ(), anchor.x, anchor.z);
+        if (invalidTarget || this.activePullTicks > 20 * 12 || owner.distanceToSqr(anchor) > maxHoldDist * maxHoldDist) {
+            if (isServer) {
+                this.discard();
+            }
+            return;
+        }
+
         if (owner.isUsingItem()) {
             // Hold to stay anchored near the mob
             owner.setDeltaMovement(owner.getDeltaMovement().scale(0.92));
@@ -418,6 +458,7 @@ public class VineFangProjectileEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        if (tag.hasUUID("OwnerUUID")) this.ownerUuid = tag.getUUID("OwnerUUID");
         if (tag.contains("OwnerId")) setOwnerId(tag.getInt("OwnerId"));
         if (tag.contains("LeftHand")) setLeftHand(tag.getBoolean("LeftHand"));
         if (tag.contains("State")) setState(tag.getByte("State"));
@@ -426,6 +467,7 @@ public class VineFangProjectileEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        if (this.ownerUuid != null) tag.putUUID("OwnerUUID", this.ownerUuid);
         tag.putInt("OwnerId", getOwnerId());
         tag.putBoolean("LeftHand", isLeftHand());
         tag.putByte("State", getState());

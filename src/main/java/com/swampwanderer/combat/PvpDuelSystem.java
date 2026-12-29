@@ -48,6 +48,11 @@ public final class PvpDuelSystem {
 
     private PvpDuelSystem() {}
 
+    public static void clearAllRuntimeState() {
+        PENDING.clear();
+        ACTIVE.clear();
+    }
+
     public static boolean isInDuel(UUID playerId) {
         return playerId != null && ACTIVE.containsKey(playerId);
     }
@@ -116,7 +121,14 @@ public final class PvpDuelSystem {
             return;
         }
         ServerPlayer challenger = target.serverLevel().getServer().getPlayerList().getPlayer(req.challengerId());
-        if (challenger == null || !challenger.isAlive() || challenger.level() != target.level()) {
+        double maxR = CombatCoreConfig.get().duelMaxRadius;
+        if (challenger == null
+                || !challenger.isAlive()
+                || !target.isAlive()
+                || CoopDownedSystem.isDowned(challenger.getUUID())
+                || CoopDownedSystem.isDowned(target.getUUID())
+                || challenger.level() != target.level()
+                || challenger.distanceToSqr(target) > maxR * maxR) {
             target.displayClientMessage(Component.translatable("message.swampwanderer.duel.unavailable"), false);
             return;
         }
@@ -240,6 +252,9 @@ public final class PvpDuelSystem {
         if (!(event.getEntity() instanceof ServerPlayer victim) || victim.level().isClientSide()) {
             return;
         }
+        if (event.getSource().is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) {
+            return;
+        }
         ActiveDuel duel = ACTIVE.get(victim.getUUID());
         if (duel == null) {
             return;
@@ -254,6 +269,14 @@ public final class PvpDuelSystem {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer victim) || victim.level().isClientSide()) {
+            return;
+        }
+        if (event.getSource().is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) {
+            ActiveDuel duel = ACTIVE.get(victim.getUUID());
+            if (duel != null) {
+                ACTIVE.remove(duel.p1());
+                ACTIVE.remove(duel.p2());
+            }
             return;
         }
         ActiveDuel duel = ACTIVE.get(victim.getUUID());

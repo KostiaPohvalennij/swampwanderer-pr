@@ -77,18 +77,33 @@ extends ThrowableProjectile {
         if (!this.level().isClientSide && !this.homingLocked) {
             if (this.tickCount > 14 || speed < 1.0E-4) {
                 this.homingLocked = true;
-            } else {
-                Vec3 desired;
-                Vec3 newDir;
+            } else if ((this.tickCount + this.getId()) % 3 == 0) {
                 Vec3 heading = preVel.scale(1.0 / speed);
-                Player nearest = this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(16.0), p -> p.isAlive() && !p.isCreative() && !p.isSpectator() && this.distanceToSqr((Entity)p) <= 256.0).stream().filter(p -> {
+                Player nearest = null;
+                double bestD2 = 256.0;
+                for (Player p : this.level().getEntitiesOfClass(
+                        Player.class,
+                        this.getBoundingBox().inflate(16.0),
+                        p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+                            && !com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID()))) {
+                    double d2 = this.distanceToSqr(p);
+                    if (d2 > bestD2) {
+                        continue;
+                    }
                     Vec3 toP = p.getBoundingBox().getCenter().subtract(this.position());
-                    double dSq = toP.lengthSqr();
-                    return dSq > 1.0E-4 && heading.dot(toP.scale(1.0 / Math.sqrt(dSq))) >= 0.76604444;
-                }).min(Comparator.comparingDouble(arg_0 -> ((PetalProjectileEntity)this).distanceToSqr(arg_0))).orElse(null);
-                if (nearest != null && (newDir = ForgottenSwampWandererEntity.clampTurnDirection(heading, desired = nearest.getBoundingBox().getCenter().subtract(this.position()).normalize(), 0.049, 0.76604444)) != null) {
-                    this.setDeltaMovement(newDir.scale(speed));
-                    this.hurtMarked = true;
+                    double lenSq = toP.lengthSqr();
+                    if (lenSq > 1.0E-4 && heading.dot(toP.scale(1.0 / Math.sqrt(lenSq))) >= 0.76604444) {
+                        bestD2 = d2;
+                        nearest = p;
+                    }
+                }
+                if (nearest != null) {
+                    Vec3 desired = nearest.getBoundingBox().getCenter().subtract(this.position()).normalize();
+                    Vec3 newDir = ForgottenSwampWandererEntity.clampTurnDirection(heading, desired, 0.049, 0.76604444);
+                    if (newDir != null) {
+                        this.setDeltaMovement(newDir.scale(speed));
+                        this.hurtMarked = true;
+                    }
                 }
             }
         }
@@ -114,6 +129,10 @@ extends ThrowableProjectile {
             LivingEntity l;
             Entity entity2;
             LivingEntity target = (LivingEntity)entity;
+            if (target instanceof Player p && (p.isCreative() || p.isSpectator() || com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID()))) {
+                this.discard();
+                return;
+            }
             if (!this.phase2Slow) {
                 long lastHit;
                 long now = target.level().getGameTime();

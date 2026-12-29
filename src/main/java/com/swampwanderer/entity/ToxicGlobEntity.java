@@ -101,6 +101,10 @@ extends ThrowableProjectile {
             LivingEntity l;
             Entity entity2;
             LivingEntity target = (LivingEntity)entity;
+            if (target instanceof net.minecraft.world.entity.player.Player p
+                    && (p.isCreative() || p.isSpectator() || com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID()))) {
+                return;
+            }
             target.hurt(this.damageSources().mobProjectile((Entity)this, (entity2 = this.getOwner()) instanceof LivingEntity ? (l = (LivingEntity)entity2) : null), this.impactDamage);
             target.addEffect(new MobEffectInstance(MobEffects.POISON, this.poisonTicks, this.poisonAmp));
         }

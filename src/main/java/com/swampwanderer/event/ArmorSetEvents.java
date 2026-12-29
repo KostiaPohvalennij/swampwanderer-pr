@@ -66,12 +66,15 @@ public final class ArmorSetEvents {
                 int newDur = Math.max(1, (int) Math.round(inst.getDuration() * (1.0 - reduction)));
                 if (newDur < inst.getDuration()) {
                     entity.getPersistentData().putBoolean("swampwanderer_alch_dur_guard", true);
-                    entity.removeEffect(eff);
-                    entity.addEffect(new MobEffectInstance(
-                        eff, newDur, inst.getAmplifier(),
-                        inst.isAmbient(), inst.isVisible(), inst.showIcon()
-                    ));
-                    entity.getPersistentData().putBoolean("swampwanderer_alch_dur_guard", false);
+                    try {
+                        entity.removeEffect(eff);
+                        entity.addEffect(new MobEffectInstance(
+                            eff, newDur, inst.getAmplifier(),
+                            inst.isAmbient(), inst.isVisible(), inst.showIcon()
+                        ));
+                    } finally {
+                        entity.getPersistentData().putBoolean("swampwanderer_alch_dur_guard", false);
+                    }
                 }
             }
         }
@@ -108,7 +111,8 @@ public final class ArmorSetEvents {
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker
             && event.getEntity() != attacker) {
-            if (WarriorSubclassArmorItem.hasFullSet(attacker, WarriorSet.CRIMSON_PARAGON)) {
+            if (!WeaponAbilitySystem.isWeaponAbility(event.getSource())
+                && WarriorSubclassArmorItem.hasFullSet(attacker, WarriorSet.CRIMSON_PARAGON)) {
                 WarriorSubclassArmorItem.triggerBerserkBloodlust(attacker);
             }
             if (!WeaponAbilitySystem.isWeaponAbility(event.getSource())

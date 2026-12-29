@@ -63,6 +63,10 @@ public final class ChimeraYamatoCombat {
 
     private ChimeraYamatoCombat() {}
 
+    public static void clearAllRuntimeState() {
+        STATES.clear();
+    }
+
     private static ChargeState state(ServerPlayer player) {
         return STATES.computeIfAbsent(player.getUUID(), k -> new ChargeState());
     }

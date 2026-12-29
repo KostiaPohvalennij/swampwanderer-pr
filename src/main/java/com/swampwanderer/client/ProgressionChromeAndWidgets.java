@@ -187,13 +187,13 @@ final class ProgressionChromeAndWidgets {
         int bx = s.inspX + 6;
         int bw = ProgressionScreen.FLOATING_INSP_W - 12;
         if (s.editMode && s.isTreeTab()) {
-            s.upgradeButton = s.attachWidget(Button.builder(
+            s.upgradeButton = s.attachManualRenderWidget(Button.builder(
                 ProgressionLocalization.tr("button.swampwanderer.link_parent"),
                 btn -> ProgressionEditTreeController.toggleLinkModeForSelected(s)
             ).bounds(bx, s.inspY + s.inspH - 42, bw, 17)
                 .tooltip(Tooltip.create(ProgressionLocalization.tr("tip.swampwanderer.link_parent")))
                 .build());
-            s.equipButton = s.attachWidget(Button.builder(
+            s.equipButton = s.attachManualRenderWidget(Button.builder(
                 ProgressionLocalization.tr("button.swampwanderer.remove_node"),
                 btn -> ProgressionEditTreeController.removeSelectedFromCustomTree(s)
             ).bounds(bx, s.inspY + s.inspH - 22, bw, 17)
@@ -205,14 +205,14 @@ final class ProgressionChromeAndWidgets {
                 : ProgressionScreen.FLOATING_INSP_W;
             int btnW = (s.activeTab == Tab.MAGIC && !s.editMode) ? Math.max(70, (inspW - 18) / 2) : bw;
             if (s.activeTab == Tab.MAGIC && !s.editMode) {
-                s.upgradeButton = s.attachWidget(new ThemedButton(bx, s.inspY + s.inspH - 32, btnW, 18, Component.literal("..."), btn -> s.onInspectorUpgrade()));
-                s.equipButton = s.attachWidget(new ThemedButton(bx + btnW + 6, s.inspY + s.inspH - 32, btnW, 18, Component.literal("..."), btn -> s.onInspectorEquip()));
+                s.upgradeButton = s.attachManualRenderWidget(new ThemedButton(bx, s.inspY + s.inspH - 32, btnW, 18, Component.literal("..."), btn -> s.onInspectorUpgrade()));
+                s.equipButton = s.attachManualRenderWidget(new ThemedButton(bx + btnW + 6, s.inspY + s.inspH - 32, btnW, 18, Component.literal("..."), btn -> s.onInspectorEquip()));
             } else {
-                s.upgradeButton = s.attachWidget(new ThemedButton(bx, s.inspY + s.inspH - 42, bw, 17, Component.literal("..."), btn -> s.onInspectorUpgrade()));
-                s.equipButton = s.attachWidget(new ThemedButton(bx, s.inspY + s.inspH - 22, bw, 17, Component.literal("..."), btn -> s.onInspectorEquip()));
+                s.upgradeButton = s.attachManualRenderWidget(new ThemedButton(bx, s.inspY + s.inspH - 42, bw, 17, Component.literal("..."), btn -> s.onInspectorUpgrade()));
+                s.equipButton = s.attachManualRenderWidget(new ThemedButton(bx, s.inspY + s.inspH - 22, bw, 17, Component.literal("..."), btn -> s.onInspectorEquip()));
             }
         } else {
-            s.upgradeButton = s.attachWidget(new ThemedButton(bx, s.inspY + s.inspH - 24, bw, 18, Component.literal("..."), btn -> s.onInspectorUpgrade()));
+            s.upgradeButton = s.attachManualRenderWidget(new ThemedButton(bx, s.inspY + s.inspH - 24, bw, 18, Component.literal("..."), btn -> s.onInspectorUpgrade()));
             s.equipButton = null;
         }
     }

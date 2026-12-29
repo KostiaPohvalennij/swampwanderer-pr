@@ -9,8 +9,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -34,6 +36,8 @@ public final class ProgressionConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "swampwanderer-progression.json";
     private static final int CURRENT_SCHEMA_VERSION = 2;
+    private static final int MAX_RULES_ENTRIES = 512;
+    private static final int MAX_NODE_LINKS = 64;
     public static final int DEFAULT_MAGIC_GROUP_SYNERGY_PERCENT = 15;
 
     public enum SkillAvailability {
@@ -69,7 +73,8 @@ public final class ProgressionConfig {
         }
 
         public PassiveRule clamped(PassiveStat stat) {
-            double clampedPer = Math.max(stat.minPerLevel(), Math.min(stat.maxPerLevel(), perLevel));
+            double safePer = Double.isFinite(perLevel) ? perLevel : stat.defaultPerLevel();
+            double clampedPer = Math.max(stat.minPerLevel(), Math.min(stat.maxPerLevel(), safePer));
             clampedPer = Math.round(clampedPer * 10.0) / 10.0;
             int clampedMax = Math.max(1, Math.min(100, maxLevel));
             int clampedCost = Math.max(1, Math.min(20, pointCost));
@@ -77,7 +82,9 @@ public final class ProgressionConfig {
             if (!levelValues.isEmpty()) {
                 List<Double> list = new ArrayList<>(Math.min(clampedMax, levelValues.size()));
                 for (int i = 0; i < Math.min(clampedMax, levelValues.size()); i++) {
-                    double v = Math.max(0.0, Math.min(stat.maxPerLevel() * 10.0, levelValues.get(i)));
+                    Double rawObj = levelValues.get(i);
+                    double raw = (rawObj != null && Double.isFinite(rawObj)) ? rawObj : 0.0;
+                    double v = Math.max(0.0, Math.min(stat.maxPerLevel() * 10.0, raw));
                     list.add(Math.round(v * 1000.0) / 1000.0);
                 }
                 cleanVals = List.copyOf(list);
@@ -157,6 +164,8 @@ public final class ProgressionConfig {
 
     public record ActiveNodeLayout(float x, float y, List<ResourceLocation> dependencies) {
         public ActiveNodeLayout {
+            x = Float.isFinite(x) ? Math.max(-10000.0f, Math.min(10000.0f, x)) : 0.0f;
+            y = Float.isFinite(y) ? Math.max(-10000.0f, Math.min(10000.0f, y)) : 0.0f;
             dependencies = dependencies == null ? List.of() : List.copyOf(dependencies);
         }
     }
@@ -515,6 +524,9 @@ public final class ProgressionConfig {
 
     private static void readRulesTag(CompoundTag tag, Map<ResourceLocation, ActiveRule> dest) {
         for (String key : tag.getAllKeys()) {
+            if (dest.size() >= MAX_RULES_ENTRIES) {
+                break;
+            }
             ResourceLocation id = ResourceLocation.tryParse(key);
             if (id != null && tag.contains(key, Tag.TAG_COMPOUND)) {
                 CompoundTag r = tag.getCompound(key);
@@ -526,7 +538,8 @@ public final class ProgressionConfig {
                 List<ResourceLocation> inc = new ArrayList<>();
                 if (r.contains("incompatible", Tag.TAG_LIST)) {
                     ListTag incTag = r.getList("incompatible", Tag.TAG_STRING);
-                    for (int i = 0; i < incTag.size(); i++) {
+                    int limit = Math.min(MAX_NODE_LINKS, incTag.size());
+                    for (int i = 0; i < limit; i++) {
                         ResourceLocation incId = ResourceLocation.tryParse(incTag.getString(i));
                         if (incId != null && !incId.equals(id)) {
                             inc.add(incId);
@@ -540,6 +553,9 @@ public final class ProgressionConfig {
 
     private static void readTreeTag(CompoundTag tag, Map<ResourceLocation, ActiveNodeLayout> dest) {
         for (String key : tag.getAllKeys()) {
+            if (dest.size() >= MAX_RULES_ENTRIES) {
+                break;
+            }
             ResourceLocation id = ResourceLocation.tryParse(key);
             if (id != null && tag.contains(key, Tag.TAG_COMPOUND)) {
                 CompoundTag n = tag.getCompound(key);
@@ -548,7 +564,8 @@ public final class ProgressionConfig {
                 List<ResourceLocation> deps = new ArrayList<>();
                 if (n.contains("deps", Tag.TAG_LIST)) {
                     ListTag depsTag = n.getList("deps", Tag.TAG_STRING);
-                    for (int i = 0; i < depsTag.size(); i++) {
+                    int limit = Math.min(MAX_NODE_LINKS, depsTag.size());
+                    for (int i = 0; i < limit; i++) {
                         ResourceLocation depId = ResourceLocation.tryParse(depsTag.getString(i));
                         if (depId != null && !depId.equals(id)) {
                             deps.add(depId);
@@ -735,9 +752,15 @@ public final class ProgressionConfig {
 
     public void saveToDisk() {
         Path path = configPath();
+        Path tmp = path.resolveSibling(FILE_NAME + ".tmp");
         try {
             Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(toJson()), StandardCharsets.UTF_8);
+            Files.writeString(tmp, GSON.toJson(toJson()), StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             LOGGER.error("Failed to save progression config to {}", path, e);
         }

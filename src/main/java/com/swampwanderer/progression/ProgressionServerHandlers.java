@@ -30,17 +30,42 @@ import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
  */
 final class ProgressionServerHandlers {
     private static final Map<UUID, Long> LAST_DETACH_FANG_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_SWITCH_CLASS_TICK = new ConcurrentHashMap<>();
 
     private ProgressionServerHandlers() {}
 
     static void clearPlayerRateLimits(UUID playerId) {
         if (playerId != null) {
             LAST_DETACH_FANG_TICK.remove(playerId);
+            LAST_SWITCH_CLASS_TICK.remove(playerId);
         }
+    }
+
+    static void clearAllRateLimits() {
+        LAST_DETACH_FANG_TICK.clear();
+        LAST_SWITCH_CLASS_TICK.clear();
     }
 
     static boolean isDownedBlocked(ServerPlayer player) {
         return com.swampwanderer.combat.CoopDownedSystem.isDowned(player.getUUID());
+    }
+
+    static boolean canActInCombat(ServerPlayer sp) {
+        return sp != null
+            && sp.isAlive()
+            && !sp.isSpectator()
+            && !isDownedBlocked(sp)
+            && !com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(sp)
+            && !com.swampwanderer.combat.GrabCombatSystem.isGrabbed(sp);
+    }
+
+    static boolean canModifyInventory(ServerPlayer player) {
+        return player != null
+            && player.isAlive()
+            && !player.isSpectator()
+            && player.containerMenu == player.inventoryMenu
+            && !isDownedBlocked(player)
+            && !com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(player);
     }
 
     static void handleDetachVineFang(ServerPlayer serverPlayer) {
@@ -69,7 +94,7 @@ final class ProgressionServerHandlers {
 
     static void handleRevolverStance(ServerPlayer serverPlayer, boolean activeFlag) {
         boolean active = activeFlag
-            && !isDownedBlocked(serverPlayer)
+            && canActInCombat(serverPlayer)
             && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
         serverPlayer.getPersistentData().putBoolean("swampwanderer_revolver_stance", active);
         if (active) {
@@ -85,7 +110,7 @@ final class ProgressionServerHandlers {
 
     static void handleQuenGuardState(ServerPlayer serverPlayer, boolean blockingFlag) {
         boolean blocking = blockingFlag
-            && !isDownedBlocked(serverPlayer)
+            && canActInCombat(serverPlayer)
             && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
         serverPlayer.getPersistentData().putBoolean("swampwanderer_quen_guard_held", blocking);
         if (blocking) {
@@ -137,6 +162,12 @@ final class ProgressionServerHandlers {
     }
 
     static void handleSwitchClassSlot(ServerPlayer serverPlayer, byte slot, String targetId) {
+        long now = serverPlayer.level().getGameTime();
+        Long last = LAST_SWITCH_CLASS_TICK.get(serverPlayer.getUUID());
+        if (last != null && now - last < 10L) {
+            return;
+        }
+        LAST_SWITCH_CLASS_TICK.put(serverPlayer.getUUID(), now);
         PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
         com.swampwanderer.classes.PlayerClassData cd = data.getClassData();
         int rpgLevel = data.getRpgLevel();
@@ -269,6 +300,7 @@ final class ProgressionServerHandlers {
             data.addRpgXp(Math.max(0, Math.min(100000, amount)));
         } else if (action == DevActionPayload.RESET_OWN_RANKS) {
             data.resetAllRanks();
+            data.getClassData().clearAll();
             data.setSkillPoints(0);
             data.setRpgLevel(1);
             data.setRpgXp(0);
@@ -280,7 +312,7 @@ final class ProgressionServerHandlers {
     }
 
     static void handleExtraBagClick(ServerPlayer player, int extraSlot, int button, boolean shiftDown) {
-        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+        if (!canModifyInventory(player)) {
             return;
         }
         if (extraSlot < 0 || extraSlot >= PlayerProgressionData.EXTRA_BAG_SIZE) {
@@ -341,7 +373,7 @@ final class ProgressionServerHandlers {
     }
 
     static void handleExtraBagAction(ServerPlayer player, int extraSlot, int action, int param) {
-        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+        if (!canModifyInventory(player)) {
             return;
         }
         PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
@@ -363,8 +395,12 @@ final class ProgressionServerHandlers {
                         ItemStack dst = data.getExtraBagStack(i);
                         if (dst.isEmpty()) {
                             data.setExtraBagStack(i, src.copy());
-                            src.setCount(0);
+                            src = ItemStack.EMPTY;
+                            player.getInventory().items.set(extraSlot, ItemStack.EMPTY);
                         }
+                    }
+                    if (src.isEmpty()) {
+                        player.getInventory().items.set(extraSlot, ItemStack.EMPTY);
                     }
                     player.getInventory().setChanged();
                 }
@@ -393,18 +429,20 @@ final class ProgressionServerHandlers {
                 ItemStack hotbarStack = player.getInventory().items.get(param).copy();
                 player.getInventory().items.set(param, slotStack);
                 data.setExtraBagStack(extraSlot, hotbarStack);
+                player.getInventory().setChanged();
             }
         } else if (action == ExtraBagActionPayload.ACTION_SWAP_OFFHAND) {
             ItemStack offhand = player.getOffhandItem().copy();
             player.setItemSlot(EquipmentSlot.OFFHAND, slotStack);
             data.setExtraBagStack(extraSlot, offhand);
+            player.getInventory().setChanged();
         }
         player.containerMenu.broadcastChanges();
         ProgressionNetwork.syncTo(player);
     }
 
     static void handleCurioSwap(ServerPlayer player, String slotIdentifier, int index, int button) {
-        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+        if (!canModifyInventory(player)) {
             return;
         }
         if (slotIdentifier == null || slotIdentifier.isEmpty() || slotIdentifier.length() > 64 || index < 0) {

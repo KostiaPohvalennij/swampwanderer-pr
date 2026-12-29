@@ -75,6 +75,18 @@ public class WeaponEvents {
     private static final String TAG_LAST_HIT = "swampwanderer_last_hit";
     private static final DustParticleOptions ROSE_DUST = new DustParticleOptions(new Vector3f(0.56f, 0.26f, 0.35f), 1.0f);
     private static final DustParticleOptions AMBER_DUST = new DustParticleOptions(new Vector3f(0.64f, 0.48f, 0.19f), 1.0f);
+    private static final java.util.Set<java.util.UUID> ACTIVE_ARMOR_SHRED_ENTITIES =
+        java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static void markArmorShredded(java.util.UUID entityId) {
+        if (entityId != null) {
+            ACTIVE_ARMOR_SHRED_ENTITIES.add(entityId);
+        }
+    }
+
+    public static void clearAllRuntimeState() {
+        ACTIVE_ARMOR_SHRED_ENTITIES.clear();
+    }
 
     private static boolean holdingFangs(Player player) {
         return player.getMainHandItem().getItem() instanceof TwinBogIronFangsItem;
@@ -109,7 +121,10 @@ public class WeaponEvents {
         if (player.level().isClientSide) {
             return;
         }
-        WeaponEvents.sanitizeOffhandCopies(player, false);
+        if ((player.tickCount % 10 == 0)
+                || player.getOffhandItem().getItem() instanceof TwinBogIronFangsOffhandItem) {
+            WeaponEvents.sanitizeOffhandCopies(player, false);
+        }
         if ((stacks = (data = player.getPersistentData()).getInt(TAG_COMBO_STACKS)) > 0) {
             long lastHit = data.getLong(TAG_LAST_HIT);
             if (player.level().getGameTime() - lastHit > SwampBalance.COMBO_WINDOW_TICKS) {
@@ -153,26 +168,32 @@ public class WeaponEvents {
 
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Post event) {
-        LivingEntity entity;
-        block7: {
-            block6: {
-                Entity entity2 = event.getEntity();
-                if (!(entity2 instanceof LivingEntity)) break block6;
-                entity = (LivingEntity)entity2;
-                if (!entity.level().isClientSide) break block7;
-            }
+        if (ACTIVE_ARMOR_SHRED_ENTITIES.isEmpty()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof LivingEntity entity) || entity.level().isClientSide) {
+            return;
+        }
+        if (!ACTIVE_ARMOR_SHRED_ENTITIES.contains(entity.getUUID())) {
+            return;
+        }
+        if (!entity.isAlive()) {
+            ACTIVE_ARMOR_SHRED_ENTITIES.remove(entity.getUUID());
             return;
         }
         CompoundTag data = entity.getPersistentData();
-        if (data.contains("swampwanderer_armor_shred_expiry")) {
-            long expiry = data.getLong("swampwanderer_armor_shred_expiry");
-            if (entity.level().getGameTime() >= expiry) {
-                AttributeInstance armor = entity.getAttribute(Attributes.ARMOR);
-                if (armor != null) {
-                    armor.removeModifier(TwinBogIronFangsItem.ARMOR_SHRED_ID);
-                }
-                data.remove("swampwanderer_armor_shred_expiry");
+        if (!data.contains("swampwanderer_armor_shred_expiry")) {
+            ACTIVE_ARMOR_SHRED_ENTITIES.remove(entity.getUUID());
+            return;
+        }
+        long expiry = data.getLong("swampwanderer_armor_shred_expiry");
+        if (entity.level().getGameTime() >= expiry) {
+            AttributeInstance armor = entity.getAttribute(Attributes.ARMOR);
+            if (armor != null) {
+                armor.removeModifier(TwinBogIronFangsItem.ARMOR_SHRED_ID);
             }
+            data.remove("swampwanderer_armor_shred_expiry");
+            ACTIVE_ARMOR_SHRED_ENTITIES.remove(entity.getUUID());
         }
     }
 
@@ -206,7 +227,7 @@ public class WeaponEvents {
         data.putInt(TAG_COMBO_STACKS, stacks);
         data.putLong(TAG_LAST_HIT, now);
         float multiplier = 1.0f + SwampBalance.COMBO_BONUS_PER_STACK * (float)stacks;
-        event.setNewDamage(event.getOriginalDamage() * multiplier);
+        event.setNewDamage(event.getNewDamage() * multiplier);
         Level level = player.level();
         if (level instanceof ServerLevel) {
             ServerLevel serverLevel = (ServerLevel)level;

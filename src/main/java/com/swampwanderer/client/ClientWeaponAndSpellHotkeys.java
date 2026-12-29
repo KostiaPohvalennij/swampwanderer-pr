@@ -42,7 +42,7 @@ final class ClientWeaponAndSpellHotkeys {
 
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
+        if (mc.player == null || mc.level == null) {
             return;
         }
         while (InventoryTabsHandler.OPEN_PROGRESSION_KEY.consumeClick()) {
@@ -75,12 +75,16 @@ final class ClientWeaponAndSpellHotkeys {
             VineFangProjectileEntity.clientSteerZ = 0.0f;
             VineFangProjectileEntity.clientSteerX = 0.0f;
         }
-        CLIENT_VINE_FANG_HIDDEN_MASK.clear();
-        for (VineFangProjectileEntity p : mc.level.getEntitiesOfClass(
-                VineFangProjectileEntity.class, mc.player.getBoundingBox().inflate(56.0))) {
-            int oid = p.getOwnerId();
-            byte bit = (byte) (p.isLeftHand() ? 2 : 1);
-            CLIENT_VINE_FANG_HIDDEN_MASK.put(oid, (byte) (CLIENT_VINE_FANG_HIDDEN_MASK.getOrDefault(oid, (byte) 0) | bit));
+        boolean holdingFangs = mc.player.getMainHandItem().getItem() instanceof TwinBogIronFangsItem
+            || mc.player.getOffhandItem().getItem() instanceof TwinBogIronFangsOffhandItem;
+        if (holdingFangs || !CLIENT_VINE_FANG_HIDDEN_MASK.isEmpty() || mc.player.tickCount % 10 == 0) {
+            CLIENT_VINE_FANG_HIDDEN_MASK.clear();
+            for (VineFangProjectileEntity p : mc.level.getEntitiesOfClass(
+                    VineFangProjectileEntity.class, mc.player.getBoundingBox().inflate(56.0))) {
+                int oid = p.getOwnerId();
+                byte bit = (byte) (p.isLeftHand() ? 2 : 1);
+                CLIENT_VINE_FANG_HIDDEN_MASK.put(oid, (byte) (CLIENT_VINE_FANG_HIDDEN_MASK.getOrDefault(oid, (byte) 0) | bit));
+            }
         }
         if (mc.screen == null && mc.options.keyAttack.isDown()
                 && (getClientVineFangHiddenMask(mc.player.getId()) & 3) != 0) {

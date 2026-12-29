@@ -36,7 +36,7 @@ config="swampwanderer.mixins.json"
 
 [[dependencies.swampwanderer]]
     modId="epicfight"
-    type="optional"
+    type="required"
     versionRange="[21.17,22)"
     ordering="AFTER"
     side="BOTH"
@@ -49,14 +49,14 @@ config="swampwanderer.mixins.json"
 
 [[dependencies.swampwanderer]]
     modId="irons_spellbooks"
-    type="optional"
+    type="required"
     versionRange="[0,)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.swampwanderer]]
     modId="wom"
-    type="optional"
+    type="required"
     versionRange="[2.0,)"
     ordering="AFTER"
     side="BOTH"

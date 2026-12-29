@@ -46,6 +46,22 @@ public final class WeaponAbilitySystem {
 
     private WeaponAbilitySystem() {}
 
+    public static void clearAllRuntimeState() {
+        PLAYER_ABILITY_STACK.clear();
+        CLASS_PROC_DEPTH.clear();
+        LAST_CLASS_DMG_MULT.clear();
+        LAST_CLASS_DMG_TICK.clear();
+    }
+
+    public static boolean isSpellDamageSource(DamageSource source) {
+        return source != null && (
+            source.getClass().getName().endsWith("SpellDamageSource")
+                || source.typeHolder().unwrapKey()
+                    .map(k -> "irons_spellbooks".equals(k.location().getNamespace()))
+                    .orElse(false)
+        );
+    }
+
     // ── Execution context ──
 
     public static void run(Player player, String abilityId, Runnable action) {
@@ -244,10 +260,8 @@ public final class WeaponAbilitySystem {
         }
         UUID id = player.getUUID();
         long now = player.level().getGameTime();
-        Long prevTick = LAST_CLASS_DMG_TICK.get(id);
-        float prevMult = (prevTick != null && prevTick == now) ? LAST_CLASS_DMG_MULT.getOrDefault(id, 1.0f) : 1.0f;
         LAST_CLASS_DMG_TICK.put(id, now);
-        LAST_CLASS_DMG_MULT.put(id, prevMult * mult);
+        LAST_CLASS_DMG_MULT.put(id, mult);
     }
 
     public static float consumeClassDamageMultiplier(ServerPlayer player) {

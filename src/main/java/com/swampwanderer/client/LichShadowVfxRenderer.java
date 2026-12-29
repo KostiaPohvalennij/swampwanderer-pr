@@ -112,6 +112,21 @@ public final class LichShadowVfxRenderer {
         return clientBackstabLocked;
     }
 
+    public static void resetClientState() {
+        STEP_TRAILS.clear();
+        SHOT_BEAMS.clear();
+        BLACKHOLE_RIFTS.clear();
+        GROUND_TRAILS.clear();
+        LAST_SHADOW_POS.clear();
+        clientAmmo = 6;
+        clientReloadProgress = 0.0f;
+        clientChargeProgress = 0.0f;
+        clientBackstabCd = 0;
+        clientBackstabMaxCd = 60;
+        clientBackstabLocked = false;
+        aimZoomFactor = 0.0f;
+    }
+
     public static void addShotBeam(boolean charged, double startX, double startY, double startZ, double endX, double endY, double endZ) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
@@ -205,6 +220,8 @@ public final class LichShadowVfxRenderer {
         ClientLevel level = mc.level;
         if (level == null) {
             STEP_TRAILS.clear();
+            SHOT_BEAMS.clear();
+            BLACKHOLE_RIFTS.clear();
             GROUND_TRAILS.clear();
             LAST_SHADOW_POS.clear();
             return;
@@ -378,6 +395,8 @@ public final class LichShadowVfxRenderer {
 
         if (any) {
             BufferUploader.drawWithShader(buf.buildOrThrow());
+        } else {
+            buf.build();
         }
     }
 
@@ -418,6 +437,8 @@ public final class LichShadowVfxRenderer {
 
         if (any) {
             BufferUploader.drawWithShader(buf.buildOrThrow());
+        } else {
+            buf.build();
         }
     }
 
@@ -482,6 +503,8 @@ public final class LichShadowVfxRenderer {
         }
         if (anyNormal) {
             BufferUploader.drawWithShader(normalBuf.buildOrThrow());
+        } else {
+            normalBuf.build();
         }
 
         // Charged Red Eldritch Blast dual-layer beams

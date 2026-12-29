@@ -1,7 +1,6 @@
-package com.swampwanderer.compat;
+package com.swampwanderer.client;
 
 import com.swampwanderer.SwampWandererMod;
-import com.swampwanderer.client.InventoryTabsHandler;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;

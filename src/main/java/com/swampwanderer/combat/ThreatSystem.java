@@ -36,6 +36,10 @@ public final class ThreatSystem {
 
     private ThreatSystem() {}
 
+    public static void clearAllRuntimeState() {
+        THREAT.clear();
+    }
+
     @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
         CombatCoreConfig ccfg = CombatCoreConfig.get();

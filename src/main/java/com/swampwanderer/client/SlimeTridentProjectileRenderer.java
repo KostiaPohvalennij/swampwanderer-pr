@@ -97,18 +97,14 @@ public class SlimeTridentProjectileRenderer extends EntityRenderer<SlimeTridentP
             Vec3 buttLocal = prongDir.scale(-0.85);
             Vec3 handLocal = new Vec3(ox - ex, oy - ey, oz - ez);
 
-            renderSlimeTether(poseStack, handLocal, buttLocal);
+            renderSlimeTether(poseStack, buffer, handLocal, buttLocal, packedLight);
         }
     }
 
-    private static void renderSlimeTether(PoseStack poseStack, Vec3 from, Vec3 to) {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+    private static void renderSlimeTether(PoseStack poseStack, MultiBufferSource buffer, Vec3 from, Vec3 to, int packedLight) {
+        var vc = buffer.getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucentEmissive(
+            ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png")
+        ));
         Matrix4f mat = poseStack.last().pose();
         int segs = 10;
         double hw = 0.055;
@@ -124,24 +120,24 @@ public class SlimeTridentProjectileRenderer extends EntityRenderer<SlimeTridentP
         for (int i = 0; i < segs; i++) {
             double t0 = i / (double) segs;
             double t1 = (i + 1) / (double) segs;
-            // Subtle organic sag in the slime strand
             double sag0 = Math.sin(t0 * Math.PI) * -0.18;
             double sag1 = Math.sin(t1 * Math.PI) * -0.18;
             Vec3 a = from.lerp(to, t0).add(0.0, sag0, 0.0);
             Vec3 b = from.lerp(to, t1).add(0.0, sag1, 0.0);
-            emitRibbon(buf, mat, a, b, side.scale(hw), 62, 182, 235, 200);
-            emitRibbon(buf, mat, a, b, up.scale(hw), 90, 210, 255, 165);
+            emitRibbon(vc, mat, a, b, side.scale(hw), 62, 182, 235, 200, packedLight);
+            emitRibbon(vc, mat, a, b, up.scale(hw), 90, 210, 255, 165, packedLight);
         }
-        BufferUploader.drawWithShader(buf.buildOrThrow());
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
     }
 
-    private static void emitRibbon(BufferBuilder buf, Matrix4f mat, Vec3 a, Vec3 b, Vec3 o, int r, int g, int bl, int al) {
-        buf.addVertex(mat, (float) (a.x - o.x), (float) (a.y - o.y), (float) (a.z - o.z)).setColor(r, g, bl, al);
-        buf.addVertex(mat, (float) (a.x + o.x), (float) (a.y + o.y), (float) (a.z + o.z)).setColor(r, g, bl, al);
-        buf.addVertex(mat, (float) (b.x + o.x), (float) (b.y + o.y), (float) (b.z + o.z)).setColor(r, g, bl, al);
-        buf.addVertex(mat, (float) (b.x - o.x), (float) (b.y - o.y), (float) (b.z - o.z)).setColor(r, g, bl, al);
+    private static void emitRibbon(com.mojang.blaze3d.vertex.VertexConsumer vc, Matrix4f mat, Vec3 a, Vec3 b, Vec3 o, int r, int g, int bl, int al, int light) {
+        vc.addVertex(mat, (float) (a.x - o.x), (float) (a.y - o.y), (float) (a.z - o.z))
+            .setColor(r, g, bl, al).setUv(0.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
+        vc.addVertex(mat, (float) (a.x + o.x), (float) (a.y + o.y), (float) (a.z + o.z))
+            .setColor(r, g, bl, al).setUv(1.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
+        vc.addVertex(mat, (float) (b.x + o.x), (float) (b.y + o.y), (float) (b.z + o.z))
+            .setColor(r, g, bl, al).setUv(1.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
+        vc.addVertex(mat, (float) (b.x - o.x), (float) (b.y - o.y), (float) (b.z - o.z))
+            .setColor(r, g, bl, al).setUv(0.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
     }
 
     @Override

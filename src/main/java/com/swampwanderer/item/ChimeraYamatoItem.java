@@ -93,7 +93,6 @@ public class ChimeraYamatoItem extends SwordItem {
     @Override
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
         return super.supportsEnchantment(stack, enchantment)
-            || enchantment.is(EnchantmentTags.IN_ENCHANTING_TABLE)
             || enchantment.is(Enchantments.SHARPNESS)
             || enchantment.is(Enchantments.SMITE)
             || enchantment.is(Enchantments.BANE_OF_ARTHROPODS)
@@ -134,31 +133,6 @@ public class ChimeraYamatoItem extends SwordItem {
             );
         }
         return super.hurtEnemy(stack, target, attacker);
-    }
-
-    @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
-        if (isSelected && level.isClientSide && entity instanceof LivingEntity holder && (holder.tickCount % 3 == 0)) {
-            if (net.neoforged.fml.ModList.get().isLoaded("epicfight") && ClientSheathCheck.isSheathed(holder)) {
-                return;
-            }
-            int charges = ClientSheathCheck.getCharges();
-            if (charges <= 0) {
-                return;
-            }
-            // No vanilla ELECTRIC_SPARK star particles — charged blade uses crisp lightning arcs & model texture.
-        }
-    }
-
-    // Isolated so dedicated servers never load client renderer / Epic Fight classes.
-    private static final class ClientSheathCheck {
-        private static boolean isSheathed(LivingEntity holder) {
-            return com.swampwanderer.client.RenderChimeraYamato.isLivingSheathed(holder);
-        }
-
-        private static int getCharges() {
-            return com.swampwanderer.client.ChimeraYamatoClientHandler.getClientCharges();
-        }
     }
 
     @Override

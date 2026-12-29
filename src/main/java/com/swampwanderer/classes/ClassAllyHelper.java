@@ -11,6 +11,8 @@ import net.minecraft.world.entity.player.Player;
  * Server-safe ally detection supporting vanilla teams, tamed pets, and optional FTB Teams via reflection.
  */
 public final class ClassAllyHelper {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(ClassAllyHelper.class);
+    private static final java.util.Set<String> LOGGED_ERRORS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static boolean ftbChecked = false;
     private static Method ftbApiMethod = null;
     private static Method ftbManagerMethod = null;
@@ -62,7 +64,14 @@ public final class ClassAllyHelper {
                 ftbManagerMethod = api.getClass().getMethod("getManager");
                 Object manager = ftbManagerMethod.invoke(api);
                 ftbSameTeamMethod = manager.getClass().getMethod("arePlayersInSameTeam", UUID.class, UUID.class);
-            } catch (Throwable ignored) {
+            } catch (ClassNotFoundException e) {
+                ftbApiMethod = null;
+                ftbManagerMethod = null;
+                ftbSameTeamMethod = null;
+            } catch (Throwable t) {
+                if (LOGGED_ERRORS.add("ftbInit")) {
+                    LOGGER.warn("[ClassAllyHelper] Failed to bind FTB Teams reflection API", t);
+                }
                 ftbApiMethod = null;
                 ftbManagerMethod = null;
                 ftbSameTeamMethod = null;
@@ -76,7 +85,10 @@ public final class ClassAllyHelper {
             Object manager = ftbManagerMethod.invoke(api);
             Object result = ftbSameTeamMethod.invoke(manager, a, b);
             return Boolean.TRUE.equals(result);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (LOGGED_ERRORS.add("ftbQuery")) {
+                LOGGER.warn("[ClassAllyHelper] Failed to query FTB Teams membership", t);
+            }
             return false;
         }
     }

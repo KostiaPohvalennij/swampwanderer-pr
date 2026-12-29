@@ -68,25 +68,31 @@ public class JudgementCutRenderer extends EntityRenderer<JudgementCutEntity> {
             return;
         }
 
-        VertexConsumer vcMain = buffer.getBuffer(RenderType.entityTranslucentEmissive(TEX_SLASH));
-        VertexConsumer vcLarge = buffer.getBuffer(RenderType.entityTranslucentEmissive(TEX_LARGE));
-
         poseStack.pushPose();
-        for (int i = 0; i < PLANE_ANGLES.length; i++) {
-            float[] ang = PLANE_ANGLES[i];
-            float spin = age * (28.0f + i * 9.0f) * (i % 2 == 0 ? 1.0f : -1.0f);
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.YP.rotationDegrees(ang[1] + spin));
-            poseStack.mulPose(Axis.XP.rotationDegrees(ang[0] + spin * 0.35f));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(ang[2] + spin * 0.5f));
-            boolean bright = (i % 2 == 0);
-            VertexConsumer vc = bright ? vcMain : vcLarge;
-            int r = bright ? 210 : 75;
-            int g = bright ? 245 : 195;
-            int b = 255;
-            float half = radius * (bright ? 1.0f : 0.90f);
-            drawPlane(poseStack, vc, half, r, g, b, a);
-            poseStack.popPose();
+        // Two sequential passes so non-fixed BufferSource never interleaves/closes an active VertexConsumer
+        for (int pass = 0; pass < 2; pass++) {
+            boolean brightPass = (pass == 0);
+            VertexConsumer vc = buffer.getBuffer(
+                RenderType.entityTranslucentEmissive(brightPass ? TEX_SLASH : TEX_LARGE)
+            );
+            for (int i = 0; i < PLANE_ANGLES.length; i++) {
+                boolean bright = (i % 2 == 0);
+                if (bright != brightPass) {
+                    continue;
+                }
+                float[] ang = PLANE_ANGLES[i];
+                float spin = age * (28.0f + i * 9.0f) * (bright ? 1.0f : -1.0f);
+                poseStack.pushPose();
+                poseStack.mulPose(Axis.YP.rotationDegrees(ang[1] + spin));
+                poseStack.mulPose(Axis.XP.rotationDegrees(ang[0] + spin * 0.35f));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(ang[2] + spin * 0.5f));
+                int r = bright ? 210 : 75;
+                int g = bright ? 245 : 195;
+                int b = 255;
+                float half = radius * (bright ? 1.0f : 0.90f);
+                drawPlane(poseStack, vc, half, r, g, b, a);
+                poseStack.popPose();
+            }
         }
         poseStack.popPose();
     }

@@ -1,12 +1,12 @@
-package com.swampwanderer.classes;
+package com.swampwanderer.client;
 
 import com.swampwanderer.SwampWandererMod;
-import com.swampwanderer.client.ProgressionClientState;
+import com.swampwanderer.classes.ClassConfigManager;
+import com.swampwanderer.classes.ClassStatCalculator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -65,6 +65,8 @@ public final class ClassClientSoundHandler {
             baseVol = sound.getVolume();
             basePitch = sound.getPitch();
         } catch (Throwable ignored) {
+            baseVol = 1.0f;
+            basePitch = 1.0f;
         }
         if (!Float.isFinite(baseVol) || baseVol <= 0.01f) {
             baseVol = 1.0f;

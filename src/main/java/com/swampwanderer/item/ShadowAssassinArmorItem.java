@@ -188,7 +188,7 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
         net.minecraft.world.entity.player.Player localPlayer = net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
             ? ClientPlayerBridge.getLocalPlayer() : null;
         int activeTier = localPlayer != null ? getEquippedSetTier(localPlayer) : 0;
-        boolean setActive = activeTier > 0;
+        boolean setActive = activeTier >= tier;
         int dodgePct = tier == 1 ? 10 : (tier == 2 ? 15 : 20);
         int critPct = tier == 1 ? 5 : (tier == 2 ? 10 : 15);
         tooltip.add(
@@ -222,8 +222,10 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
         controllers.add(new AnimationController<>(this, "idle", 0, this::predicate));
     }
 
+    private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
+
     private PlayState predicate(AnimationState<ShadowAssassinArmorItem> state) {
-        state.getController().setAnimation(RawAnimation.begin().thenLoop("idle"));
+        state.getController().setAnimation(IDLE_ANIM);
         return PlayState.CONTINUE;
     }
 

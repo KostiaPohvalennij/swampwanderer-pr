@@ -51,7 +51,7 @@ final class EfCombatHooks {
     private EfCombatHooks() {}
 
     @SuppressWarnings("unchecked")
-    private static void ensureUnarmedGuardRegistered() {
+    private static synchronized void ensureUnarmedGuardRegistered() {
         if (unarmedGuardRegistered) {
             return;
         }
@@ -100,6 +100,15 @@ final class EfCombatHooks {
                         }
                     }
                 });
+        }
+
+        static boolean isClientControlsLocked() {
+            return com.swampwanderer.client.BloodsandBastionClientHandler.isLocalPlayerControlsLocked()
+                || com.swampwanderer.client.GrabClientHandler.isLocalPlayerGrabbed();
+        }
+
+        static boolean shouldUseClientEnderstep() {
+            return com.swampwanderer.client.ProgressionClientState.shouldUseEnderstepDodge();
         }
     }
 
@@ -187,7 +196,8 @@ final class EfCombatHooks {
 
     private static boolean isBloodsandControlsLocked(Object entityObj) {
         if (entityObj instanceof ServerPlayer sp) {
-            return com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(sp)
+            return com.swampwanderer.combat.CoopDownedSystem.isDowned(sp.getUUID())
+                || com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(sp)
                 || com.swampwanderer.combat.GrabCombatSystem.isGrabbed(sp)
                 || sp.hasEffect(com.swampwanderer.SwampWandererMod.ROOT_STUN)
                 || com.swampwanderer.combat.PostureCombatSystem.isStaggered(sp);
@@ -195,8 +205,7 @@ final class EfCombatHooks {
         if (entityObj instanceof Player p
                 && p.level().isClientSide
                 && FMLEnvironment.dist.isClient()) {
-            return com.swampwanderer.client.BloodsandBastionClientHandler.isLocalPlayerControlsLocked()
-                || com.swampwanderer.client.GrabClientHandler.isLocalPlayerGrabbed()
+            return ClientUnarmedGuard.isClientControlsLocked()
                 || p.hasEffect(com.swampwanderer.SwampWandererMod.ROOT_STUN);
         }
         return false;
@@ -275,7 +284,7 @@ final class EfCombatHooks {
                     }
                 } else if (event.getEntityPatch().getOriginal().level().isClientSide
                         && FMLEnvironment.dist.isClient()) {
-                    useEnderstep = com.swampwanderer.client.ProgressionClientState.shouldUseEnderstepDodge();
+                    useEnderstep = ClientUnarmedGuard.shouldUseClientEnderstep();
                     if (useEnderstep && IronsSpellbooksCompat.getClientMana() < EfDodgeAndStep.ENDERSTEP_MANA_COST) {
                         event.cancel();
                         return;

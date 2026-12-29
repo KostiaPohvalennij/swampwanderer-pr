@@ -39,22 +39,30 @@ final class HudBarsAndIndicatorsRenderer {
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/gui/hud_crit.png");
     private static final ResourceLocation HUD_CRIT_BACKSTAB_ICON =
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/gui/hud_crit_backstab.png");
+    private static final ResourceLocation ROOT_SPELL_ID =
+        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "root");
+    private static final ResourceLocation ROOT_ABILITY_TEX =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/gui/weapon_ability_root.png");
 
     private static boolean manaBarDrawnThisFrame = false;
     private static boolean chatPoseShifted = false;
     private static long lastCritGameTime = -100L;
     private static boolean lastCritBackstab = false;
-    @SuppressWarnings("unused")
-    private static float lastCritMultiplier = 2.0f;
 
     private HudBarsAndIndicatorsRenderer() {}
+
+    static void resetClientState() {
+        manaBarDrawnThisFrame = false;
+        chatPoseShifted = false;
+        lastCritGameTime = -100L;
+        lastCritBackstab = false;
+    }
 
     static void notifyCritHit(boolean backstab, float multiplier) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
             lastCritGameTime = mc.level.getGameTime();
             lastCritBackstab = backstab;
-            lastCritMultiplier = multiplier;
         }
     }
 
@@ -127,6 +135,19 @@ final class HudBarsAndIndicatorsRenderer {
 
     static void onRenderGuiPre(RenderGuiEvent.Pre event) {
         manaBarDrawnThisFrame = false;
+        chatPoseShifted = false;
+    }
+
+    static void onRenderChatLayerPre(RenderGuiLayerEvent.Pre event) {
+        if (!event.getName().equals(VanillaGuiLayers.CHAT)) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && !mc.options.hideGui && shouldShowBottomLeftHud(mc) && !chatPoseShifted) {
+            event.getGuiGraphics().pose().pushPose();
+            event.getGuiGraphics().pose().translate(0.0f, -24.0f, 0.0f);
+            chatPoseShifted = true;
+        }
     }
 
     static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
@@ -137,11 +158,6 @@ final class HudBarsAndIndicatorsRenderer {
         ResourceLocation layer = event.getName();
 
         if (layer.equals(VanillaGuiLayers.CHAT)) {
-            if (shouldShowBottomLeftHud(mc) && !chatPoseShifted) {
-                event.getGuiGraphics().pose().pushPose();
-                event.getGuiGraphics().pose().translate(0.0f, -24.0f, 0.0f);
-                chatPoseShifted = true;
-            }
             return;
         }
 
@@ -295,12 +311,10 @@ final class HudBarsAndIndicatorsRenderer {
 
         if (holdingFangs) {
             int wx = anyEquipped ? (sx + boxSize + 6) : sx;
-            ResourceLocation rootId = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "root");
-            ResourceLocation rootTex = ResourceLocation.fromNamespaceAndPath("swampwanderer", "textures/gui/weapon_ability_root.png");
             ProgressionUi.drawBoxFrame(g, wx, sy, boxSize, boxSize);
             ProgressionUi.drawRecessedSlot(g, wx + 3, sy + 3, boxSize - 6, InventoryThemeConfig.border());
-            g.blit(rootTex, wx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 32, 32, 32, 32);
-            float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(rootId);
+            g.blit(ROOT_ABILITY_TEX, wx + 5, sy + 5, 26, 26, 0.0f, 0.0f, 32, 32, 32, 32);
+            float cdPct = IronsSpellbooksCompat.getClientCooldownPercent(ROOT_SPELL_ID);
             if (cdPct > 0.001f) {
                 drawClockwiseCooldownSweep(g, wx + 4, sy + 4, boxSize - 8, 1.0f - Math.min(1.0f, cdPct));
             }
@@ -309,7 +323,7 @@ final class HudBarsAndIndicatorsRenderer {
             g.drawString(mc.font, keyLbl, wx + boxSize - kw - 3, sy + boxSize - 10, InventoryThemeConfig.textBright(), true);
         }
 
-        if (holdingHiveCrook) {
+        if (holdingHiveCrook && !IronsSpellbooksCompat.HIVE_CROOK_SPELLS.isEmpty()) {
             int hx = sx + (anyEquipped ? (boxSize + 6) : 0) + (holdingFangs ? (boxSize + 6) : 0);
             int idx = Math.max(0, Math.min(IronsSpellbooksCompat.HIVE_CROOK_SPELLS.size() - 1, InventoryTabsHandler.getSelectedHiveCrookSpell()));
             ResourceLocation spellId = IronsSpellbooksCompat.HIVE_CROOK_SPELLS.get(idx);

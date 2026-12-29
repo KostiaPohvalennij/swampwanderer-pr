@@ -103,6 +103,22 @@ public final class CombatFeelClientHandler {
         berserkProgress = payload.progress();
     }
 
+    public static void resetClientState() {
+        shakeTrauma = 0.0f;
+        hitstopTicks = 0;
+        flashAlpha = 0.0f;
+        flashKind = 0;
+        postureEntityId = -1;
+        postureValue = 0.0f;
+        postureMax = 100.0f;
+        postureStaggered = false;
+        postureGuardBroken = false;
+        lastPostureUpdateMs = 0L;
+        berserkKeyWasDown = false;
+        berserkCharging = false;
+        berserkProgress = 0.0f;
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();

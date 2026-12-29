@@ -92,24 +92,7 @@ implements GeoItem {
     }
 
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (!target.level().isClientSide) {
-            AttributeInstance armorAttr = target.getAttribute(Attributes.ARMOR);
-            if (armorAttr != null) {
-                armorAttr.removeModifier(TwinBogIronFangsItem.ARMOR_SHRED_ID);
-                armorAttr.addTransientModifier(new AttributeModifier(TwinBogIronFangsItem.ARMOR_SHRED_ID, -0.1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-                target.getPersistentData().putLong("swampwanderer_armor_shred_expiry", target.level().getGameTime() + 60L);
-            }
-            float armorBypassBonus = Math.max(0.5f, (float)target.getArmorValue() * 0.1f);
-            if (attacker instanceof net.minecraft.world.entity.player.Player p) {
-                com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
-                    p, target, "twin_bog_iron_fangs:armor_bypass",
-                    target.damageSources().indirectMagic(p, p), armorBypassBonus
-                );
-            } else {
-                target.hurt(target.damageSources().indirectMagic(attacker, attacker), armorBypassBonus);
-            }
-            target.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
-        }
+        TwinBogIronFangsItem.applyArmorShredHit(target, attacker);
         return super.hurtEnemy(stack, target, attacker);
     }
 

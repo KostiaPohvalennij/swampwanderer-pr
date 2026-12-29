@@ -1,10 +1,16 @@
 package com.swampwanderer.item;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.compat.IronsSpellbooksCompat;
 import io.redspace.ironsspellbooks.entity.armor.GenericCustomArmorRenderer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -32,7 +38,10 @@ import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.GeoRenderer;
+import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
@@ -41,15 +50,21 @@ import java.util.function.Consumer;
 
 /**
  * Late-game Assassin armor set ("Покрови Скверни", Tier I & Tier II [Awakened]).
- * Both tiers share a single 3D Geo model without duplicating geometry.
+ * Uses dedicated native 128x128 GeckoLib models and emissive glow layers.
  */
 public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
-    private static final ResourceLocation SHARED_GEO =
-        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/shadowwalker_fixed.geo.json");
+    private static final ResourceLocation GEO_T1 =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/blight_shroud_t1.geo.json");
+    private static final ResourceLocation GEO_T2 =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/blight_shroud_t2.geo.json");
     private static final ResourceLocation TEX_T1 =
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/blight_shroud_t1.png");
     private static final ResourceLocation TEX_T2 =
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/blight_shroud_t2.png");
+    private static final ResourceLocation TEX_T1_E =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/blight_shroud_t1_e.png");
+    private static final ResourceLocation TEX_T2_E =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/blight_shroud_t2_e.png");
     private static final ResourceLocation SHARED_ANIM =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "animations/wizard_armor_animation.json");
     private static final ResourceLocation WATER_EFFICIENCY_MOD_ID =
@@ -287,10 +302,45 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
             ) {
                 if (this.renderer == null) {
                     this.renderer = new GenericCustomArmorRenderer<>(new SharedBlightShroudGeoModel(BlightShroudArmorItem.this.tier));
+                    this.renderer.addRenderLayer(new EmissiveGlowLayer(this.renderer));
                 }
                 return this.renderer;
             }
         });
+    }
+
+    private static final class EmissiveGlowLayer extends GeoRenderLayer<BlightShroudArmorItem> {
+        private EmissiveGlowLayer(GeoRenderer<BlightShroudArmorItem> renderer) {
+            super(renderer);
+        }
+
+        @Override
+        public void render(
+            PoseStack poseStack,
+            BlightShroudArmorItem animatable,
+            BakedGeoModel bakedModel,
+            RenderType renderType,
+            MultiBufferSource bufferSource,
+            VertexConsumer buffer,
+            float partialTick,
+            int packedLight,
+            int packedOverlay
+        ) {
+            ResourceLocation em = animatable.getTier() == 2 ? TEX_T2_E : TEX_T1_E;
+            RenderType glowType = RenderType.eyes(em);
+            getRenderer().reRender(
+                bakedModel,
+                poseStack,
+                bufferSource,
+                animatable,
+                glowType,
+                bufferSource.getBuffer(glowType),
+                partialTick,
+                LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY,
+                0xFFFFFFFF
+            );
+        }
     }
 
     @Override
@@ -298,8 +348,10 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
         controllers.add(new AnimationController<>(this, "idle", 0, this::predicate));
     }
 
+    private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
+
     private PlayState predicate(AnimationState<BlightShroudArmorItem> state) {
-        state.getController().setAnimation(RawAnimation.begin().thenLoop("idle"));
+        state.getController().setAnimation(IDLE_ANIM);
         return PlayState.CONTINUE;
     }
 
@@ -315,15 +367,17 @@ public class BlightShroudArmorItem extends ArmorItem implements GeoItem {
     }
 
     private static final class SharedBlightShroudGeoModel extends GeoModel<BlightShroudArmorItem> {
+        private final ResourceLocation geoModel;
         private final ResourceLocation texture;
 
         private SharedBlightShroudGeoModel(int tier) {
+            this.geoModel = tier == 2 ? GEO_T2 : GEO_T1;
             this.texture = tier == 2 ? TEX_T2 : TEX_T1;
         }
 
         @Override
         public ResourceLocation getModelResource(BlightShroudArmorItem animatable) {
-            return SHARED_GEO;
+            return this.geoModel;
         }
 
         @Override

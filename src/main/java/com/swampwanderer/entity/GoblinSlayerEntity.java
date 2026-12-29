@@ -154,8 +154,17 @@ public class GoblinSlayerEntity extends Monster {
     }
 
     @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("SwShieldTicks", this.shieldTicks);
+        tag.putFloat("SwShieldGranted", this.shieldGranted);
+    }
+
+    @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        this.shieldTicks = Math.max(0, tag.getInt("SwShieldTicks"));
+        this.shieldGranted = Math.max(0.0f, tag.getFloat("SwShieldGranted"));
         if (this.hasCustomName()) {
             this.bossEvent.setName(this.getDisplayName());
         }
@@ -238,7 +247,9 @@ public class GoblinSlayerEntity extends Monster {
         double radius = 5.0;
         AABB box = this.getBoundingBox().inflate(radius, 2.0, radius);
         for (LivingEntity other : sl.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e != this && e.isAlive() && !(e instanceof GoblinSlayerEntity))) {
+                e -> e != this && e.isAlive() && !(e instanceof GoblinSlayerEntity)
+                    && !(e instanceof Player p && (p.isCreative() || p.isSpectator()
+                        || com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID()))))) {
             if (other.distanceToSqr(this) > radius * radius) {
                 continue;
             }

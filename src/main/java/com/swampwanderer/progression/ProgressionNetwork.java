@@ -25,6 +25,10 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         ProgressionServerHandlers.clearPlayerRateLimits(playerId);
     }
 
+    public static void clearAllRateLimits() {
+        ProgressionServerHandlers.clearAllRateLimits();
+    }
+
     public static void sendCritFeedback(ServerPlayer player, boolean backstab, float multiplier) {
         if (player != null) {
             com.swampwanderer.combat.DummyDamageMeter.recordPlayerCrit(player);
@@ -48,7 +52,9 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         if (player.level().isClientSide) {
             return player.isCreative();
         }
-        return player.getServer() != null && player.getServer().isSingleplayer() && player.isCreative();
+        return player.getServer() != null
+            && player.getServer().isSingleplayerOwner(player.getGameProfile())
+            && player.isCreative();
     }
 
     public static void syncTo(ServerPlayer player) {
@@ -136,7 +142,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             UpgradePassivePayload.TYPE, UpgradePassivePayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
                     ProgressionServerHandlers.handleUpgradePassive(sp, payload.statId());
                 }
             })
@@ -144,7 +150,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             ActiveSkillActionPayload.TYPE, ActiveSkillActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
                     ProgressionServerHandlers.handleActiveSkillAction(sp, payload.skillId(), payload.action());
                 }
             })
@@ -169,7 +175,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             EquipBuiltInSpellPayload.TYPE, EquipBuiltInSpellPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
                     ProgressionServerHandlers.handleEquipBuiltInSpell(sp, payload.slot(), payload.spellId());
                 }
             })
@@ -177,7 +183,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             CastBuiltInSpellPayload.TYPE, CastBuiltInSpellPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     PlayerProgressionData pData = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION);
                     int maxSlots = pData.getUnlockedSpellSlotCount(ProgressionConfigManager.get());
                     if (payload.slot() >= 0 && payload.slot() < maxSlots) {
@@ -190,7 +196,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             ActivateQuenPayload.TYPE, ActivateQuenPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     ProgressionEvents.activateQuen(sp);
                 }
             })
@@ -198,7 +204,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             CastWeaponAbilityPayload.TYPE, CastWeaponAbilityPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     IronsSpellbooksCompat.castWeaponRootSpell(sp);
                 }
             })
@@ -206,7 +212,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             CastHiveCrookSpellPayload.TYPE, CastHiveCrookSpellPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     IronsSpellbooksCompat.castHiveCrookSpell(sp, payload.spellIndex());
                 }
             })
@@ -214,7 +220,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             DetachVineFangPayload.TYPE, DetachVineFangPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     ProgressionServerHandlers.handleDetachVineFang(sp);
                 }
             })
@@ -222,7 +228,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             SetDodgeStylePayload.TYPE, SetDodgeStylePayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
                     ProgressionServerHandlers.handleSetDodgeStyle(sp, payload.enderstep());
                 }
             })
@@ -254,7 +260,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             GodOfWarDodgePayload.TYPE, GodOfWarDodgePayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     EpicFightSkillBridge.executeGodOfWarDodge(sp, payload.isDoubleTap(), payload.args());
                 }
             })
@@ -270,7 +276,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             RevolverShootPayload.TYPE, RevolverShootPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     ProgressionServerHandlers.handleRevolverShoot(sp, payload.charged(), payload.yaw(), payload.pitch());
                 }
             })
@@ -278,7 +284,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             KatanaBackstabPayload.TYPE, KatanaBackstabPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     com.swampwanderer.compat.LichKatanaCombat.handleBackstabStrike(sp, payload.yaw(), payload.pitch());
                 }
             })
@@ -302,7 +308,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             UpgradeClassPerkPayload.TYPE, UpgradeClassPerkPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
                     ProgressionServerHandlers.handleUpgradeClassPerk(sp, payload.perkId());
                 }
             })
@@ -310,7 +316,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             ActivateClassSkillPayload.TYPE, ActivateClassSkillPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     com.swampwanderer.classes.ClassActiveSkillsHandler.handleActivate(sp, payload.slot());
                 }
             })
@@ -318,7 +324,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             SwitchClassSlotPayload.TYPE, SwitchClassSlotPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     ProgressionServerHandlers.handleSwitchClassSlot(sp, payload.slotType(), payload.targetId());
                 }
             })
@@ -326,7 +332,9 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             GrabActionPayload.TYPE, GrabActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp
+                        && (payload.action() == com.swampwanderer.combat.GrabCombatSystem.ACTION_RELEASE
+                            || ProgressionServerHandlers.canActInCombat(sp))) {
                     com.swampwanderer.combat.GrabCombatSystem.handleAction(sp, payload.action());
                 }
             })
@@ -346,7 +354,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             YamatoActionPayload.TYPE, YamatoActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
                     com.swampwanderer.combat.ChimeraYamatoCombat.handleAction(sp, payload.action());
                 }
             })
@@ -374,7 +382,11 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             BloodsandActionPayload.TYPE, BloodsandActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp
+                        && sp.isAlive()
+                        && !sp.isSpectator()
+                        && !ProgressionServerHandlers.isDownedBlocked(sp)
+                        && !com.swampwanderer.combat.GrabCombatSystem.isGrabbed(sp)) {
                     com.swampwanderer.combat.BloodsandBastionCombat.handleAction(sp, payload.action());
                 }
             })
@@ -416,7 +428,8 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             BerserkHeavyPayload.TYPE, BerserkHeavyPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp
+                        && (!payload.charging() || ProgressionServerHandlers.canActInCombat(sp))) {
                     com.swampwanderer.combat.BerserkHeavyAttackSystem.handleChargeInput(sp, payload.charging());
                 }
             })
@@ -432,7 +445,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             StaffWheelActionPayload.TYPE, StaffWheelActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
                     if (payload.spellId() != null && payload.spellId().length() > 128) {
                         return;
                     }
@@ -451,7 +464,8 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         registrar.playToServer(
             ReviveHoldPayload.TYPE, ReviveHoldPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp
+                        && (!payload.holding() || ProgressionServerHandlers.canActInCombat(sp))) {
                     com.swampwanderer.combat.CoopDownedSystem.handleReviveHoldInput(sp, payload.targetEntityId(), payload.holding());
                 }
             })

@@ -57,6 +57,13 @@ final class EfDodgeAndStep {
         LAST_LICH_STEP_COST.remove(playerId);
     }
 
+    static void clearAllState() {
+        LAST_DOUBLE_TAP_MS.clear();
+        LAST_ENDERSTEP_MANA_TICK.clear();
+        LAST_LICH_STEP_MS.clear();
+        LAST_LICH_STEP_COST.clear();
+    }
+
     static boolean isPlayingShadowStep(ServerPlayerPatch patch) {
         var animAccessor = patch.getServerAnimator().animationPlayer.getAnimation();
         if (animAccessor == null || animAccessor.registryName() == null) {
@@ -125,7 +132,11 @@ final class EfDodgeAndStep {
                 }
                 if (casted) {
                     player.getPersistentData().putLong("swampwanderer_last_dodge_tick", player.level().getGameTime());
-                    IronsSpellbooksCompat.consumeMana(player, ENDERSTEP_MANA_COST);
+                    Integer prevManaTick = LAST_ENDERSTEP_MANA_TICK.get(player.getUUID());
+                    if (prevManaTick == null || prevManaTick != player.tickCount) {
+                        IronsSpellbooksCompat.consumeMana(player, ENDERSTEP_MANA_COST);
+                        LAST_ENDERSTEP_MANA_TICK.put(player.getUUID(), player.tickCount);
+                    }
                     com.swampwanderer.classes.ClassDuelistHandler.onPlayerDodge(player);
                 }
                 return;
@@ -210,7 +221,7 @@ final class EfDodgeAndStep {
             return;
         }
         boolean cancelRequested = clientArgs != null && clientArgs.getBoolean("cancelShadowStep");
-        if (cancelRequested || isPlayingShadowStep(patch)) {
+        if (isPlayingShadowStep(patch)) {
             player.getPersistentData().putBoolean("swampwanderer_shadow_step_hold", false);
             player.getPersistentData().putBoolean("swampwanderer_shadow_step_nograv", false);
             player.setNoGravity(false);
@@ -226,6 +237,9 @@ final class EfDodgeAndStep {
             if (player.level() instanceof ServerLevel sl) {
                 spawnDenseShadowCloak(sl, player.getX(), player.getY() + 0.9, player.getZ(), 22, 0.55);
             }
+            return;
+        }
+        if (cancelRequested) {
             return;
         }
 
