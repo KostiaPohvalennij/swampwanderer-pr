@@ -32,25 +32,12 @@ PREVIEW_PATH = Path(
 
 C_TRANSPARENT = (0, 0, 0, 0)
 
-OPEN_CUFF_SETS = {
-    "gladiator",
-    "bloodsand_champion",
-    "crimson_paragon",
-    "apprentice_mage",
-    "cryomancer",
-    "pyromancer",
-    "electromancer",
-    "sanctuary_healer",
-    "frostweaver",
-    "glacial_paragon",
-    "dawnweaver",
-    "celestial_paragon",
-    "stormweaver",
-    "high_voltage_paragon",
-    "cinderweaver",
-    "infernal_paragon",
-    "blight_shroud_t1",
-    "blight_shroud_t2",
+OPEN_CUFF_SETS: set[str] = set()
+
+# Explicit dark-leather/gunmetal glove base colors so skin pixels on fingerless cuffs aren't sampled
+PALM_OVERRIDE_BASE = {
+    "blight_shroud_t1": (46, 36, 28, 255),
+    "blight_shroud_t2": (36, 34, 40, 255),
 }
 
 
@@ -266,7 +253,18 @@ def main():
         primary_im = None
         for tpath in tpaths:
             im = Image.open(tpath).convert("RGBA")
-            pal_r = _sample_cuff_palette(im, r_low)
+            if tpath.stem in PALM_OVERRIDE_BASE:
+                b = PALM_OVERRIDE_BASE[tpath.stem]
+                pal_r = (
+                    _scale_col(b, 0.68),
+                    b,
+                    (min(255, int(b[0] * 1.18) + 8), min(255, int(b[1] * 1.16) + 7), min(255, int(b[2] * 1.15) + 7), 255),
+                    (min(255, int(b[0] * 1.38) + 16), min(255, int(b[1] * 1.36) + 15), min(255, int(b[2] * 1.34) + 14), 255),
+                    (min(255, int(b[0] * 1.26) + 11), min(255, int(b[1] * 1.24) + 10), min(255, int(b[2] * 1.22) + 10), 255),
+                    _scale_col(b, 0.45),
+                )
+            else:
+                pal_r = _sample_cuff_palette(im, r_low)
             if is_open:
                 _paint_open_cuff_palm(im, px_r, py_r, su, sv, pal_r)
                 if (px_l, py_l) != (px_r, py_r):
@@ -274,12 +272,18 @@ def main():
             else:
                 _paint_gloved_palm(im, px_r, py_r, su, sv, pal_r)
                 if (px_l, py_l) != (px_r, py_r):
-                    _paint_gloved_palm(im, px_l, py_l, su_l, sv_l, _sample_cuff_palette(im, l_low))
+                    _paint_gloved_palm(im, px_l, py_l, su_l, sv_l, pal_r if tpath.stem in PALM_OVERRIDE_BASE else _sample_cuff_palette(im, l_low))
 
-            # Verify not flat 1-color
+            # Verify not flat 1-color and 100% opaque (no skin hand peeking through)
             crop = im.crop((px_r, py_r, px_r + su, py_r + sv))
             uniq = len({crop.getpixel((x, y)) for y in range(sv) for x in range(su)})
             assert uniq >= 2, f"{tpath.name}: palm is still flat 1 color!"
+            trans_px = sum(1 for y in range(sv) for x in range(su) if crop.getpixel((x, y))[3] < 255)
+            assert trans_px == 0, f"{tpath.name}: palm has {trans_px} transparent pixels!"
+            if (px_l, py_l) != (px_r, py_r):
+                crop_l = im.crop((px_l, py_l, px_l + su_l, py_l + sv_l))
+                trans_l = sum(1 for y in range(sv_l) for x in range(su_l) if crop_l.getpixel((x, y))[3] < 255)
+                assert trans_l == 0, f"{tpath.name}: left palm has {trans_l} transparent pixels!"
 
             im.save(tpath)
             if primary_im is None:
@@ -335,7 +339,7 @@ def main():
 
     PREVIEW_PATH.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(PREVIEW_PATH)
-    print(f"OK: updated {updated_geos} geos, {updated_texs} textures, {updated_geos} bbmodels (0 BOM, 0 flat palms)")
+    print(f"OK: updated {updated_geos} geos, {updated_texs} textures, {updated_geos} bbmodels (0 BOM, 0 flat palms, 0 transparent palm px)")
     print(f"Preview -> {PREVIEW_PATH}")
 
 

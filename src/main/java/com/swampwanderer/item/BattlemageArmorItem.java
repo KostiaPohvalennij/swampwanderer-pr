@@ -76,31 +76,31 @@ public class BattlemageArmorItem extends ArmorItem implements GeoItem {
             "lynx_t1", false, 1,
             780, new int[] {3, 4, 4, 2}, 1.0, 6.0, 6.0,
             0.04, 0.04, 0.06, 70.0, 0.08, 0.0,
-            "Бойовий маг — Багряний Авангард I", null, ChatFormatting.BLUE
+            "Бойовий маг — Школа Кота I", null, ChatFormatting.BLUE
         ),
         LYNX_T2(
             "lynx_t2", false, 2,
             1020, new int[] {3, 5, 5, 3}, 3.0, 11.0, 8.0,
             0.07, 0.06, 0.10, 110.0, 0.12, 0.0,
-            "Бойовий маг — Багряний Авангард II", null, ChatFormatting.BLUE
+            "Бойовий маг — Школа Кота II", null, ChatFormatting.BLUE
         ),
         LYNX_T3(
             "lynx_t3", false, 2,
             1280, new int[] {4, 6, 5, 4}, 5.0, 16.0, 10.0,
             0.10, 0.08, 0.14, 150.0, 0.16, 0.0,
-            "Бойовий маг — Багряний Авангард III", null, ChatFormatting.DARK_PURPLE
+            "Бойовий маг — Школа Кота III", null, ChatFormatting.DARK_PURPLE
         ),
         MASTERCRAFTED_LYNX(
             "mastercrafted_lynx", true, 2,
             1520, new int[] {5, 7, 6, 4}, 7.0, 21.0, 12.0,
             0.14, 0.10, 0.18, 200.0, 0.20, 0.04,
-            "Бойовий маг Лейт T1 — Аркановий Дуелянт", null, ChatFormatting.DARK_PURPLE
+            "Бойовий маг Лейт T1 — Майстерська Школа Кота", null, ChatFormatting.DARK_PURPLE
         ),
         GRANDMASTER_LYNX(
             "grandmaster_lynx", true, 3,
             1780, new int[] {5, 8, 7, 5}, 9.0, 26.0, 15.0,
             0.18, 0.12, 0.22, 250.0, 0.24, 0.08,
-            "Бойовий маг Лейт T2 — Парагон Арканового Клинка",
+            "Бойовий маг Лейт T2 — Гросмейстерська Школа Кота",
             "4/4 Сет-бонус: Аркановий Ритм (3-й удар +15 мани; каст -> Швидкість I +15% урон мечем)",
             ChatFormatting.GOLD
         );

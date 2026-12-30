@@ -514,53 +514,79 @@ C_VENOM_CORE = (226, 255, 232, 255)
 C_VENOM_HI = (96, 244, 122, 255)
 C_VENOM_MID = (36, 182, 76, 255)
 
-# Battlemage — Lynx T1..T3 (Crimson-Slate Vanguard, Steel -> Silver -> Gold progression)
-R_SLATE = (
-    (114, 124, 144, 255),
-    (80, 88, 106, 255),
-    (54, 60, 76, 255),
-    (34, 38, 50, 255),
-    (19, 22, 29, 255),
+# Battlemage — Witcher 3 School of the Cat (lynx_t1..t3 -> mastercrafted_lynx -> grandmaster_lynx)
+R_CAT_NAVY = (
+    (78, 106, 152, 255),
+    (52, 74, 114, 255),
+    (33, 50, 82, 255),
+    (21, 32, 56, 255),
+    (12, 19, 34, 255),
 )
-R_SLATE_DARK = (
-    (86, 92, 110, 255),
-    (58, 62, 76, 255),
-    (36, 40, 52, 255),
-    (22, 24, 34, 255),
-    (12, 13, 19, 255),
+R_CAT_NAVY_DEEP = (
+    (66, 90, 134, 255),
+    (42, 58, 92, 255),
+    (25, 36, 62, 255),
+    (16, 23, 41, 255),
+    (9, 13, 25, 255),
 )
-R_SCARLET = (
-    (238, 96, 72, 255),
-    (198, 54, 40, 255),
-    (148, 32, 26, 255),
-    (98, 20, 18, 255),
-    (56, 11, 10, 255),
+R_CAT_LEATHER = (
+    (176, 114, 66, 255),
+    (138, 82, 44, 255),
+    (102, 56, 28, 255),
+    (68, 36, 18, 255),
+    (40, 21, 10, 255),
 )
-
-# Battlemage — Mastercrafted & Grandmaster Lynx (PURE BLACK & WHITE + PURPLE ARCANE, 0 RED!)
-R_OBSIDIAN = (
-    (84, 86, 104, 255),
-    (56, 58, 74, 255),
-    (34, 36, 48, 255),
-    (20, 21, 30, 255),
-    (11, 11, 16, 255),
+R_CAT_DARK_LEATHER = (
+    (118, 84, 58, 255),
+    (86, 60, 40, 255),
+    (58, 40, 26, 255),
+    (38, 26, 17, 255),
+    (22, 15, 10, 255),
 )
-R_PLATINUM = (
-    (252, 252, 255, 255),
-    (224, 226, 236, 255),
-    (178, 180, 194, 255),
-    (126, 128, 144, 255),
-    (74, 76, 90, 255),
+R_CAT_POUCH = (
+    (184, 58, 54, 255),
+    (144, 38, 36, 255),
+    (104, 24, 26, 255),
+    (68, 15, 17, 255),
+    (40, 9, 11, 255),
 )
-R_ARCANE = (
-    (226, 186, 255, 255),
-    (178, 110, 248, 255),
-    (126, 62, 204, 255),
-    (78, 34, 142, 255),
-    (44, 18, 84, 255),
+R_CAT_LINEN = (
+    (234, 228, 214, 255),
+    (200, 192, 176, 255),
+    (162, 154, 138, 255),
+    (120, 114, 100, 255),
+    (78, 72, 62, 255),
 )
-C_ARCANE_CORE = (246, 230, 255, 255)
-C_ARCANE_HI = (198, 128, 255, 255)
+R_CAT_FUR = (
+    (232, 216, 190, 255),
+    (196, 176, 148, 255),
+    (156, 136, 110, 255),
+    (114, 96, 74, 255),
+    (74, 60, 44, 255),
+)
+R_CAT_OCHRE = (
+    (238, 184, 92, 255),
+    (204, 146, 58, 255),
+    (162, 106, 34, 255),
+    (116, 74, 22, 255),
+    (72, 44, 12, 255),
+)
+R_CAT_QUILT = (
+    (78, 82, 94, 255),
+    (56, 60, 70, 255),
+    (39, 42, 50, 255),
+    (26, 28, 35, 255),
+    (15, 17, 22, 255),
+)
+R_CAT_CHAIN = (
+    (180, 188, 200, 255),
+    (134, 142, 156, 255),
+    (92, 98, 112, 255),
+    (56, 60, 72, 255),
+    (30, 32, 40, 255),
+)
+C_LYNX_GLOW_CORE = (250, 242, 210, 255)
+C_LYNX_GLOW_HI = (176, 218, 248, 255)
 
 
 # ==============================================================================
@@ -1644,217 +1670,154 @@ def make_alchemist_set(tier_id: str, is_t2: bool):
 # 3. BATTLEMAGE LYNX (5 sets = 20 icons)
 # ==============================================================================
 
-def make_lynx_vanguard(tier_id: str, tier: int):
-    """lynx_t1 / lynx_t2 / lynx_t3: flared hooded battlemage with crimson shawl (steel -> silver -> gold)."""
-    hood = R_SLATE if tier == 1 else R_SLATE_DARK
+def make_cat_school_set(tier_id: str, tier: int):
+    """Witcher 3 School of the Cat 16x16 sculpted icons across all 5 tiers (hood + doublet + trousers + boots)."""
+    navy = R_CAT_NAVY if tier <= 3 else R_CAT_NAVY_DEEP
+    leather = R_CAT_LEATHER if tier in (1, 4, 5) else R_CAT_DARK_LEATHER
     if tier == 1:
-        trim, trim_idx = R_STEEL, 2
+        trim = R_CAT_LEATHER
     elif tier == 2:
-        trim, trim_idx = R_SILVER, 1
+        trim = R_CAT_DARK_LEATHER
+    elif tier == 3:
+        trim = R_STEEL
+    elif tier == 4:
+        trim = R_CAT_FUR
     else:
-        trim, trim_idx = R_ANTIQUE_GOLD, 0
+        trim = R_CAT_OCHRE
 
     def draw_helm(im: Image.Image):
         _draw_sculpted_hood(
             im,
-            hood,
-            trim_col=(trim[trim_idx] if tier >= 2 else hood[3]),
-            trim_hi=(trim[0] if tier >= 2 else hood[1]),
+            navy,
+            trim_col=trim[2],
+            trim_hi=trim[0 if tier >= 3 else 1],
         )
-        # Metallic brow accent progressing T1 -> T2 -> T3
+        # Subtle stud rivets on T3+ hoods
+        if tier >= 3:
+            put_sym(im, 4, 7, R_STEEL[1])
+            put_sym(im, 4, 9, R_STEEL[2])
+        # Mastercrafted fur lower tuck / Grandmaster golden-ochre inner hood lining
+        if tier == 4:
+            for x in (4, 5, 10, 11):
+                pset(im, x, 11, R_CAT_FUR[1 if x in (4, 5) else 2])
+            pset(im, 7, 4, C_LYNX_GLOW_HI)
+            pset(im, 8, 4, C_LYNX_GLOW_CORE)
+        elif tier == 5:
+            for y in (9, 10, 11):
+                pset(im, 4, y, R_CAT_OCHRE[1 if y < 11 else 2])
+                pset(im, 11, y, R_CAT_OCHRE[2 if y < 11 else 3])
+            for x in (5, 10):
+                pset(im, x, 11, R_CAT_OCHRE[1])
+            pset(im, 7, 4, C_LYNX_GLOW_CORE)
+            pset(im, 8, 4, C_LYNX_GLOW_HI)
+
+    def draw_chest(im: Image.Image):
+        def body(x, y):
+            # Sleeves / shoulder caps progress T1 sleeveless -> T2 quilted -> T3 chain -> T4-T5 pauldrons
+            is_sleeve = (x <= 2 or x >= 13) and 4 <= y <= 9
+            if is_sleeve:
+                if tier == 1:
+                    if y in (4, 5):
+                        return R_CAT_LINEN[0 if (y == 4 and x <= 2) else 1]
+                    return leather[1 if x <= 2 else 3] if y >= 8 else R_CAT_NAVY[4]
+                if tier == 2:
+                    return R_CAT_QUILT[1 if (x + y) % 2 == 0 else 3]
+                if tier == 3:
+                    if y in (5, 6):
+                        return R_CAT_POUCH[1 if x <= 2 else 2]
+                    return R_CAT_CHAIN[1 if (x + y) % 2 == 0 else 3]
+                # T4-T5 studded navy pauldrons + fur elbow cuff
+                if y == 7:
+                    return R_CAT_FUR[0 if x <= 2 else 2]
+                if y in (8, 9):
+                    return leather[1 if x <= 2 else 2]
+                return navy[1 if x <= 2 else 2]
+            if y == 2:
+                return R_CAT_LINEN[0 if x <= 5 else 1] if tier == 1 else (
+                    R_CAT_FUR[0 if x <= 5 else 1] if tier == 4 else (
+                        R_CAT_OCHRE[0 if x <= 5 else 1] if tier == 5 else navy[1 if x <= 5 else 2]
+                    )
+                )
+            # Waist belt + iconic crimson right-hip pouch
+            if y == 9:
+                return R_STEEL[0] if x in (7, 8) else leather[1 if x <= 6 else 2]
+            if y == 10 and x in (4, 5):
+                return R_CAT_POUCH[0 if x == 4 else 2]
+            if y == 10 and x in (10, 11):
+                return leather[1 if x == 10 else 3]
+            if y >= 11:
+                return navy[1 if x in (5, 10) else (2 if x <= 7 else 3)]
+            return navy[_chest_bevel_stop(x, y)]
+
+        _draw_mask(im, SURCOAT_CHEST_ROWS, body)
+        # Collar accent per tier
         if tier == 1:
-            pset(im, 6, 4, R_STEEL[1])
-            pset(im, 7, 4, R_STEEL[1])
-            pset(im, 8, 4, R_STEEL[2])
-            pset(im, 9, 4, R_STEEL[2])
+            for x in (6, 9):
+                pset(im, x, 3, R_CAT_LINEN[0])
+            pset(im, 7, 4, R_CAT_LINEN[1])
+            pset(im, 8, 4, R_CAT_LINEN[2])
         elif tier == 2:
-            for x in (5, 6, 7, 8, 9, 10):
-                pset(im, x, 4, R_SILVER[0 if x <= 7 else 2])
+            for x in range(5, 11):
+                pset(im, x, 3, R_CAT_QUILT[1 if x <= 7 else 2])
+        elif tier == 3:
+            for x in range(5, 11):
+                pset(im, x, 3, R_STEEL[1 if x <= 7 else 2])
+        elif tier == 4:
+            for x in range(4, 12):
+                pset(im, x, 3, R_CAT_FUR[0 if (x % 2 == 0) else 2])
         else:
-            for x in (5, 6, 7, 8, 9, 10):
-                pset(im, x, 4, R_ANTIQUE_GOLD[0 if x in (6, 7, 8) else 1])
-            pset(im, 7, 2, R_ANTIQUE_GOLD[0])
-            pset(im, 8, 2, R_ANTIQUE_GOLD[1])
-            # Fierce warm visor eyes on T3
-            pset(im, 6, 7, R_ANTIQUE_GOLD[0])
-            pset(im, 9, 7, R_ANTIQUE_GOLD[0])
-        # Layered crimson vanguard scarf wrapping lower face & throat
-        for x in range(4, 12):
-            pset(im, x, 11, R_SCARLET[0 if x in (5, 6, 7) else 2])
-        for x in range(5, 11):
-            pset(im, x, 12, R_SCARLET[1 if x <= 7 else 3])
-        pset(im, 7, 13, R_SCARLET[2])
-        pset(im, 8, 13, R_SCARLET[3])
-
-    def draw_chest(im: Image.Image):
-        def body(x, y):
-            # Layered pauldron edge progression
-            if y == 2:
-                return trim[trim_idx] if tier >= 2 else R_STEEL[1]
-            if y == 3 and x in (1, 14):
-                return trim[trim_idx] if tier >= 2 else R_STEEL[2]
-            if y == 9:
-                return trim[trim_idx if x in (7, 8) else 2]
-            if y == 8 and (x <= 2 or x >= 13):
-                return trim[trim_idx] if tier >= 2 else hood[3]
-            if y >= 10:
-                return hood[1 if x in (5, 10) else (2 if x <= 7 else 3)]
-            return hood[_chest_bevel_stop(x, y)]
-
-        _draw_mask(im, SURCOAT_CHEST_ROWS, body)
-        # Flared crimson vanguard collar shawl draping across chest shoulders
-        for x in range(3, 13):
-            if x not in (7, 8):
-                pset(im, x, 3, R_SCARLET[0 if x <= 6 else 2])
-        for x in range(4, 12):
-            pset(im, x, 4, R_SCARLET[1 if x <= 6 else 2])
-        for x in range(6, 10):
-            pset(im, x, 5, R_SCARLET[2 if x <= 7 else 3])
-        _add_collar_shadow(im, R_SCARLET[3])
+            for x in range(4, 12):
+                pset(im, x, 3, R_CAT_OCHRE[0 if x <= 7 else 1])
+            for x in (6, 9):
+                pset(im, x, 4, R_CAT_OCHRE[1])
+        # Diagonal leather sword-belt bandolier
+        for i in range(6):
+            bx = 10 - i
+            by = 3 + i
+            pset(im, bx, by, leather[0 if i in (1, 2) else 2])
+            if bx - 1 >= 4:
+                pset(im, bx - 1, by, leather[4])
+        # Stud highlights on T2+ doublet
         if tier >= 2:
-            put_sym(im, 2, 2, trim[0])
-            put_sym(im, 1, 3, trim[trim_idx])
-            pset(im, 7, 5, trim[0])
-            pset(im, 8, 5, trim[1])
-            pset(im, 7, 6, trim[1])
-            pset(im, 8, 6, trim[2])
-        if tier == 3:
-            put_sym(im, 5, 11, R_ANTIQUE_GOLD[0])
-            put_sym(im, 4, 13, R_ANTIQUE_GOLD[1])
+            for sx, sy in ((5, 6), (10, 6), (5, 8), (10, 8)):
+                pset(im, sx, sy, R_STEEL[1 if tier >= 3 else 2])
+        # Signature Cat/Lynx medallion on center chest
+        pset(im, 7, 5, C_LYNX_GLOW_CORE if tier >= 4 else R_STEEL[0])
+        pset(im, 8, 5, C_LYNX_GLOW_HI if tier >= 4 else R_STEEL[2])
+        # Grandmaster vertical straps on pauldrons
+        if tier == 5:
+            put_sym(im, 2, 4, R_CAT_LEATHER[1])
+            put_sym(im, 2, 5, R_CAT_OCHRE[1])
 
     def draw_legs(im: Image.Image):
         def waist(lx, y, is_right):
             if y == 2:
-                return trim[trim_idx if lx == 7 else 2]
-            return R_SCARLET[1 if not is_right else 2]
+                return R_STEEL[0] if lx == 7 else leather[1 if not is_right else 2]
+            if y == 3 and lx == 4 and not is_right:
+                return R_CAT_POUCH[1]
+            return navy[2]
 
         def leg(lx, y, is_right):
-            if y == 8 and lx == 4:
-                return trim[trim_idx]
+            if tier >= 3 and y == 8 and lx in (4, 5):
+                return R_STEEL[0 if (lx == 4 and not is_right) else 2]
+            if lx == 3:
+                return leather[3]
             if y == 13:
-                return trim[0 if (tier == 3 and not is_right) else (1 if tier >= 2 else 3)]
-            return hood[_cyl_leg_stop(lx, is_right)]
+                return leather[1 if not is_right else 2]
+            return navy[_cyl_leg_stop(lx, is_right)]
 
         _draw_sculpted_legs(im, waist, leg)
 
     def draw_boots(im: Image.Image):
         _draw_sculpted_boots(
             im,
+            lambda x, y, r: leather[0 if (y == 5 and not r) else 2],
             lambda x, y, r: (
-                R_SCARLET[1 if not r else 2] if (tier == 1 and y == 5)
-                else trim[trim_idx if (y == 5 and not r) else 2]
+                R_STEEL[0 if (tier >= 4 and not r) else 1] if (tier >= 3 and x == 5)
+                else leather[1 if (x == 4 and not r) else 2]
             ),
-            lambda x, y, r: hood[0 if (x == 4 and not r) else 2],
-            lambda x, y, r: trim[trim_idx if (x <= 2 and not r) else 2],
-            hood[4],
-        )
-
-    return make_slot_icons_helper(draw_helm, draw_chest, draw_legs, draw_boots, tier_id)
-
-
-def make_lynx_arcane(tier_id: str, is_gm: bool):
-    """mastercrafted_lynx / grandmaster_lynx: PURE BLACK, WHITE & PURPLE ARCANE (0 red pixels!)."""
-    def draw_helm(im: Image.Image):
-        _draw_sculpted_hood(
-            im,
-            R_PLATINUM,
-            trim_col=(R_ARCANE[1] if is_gm else R_OBSIDIAN[2]),
-            trim_hi=(C_ARCANE_HI if is_gm else R_OBSIDIAN[1]),
-        )
-        # Sleek obsidian shadow trim hugging outer lower draped cowl
-        put_sym(im, 2, 10, R_OBSIDIAN[1])
-        put_sym(im, 2, 11, R_OBSIDIAN[2])
-        put_sym(im, 3, 12, R_OBSIDIAN[2])
-        # Regal obsidian collar V-wrap at chin
-        for x in range(5, 11):
-            pset(im, x, 12, R_OBSIDIAN[1 if x in (6, 9) else 2])
-        pset(im, 7, 13, R_ARCANE[1 if is_gm else 2])
-        pset(im, 8, 13, R_ARCANE[2 if is_gm else 3])
-        if is_gm:
-            # Dramatic pointed grandmaster crown spire & glowing violet crest
-            pset(im, 7, 1, R_PLATINUM[0])
-            pset(im, 8, 1, R_PLATINUM[1])
-            pset(im, 7, 3, C_ARCANE_CORE)
-            pset(im, 8, 3, C_ARCANE_HI)
-            pset(im, 6, 4, R_ARCANE[1])
-            pset(im, 9, 4, R_ARCANE[1])
-            pset(im, 6, 7, C_ARCANE_CORE)
-            pset(im, 9, 7, C_ARCANE_CORE)
-            pset(im, 6, 8, R_ARCANE[1])
-            pset(im, 9, 8, R_ARCANE[1])
-        else:
-            pset(im, 7, 4, R_ARCANE[1])
-            pset(im, 8, 4, R_ARCANE[2])
-            pset(im, 6, 7, C_ARCANE_HI)
-            pset(im, 9, 7, C_ARCANE_HI)
-
-    def draw_chest(im: Image.Image):
-        def body(x, y):
-            # Flared white-platinum high-collar mantle & pointed outer shoulder wings
-            if y == 2:
-                return R_PLATINUM[0 if x <= 5 else 1]
-            if y == 3 and (x <= 5 or x >= 10):
-                return R_PLATINUM[0 if x <= 4 else 1]
-            if y == 4 and (x <= 4 or x >= 11):
-                return R_PLATINUM[0 if x <= 2 else 1]
-            if y in (5, 6) and (x <= 2 or x >= 13):
-                return R_PLATINUM[1 if x <= 2 else 2]
-            if y == 7 and (x <= 2 or x >= 13):
-                return R_OBSIDIAN[1 if x <= 2 else 2]
-            if y in (8, 9) and (x <= 2 or x >= 13):
-                return R_ARCANE[1 if is_gm else 2] if y == 9 else R_PLATINUM[1 if x <= 2 else 2]
-            # Platinum belt with glowing arcane diamond buckle
-            if y == 9:
-                return R_ARCANE[0 if is_gm else 1] if x in (7, 8) else R_PLATINUM[0 if x <= 6 else 1]
-            # Split pointed duelist coat tails (platinum edges, obsidian core)
-            if y >= 10:
-                return R_PLATINUM[1 if x in (4, 5, 10, 11) else 2] if (y >= 12 or x in (4, 11)) else R_OBSIDIAN[2]
-            # Tapered white lapels framing sleek obsidian torso
-            if y == 5 and x in (5, 10):
-                return R_PLATINUM[1 if x == 5 else 2]
-            return R_OBSIDIAN[_chest_bevel_stop(x, y)]
-
-        _draw_mask(im, SURCOAT_CHEST_ROWS, body)
-        _add_collar_shadow(im, R_OBSIDIAN[3])
-        # Signature purple arcane diamond chest emblem
-        pset(im, 7, 5, C_ARCANE_CORE if is_gm else C_ARCANE_HI)
-        pset(im, 8, 5, C_ARCANE_HI if is_gm else R_ARCANE[1])
-        pset(im, 7, 6, R_ARCANE[1])
-        pset(im, 8, 6, R_ARCANE[2])
-        if is_gm:
-            pset(im, 7, 7, R_ARCANE[2])
-            pset(im, 8, 7, R_ARCANE[2])
-            put_sym(im, 1, 4, C_ARCANE_HI)
-            pset(im, 7, 9, C_ARCANE_CORE)
-            pset(im, 8, 9, C_ARCANE_HI)
-
-    def draw_legs(im: Image.Image):
-        def waist(lx, y, is_right):
-            if y == 2:
-                return R_PLATINUM[0 if (lx == 7 and not is_right) else 1]
-            return R_ARCANE[1 if is_gm else 2] if lx == 7 else R_OBSIDIAN[2]
-
-        def leg(lx, y, is_right):
-            if y == 8 and lx == 4:
-                return C_ARCANE_CORE if is_gm else C_ARCANE_HI
-            if y == 13:
-                return R_PLATINUM[1 if not is_right else 2]
-            if lx == 3 and y <= 7:
-                return R_PLATINUM[0 if (is_gm and not is_right) else 1]
-            return R_OBSIDIAN[_cyl_leg_stop(lx, is_right)]
-
-        _draw_sculpted_legs(im, waist, leg)
-
-    def draw_boots(im: Image.Image):
-        _draw_sculpted_boots(
-            im,
-            lambda x, y, r: R_PLATINUM[0 if (is_gm and not r) else 1],
-            lambda x, y, r: (
-                C_ARCANE_HI if (y == 8 and x == 4)
-                else R_OBSIDIAN[1 if (x == 4 and not r) else 2]
-            ),
-            lambda x, y, r: R_PLATINUM[0 if (x <= 2 and not r) else 2],
-            R_OBSIDIAN[4],
+            lambda x, y, r: leather[0 if (x <= 2 and not r) else 2],
+            R_CAT_DARK_LEATHER[4],
         )
 
     return make_slot_icons_helper(draw_helm, draw_chest, draw_legs, draw_boots, tier_id)
@@ -1882,22 +1845,13 @@ def build_all_sets() -> list[tuple[str, tuple[Image.Image, Image.Image, Image.Im
         ("infernal_paragon", make_pyro_set("infernal_paragon", True)),
         ("venomweaver", make_alchemist_set("venomweaver", False)),
         ("plague_paragon", make_alchemist_set("plague_paragon", True)),
-        # Battlemage Lynx (5)
-        ("lynx_t1", make_lynx_vanguard("lynx_t1", 1)),
-        ("lynx_t2", make_lynx_vanguard("lynx_t2", 2)),
-        ("lynx_t3", make_lynx_vanguard("lynx_t3", 3)),
-        ("mastercrafted_lynx", make_lynx_arcane("mastercrafted_lynx", False)),
-        ("grandmaster_lynx", make_lynx_arcane("grandmaster_lynx", True)),
+        # Battlemage — School of the Cat (5)
+        ("lynx_t1", make_cat_school_set("lynx_t1", 1)),
+        ("lynx_t2", make_cat_school_set("lynx_t2", 2)),
+        ("lynx_t3", make_cat_school_set("lynx_t3", 3)),
+        ("mastercrafted_lynx", make_cat_school_set("mastercrafted_lynx", 4)),
+        ("grandmaster_lynx", make_cat_school_set("grandmaster_lynx", 5)),
     ]
-
-
-def count_red_pixels(im: Image.Image) -> int:
-    """Counts opaque reddish pixels (guards mastercrafted_lynx & grandmaster_lynx = 0 red)."""
-    n = 0
-    for r, g, b, a in im.get_flattened_data():
-        if a > 0 and r > g + 35 and r > b + 35:
-            n += 1
-    return n
 
 
 def save_preview(all_sets: list[tuple[str, tuple[Image.Image, ...]]]):
@@ -1940,13 +1894,10 @@ def main():
     ITEM_TEX_DIR.mkdir(parents=True, exist_ok=True)
     all_sets = build_all_sets()
     count = 0
-    arcane_red_px = 0
     for name, icons in all_sets:
         assert not name.startswith("blight_shroud"), "Refusing to touch blight_shroud icons!"
         for sl, icon in zip(SLOTS, icons):
             assert icon.size == (16, 16) and icon.mode == "RGBA", f"{name}_{sl}: bad size/mode {icon.size}/{icon.mode}"
-            if name in ("mastercrafted_lynx", "grandmaster_lynx"):
-                arcane_red_px += count_red_pixels(icon)
             out_path = ITEM_TEX_DIR / f"{name}_{sl}.png"
             icon.save(out_path)
             count += 1
@@ -1954,10 +1905,8 @@ def main():
         chest_px = icons[1].load()
         assert chest_px[7, 2] == C_OUTLINE or chest_px[7, 2][3] == 0, f"{name}_chestplate missing neck cutout"
         assert chest_px[1, 5][3] > 0 and chest_px[14, 5][3] > 0, f"{name}_chestplate missing flared shoulders"
-    assert arcane_red_px == 0, f"Found {arcane_red_px} red pixels in arcane lynx sets!"
     save_preview(all_sets)
     print(f"[OK] Saved {count}/{len(all_sets) * 4} icons (16x16 RGBA) across {len(all_sets)} sets.")
-    print(f"[OK] arcane_lynx_red_px={arcane_red_px}")
     print(f"[OK] Preview: {PREVIEW_PATH}")
 
 
