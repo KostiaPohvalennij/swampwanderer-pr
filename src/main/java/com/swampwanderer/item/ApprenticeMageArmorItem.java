@@ -38,9 +38,9 @@ import java.util.function.Consumer;
  */
 public class ApprenticeMageArmorItem extends ArmorItem implements GeoItem {
     private static final ResourceLocation GEO_MODEL =
-        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/wandering_magician_armor.geo.json");
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/apprentice_mage.geo.json");
     private static final ResourceLocation TEXTURE =
-        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/wandering_magician.png");
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/apprentice_mage.png");
     private static final ResourceLocation ANIM =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "animations/wizard_armor_animation.json");
 

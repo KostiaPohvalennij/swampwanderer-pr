@@ -149,7 +149,7 @@ public class WarriorSubclassArmorItem extends ArmorItem implements GeoItem {
         ) {
             this.itemPrefix = itemPrefix;
             this.geoModel = ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/" + modelName + ".geo.json");
-            this.texture = ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + modelName + ".png");
+            this.texture = ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + itemPrefix + ".png");
             this.emissiveTexture = hasEmissive
                 ? ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + modelName + "_e.png")
                 : null;

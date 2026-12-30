@@ -125,7 +125,46 @@ public final class ArmorCreativeTabHelper {
             SwampWandererMod.BLIGHT_SHROUD_T2_HELMET, SwampWandererMod.BLIGHT_SHROUD_T2_CHESTPLATE,
             SwampWandererMod.BLIGHT_SHROUD_T2_LEGGINGS, SwampWandererMod.BLIGHT_SHROUD_T2_BOOTS));
 
-        // Plague Alchemist T1-T3
+        // Elemental Mages (grouped consecutively: T1 -> T2 -> T3 -> Late T1 -> Late T2)
+        List<? extends Supplier<? extends Item>> elem = SwampWandererMod.ELEMENTAL_ARMOR_ITEMS;
+        TierFilter[] midTiers = {TierFilter.TIER_1, TierFilter.TIER_2, TierFilter.TIER_3};
+        // Pyromancer T1-T3 + Late T1-T2
+        for (int i = 0; i < 3 && i * 4 + 3 < elem.size(); i++) {
+            int base = i * 4;
+            list.add(new ArmorSetEntry(ClassFilter.PYROMANCER, midTiers[i], elem.get(base), elem.get(base + 1), elem.get(base + 2), elem.get(base + 3)));
+        }
+        list.add(new ArmorSetEntry(ClassFilter.PYROMANCER, TierFilter.LATE_T1,
+            SwampWandererMod.CINDERWEAVER_HELMET, SwampWandererMod.CINDERWEAVER_CHESTPLATE,
+            SwampWandererMod.CINDERWEAVER_LEGGINGS, SwampWandererMod.CINDERWEAVER_BOOTS));
+        list.add(new ArmorSetEntry(ClassFilter.PYROMANCER, TierFilter.LATE_T2,
+            SwampWandererMod.INFERNAL_PARAGON_HELMET, SwampWandererMod.INFERNAL_PARAGON_CHESTPLATE,
+            SwampWandererMod.INFERNAL_PARAGON_LEGGINGS, SwampWandererMod.INFERNAL_PARAGON_BOOTS));
+
+        // Electromancer T1-T3 + Late T1-T2
+        for (int i = 0; i < 3 && (12 + i * 4 + 3) < elem.size(); i++) {
+            int base = 12 + i * 4;
+            list.add(new ArmorSetEntry(ClassFilter.ELECTROMANCER, midTiers[i], elem.get(base), elem.get(base + 1), elem.get(base + 2), elem.get(base + 3)));
+        }
+        list.add(new ArmorSetEntry(ClassFilter.ELECTROMANCER, TierFilter.LATE_T1,
+            SwampWandererMod.STORMWEAVER_HELMET, SwampWandererMod.STORMWEAVER_CHESTPLATE,
+            SwampWandererMod.STORMWEAVER_LEGGINGS, SwampWandererMod.STORMWEAVER_BOOTS));
+        list.add(new ArmorSetEntry(ClassFilter.ELECTROMANCER, TierFilter.LATE_T2,
+            SwampWandererMod.HIGH_VOLTAGE_PARAGON_HELMET, SwampWandererMod.HIGH_VOLTAGE_PARAGON_CHESTPLATE,
+            SwampWandererMod.HIGH_VOLTAGE_PARAGON_LEGGINGS, SwampWandererMod.HIGH_VOLTAGE_PARAGON_BOOTS));
+
+        // Cryomancer T1-T3 + Late T1-T2
+        for (int i = 0; i < 3 && (24 + i * 4 + 3) < elem.size(); i++) {
+            int base = 24 + i * 4;
+            list.add(new ArmorSetEntry(ClassFilter.CRYOMANCER, midTiers[i], elem.get(base), elem.get(base + 1), elem.get(base + 2), elem.get(base + 3)));
+        }
+        list.add(new ArmorSetEntry(ClassFilter.CRYOMANCER, TierFilter.LATE_T1,
+            SwampWandererMod.FROSTWEAVER_HELMET, SwampWandererMod.FROSTWEAVER_CHESTPLATE,
+            SwampWandererMod.FROSTWEAVER_LEGGINGS, SwampWandererMod.FROSTWEAVER_BOOTS));
+        list.add(new ArmorSetEntry(ClassFilter.CRYOMANCER, TierFilter.LATE_T2,
+            SwampWandererMod.GLACIAL_PARAGON_HELMET, SwampWandererMod.GLACIAL_PARAGON_CHESTPLATE,
+            SwampWandererMod.GLACIAL_PARAGON_LEGGINGS, SwampWandererMod.GLACIAL_PARAGON_BOOTS));
+
+        // Alchemist T1-T3 + Late T1-T2
         list.add(new ArmorSetEntry(ClassFilter.ALCHEMIST, TierFilter.TIER_1,
             SwampWandererMod.PLAGUE_ALCHEMIST_T1_HELMET, SwampWandererMod.PLAGUE_ALCHEMIST_T1_CHESTPLATE,
             SwampWandererMod.PLAGUE_ALCHEMIST_T1_LEGGINGS, SwampWandererMod.PLAGUE_ALCHEMIST_T1_BOOTS));
@@ -135,8 +174,14 @@ public final class ArmorCreativeTabHelper {
         list.add(new ArmorSetEntry(ClassFilter.ALCHEMIST, TierFilter.TIER_3,
             SwampWandererMod.PLAGUE_ALCHEMIST_T3_HELMET, SwampWandererMod.PLAGUE_ALCHEMIST_T3_CHESTPLATE,
             SwampWandererMod.PLAGUE_ALCHEMIST_T3_LEGGINGS, SwampWandererMod.PLAGUE_ALCHEMIST_T3_BOOTS));
+        list.add(new ArmorSetEntry(ClassFilter.ALCHEMIST, TierFilter.LATE_T1,
+            SwampWandererMod.VENOMWEAVER_HELMET, SwampWandererMod.VENOMWEAVER_CHESTPLATE,
+            SwampWandererMod.VENOMWEAVER_LEGGINGS, SwampWandererMod.VENOMWEAVER_BOOTS));
+        list.add(new ArmorSetEntry(ClassFilter.ALCHEMIST, TierFilter.LATE_T2,
+            SwampWandererMod.PLAGUE_PARAGON_HELMET, SwampWandererMod.PLAGUE_PARAGON_CHESTPLATE,
+            SwampWandererMod.PLAGUE_PARAGON_LEGGINGS, SwampWandererMod.PLAGUE_PARAGON_BOOTS));
 
-        // Sanctuary Healer T1-T3
+        // Healer T1-T3 + Late T1-T2
         list.add(new ArmorSetEntry(ClassFilter.HEALER, TierFilter.TIER_1,
             SwampWandererMod.SANCTUARY_HEALER_T1_HELMET, SwampWandererMod.SANCTUARY_HEALER_T1_CHESTPLATE,
             SwampWandererMod.SANCTUARY_HEALER_T1_LEGGINGS, SwampWandererMod.SANCTUARY_HEALER_T1_BOOTS));
@@ -146,54 +191,12 @@ public final class ArmorCreativeTabHelper {
         list.add(new ArmorSetEntry(ClassFilter.HEALER, TierFilter.TIER_3,
             SwampWandererMod.SANCTUARY_HEALER_T3_HELMET, SwampWandererMod.SANCTUARY_HEALER_T3_CHESTPLATE,
             SwampWandererMod.SANCTUARY_HEALER_T3_LEGGINGS, SwampWandererMod.SANCTUARY_HEALER_T3_BOOTS));
-
-        // Elemental Mages (36 items packed in order: Pyromancer T1..3, Electromancer T1..3, Cryomancer T1..3)
-        List<? extends Supplier<? extends Item>> elem = SwampWandererMod.ELEMENTAL_ARMOR_ITEMS;
-        ClassFilter[] elemClasses = {ClassFilter.PYROMANCER, ClassFilter.ELECTROMANCER, ClassFilter.CRYOMANCER};
-        TierFilter[] midTiers = {TierFilter.TIER_1, TierFilter.TIER_2, TierFilter.TIER_3};
-        int idx = 0;
-        for (ClassFilter ec : elemClasses) {
-            for (TierFilter tf : midTiers) {
-                if (idx + 3 < elem.size()) {
-                    list.add(new ArmorSetEntry(ec, tf, elem.get(idx), elem.get(idx + 1), elem.get(idx + 2), elem.get(idx + 3)));
-                    idx += 4;
-                }
-            }
-        }
-
-        // Endgame Elemental Mages (Late T1 & Late T2)
-        list.add(new ArmorSetEntry(ClassFilter.PYROMANCER, TierFilter.LATE_T1,
-            SwampWandererMod.CINDERWEAVER_HELMET, SwampWandererMod.CINDERWEAVER_CHESTPLATE,
-            SwampWandererMod.CINDERWEAVER_LEGGINGS, SwampWandererMod.CINDERWEAVER_BOOTS));
-        list.add(new ArmorSetEntry(ClassFilter.PYROMANCER, TierFilter.LATE_T2,
-            SwampWandererMod.INFERNAL_PARAGON_HELMET, SwampWandererMod.INFERNAL_PARAGON_CHESTPLATE,
-            SwampWandererMod.INFERNAL_PARAGON_LEGGINGS, SwampWandererMod.INFERNAL_PARAGON_BOOTS));
-        list.add(new ArmorSetEntry(ClassFilter.ELECTROMANCER, TierFilter.LATE_T1,
-            SwampWandererMod.STORMWEAVER_HELMET, SwampWandererMod.STORMWEAVER_CHESTPLATE,
-            SwampWandererMod.STORMWEAVER_LEGGINGS, SwampWandererMod.STORMWEAVER_BOOTS));
-        list.add(new ArmorSetEntry(ClassFilter.ELECTROMANCER, TierFilter.LATE_T2,
-            SwampWandererMod.HIGH_VOLTAGE_PARAGON_HELMET, SwampWandererMod.HIGH_VOLTAGE_PARAGON_CHESTPLATE,
-            SwampWandererMod.HIGH_VOLTAGE_PARAGON_LEGGINGS, SwampWandererMod.HIGH_VOLTAGE_PARAGON_BOOTS));
-        list.add(new ArmorSetEntry(ClassFilter.CRYOMANCER, TierFilter.LATE_T1,
-            SwampWandererMod.FROSTWEAVER_HELMET, SwampWandererMod.FROSTWEAVER_CHESTPLATE,
-            SwampWandererMod.FROSTWEAVER_LEGGINGS, SwampWandererMod.FROSTWEAVER_BOOTS));
-        list.add(new ArmorSetEntry(ClassFilter.CRYOMANCER, TierFilter.LATE_T2,
-            SwampWandererMod.GLACIAL_PARAGON_HELMET, SwampWandererMod.GLACIAL_PARAGON_CHESTPLATE,
-            SwampWandererMod.GLACIAL_PARAGON_LEGGINGS, SwampWandererMod.GLACIAL_PARAGON_BOOTS));
-
-        // Endgame Healer & Alchemist (Late T1 & Late T2)
         list.add(new ArmorSetEntry(ClassFilter.HEALER, TierFilter.LATE_T1,
             SwampWandererMod.DAWNWEAVER_HELMET, SwampWandererMod.DAWNWEAVER_CHESTPLATE,
             SwampWandererMod.DAWNWEAVER_LEGGINGS, SwampWandererMod.DAWNWEAVER_BOOTS));
         list.add(new ArmorSetEntry(ClassFilter.HEALER, TierFilter.LATE_T2,
             SwampWandererMod.CELESTIAL_PARAGON_HELMET, SwampWandererMod.CELESTIAL_PARAGON_CHESTPLATE,
             SwampWandererMod.CELESTIAL_PARAGON_LEGGINGS, SwampWandererMod.CELESTIAL_PARAGON_BOOTS));
-        list.add(new ArmorSetEntry(ClassFilter.ALCHEMIST, TierFilter.LATE_T1,
-            SwampWandererMod.VENOMWEAVER_HELMET, SwampWandererMod.VENOMWEAVER_CHESTPLATE,
-            SwampWandererMod.VENOMWEAVER_LEGGINGS, SwampWandererMod.VENOMWEAVER_BOOTS));
-        list.add(new ArmorSetEntry(ClassFilter.ALCHEMIST, TierFilter.LATE_T2,
-            SwampWandererMod.PLAGUE_PARAGON_HELMET, SwampWandererMod.PLAGUE_PARAGON_CHESTPLATE,
-            SwampWandererMod.PLAGUE_PARAGON_LEGGINGS, SwampWandererMod.PLAGUE_PARAGON_BOOTS));
 
         // Tank (Goblin Slayer T1-T3, Ironclad Bastion, Dreadnought Paragon) & Berserker (Gladiator T1-T3, Bloodsand Champion, Crimson Paragon)
         List<? extends Supplier<? extends Item>> wItems = SwampWandererMod.WARRIOR_SUBCLASS_ARMOR_ITEMS;

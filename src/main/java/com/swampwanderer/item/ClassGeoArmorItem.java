@@ -42,35 +42,33 @@ public class ClassGeoArmorItem extends ArmorItem implements GeoItem {
     public enum ArmorRole {
         ALCHEMIST(
             "plague_alchemist",
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/plagued_armor.geo.json"),
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/plagued.png"),
             "Клас: Алхімік (Легка броня)",
             ChatFormatting.DARK_GREEN
         ),
         HEALER(
             "sanctuary_healer",
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/priest_armor.geo.json"),
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/priest.png"),
             "Клас: Хілер (Легка броня)",
             ChatFormatting.GOLD
         );
 
         final String idPrefix;
         final ResourceLocation geoModel;
-        final ResourceLocation texture;
+        final ResourceLocation[] textures;
         final String classLabel;
         final ChatFormatting accent;
 
         ArmorRole(
             String idPrefix,
-            ResourceLocation geoModel,
-            ResourceLocation texture,
             String classLabel,
             ChatFormatting accent
         ) {
             this.idPrefix = idPrefix;
-            this.geoModel = geoModel;
-            this.texture = texture;
+            this.geoModel = ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/" + idPrefix + ".geo.json");
+            this.textures = new ResourceLocation[] {
+                ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + idPrefix + "_t1.png"),
+                ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + idPrefix + "_t2.png"),
+                ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + idPrefix + "_t3.png"),
+            };
             this.classLabel = classLabel;
             this.accent = accent;
         }
@@ -319,7 +317,7 @@ public class ClassGeoArmorItem extends ArmorItem implements GeoItem {
 
         @Override
         public ResourceLocation getTextureResource(ClassGeoArmorItem animatable) {
-            return role.texture;
+            return role.textures[Math.clamp(animatable.getTier() - 1, 0, 2)];
         }
 
         @Override

@@ -37,10 +37,13 @@ import java.util.function.Consumer;
  * Reuses Iron's Spellbooks' Shadow-Walker 3D Geo model & texture across all 3 tiers.
  */
 public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
-    private static final ResourceLocation SHADOWWALKER_GEO =
-        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/shadowwalker_fixed.geo.json");
-    private static final ResourceLocation SHADOWWALKER_TEX =
-        ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/shadowwalker.png");
+    private static final ResourceLocation SHADOW_ASSASSIN_GEO =
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/shadow_assassin.geo.json");
+    private static final ResourceLocation[] SHADOW_ASSASSIN_TEX = {
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/shadow_assassin_t1.png"),
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/shadow_assassin_t2.png"),
+        ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/shadow_assassin_t3.png"),
+    };
     private static final ResourceLocation SHADOWWALKER_ANIM =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "animations/wizard_armor_animation.json");
 
@@ -243,12 +246,12 @@ public class ShadowAssassinArmorItem extends ArmorItem implements GeoItem {
     private static final class ShadowAssassinGeoModel extends GeoModel<ShadowAssassinArmorItem> {
         @Override
         public ResourceLocation getModelResource(ShadowAssassinArmorItem animatable) {
-            return SHADOWWALKER_GEO;
+            return SHADOW_ASSASSIN_GEO;
         }
 
         @Override
         public ResourceLocation getTextureResource(ShadowAssassinArmorItem animatable) {
-            return SHADOWWALKER_TEX;
+            return SHADOW_ASSASSIN_TEX[Math.clamp(animatable.getTier() - 1, 0, 2)];
         }
 
         @Override

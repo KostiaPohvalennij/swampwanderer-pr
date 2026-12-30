@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "swampwanderer:item/gladiator_boots"
+    "layer0": "swampwanderer:item/gladiator_t2_boots"
   }
 }

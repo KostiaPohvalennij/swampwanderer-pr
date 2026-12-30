@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "irons_spellbooks:item/priest_boots"
+    "layer0": "swampwanderer:item/sanctuary_healer_t2_boots"
   }
 }

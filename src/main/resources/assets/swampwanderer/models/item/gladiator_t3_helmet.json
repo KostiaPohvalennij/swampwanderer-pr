@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "swampwanderer:item/gladiator_helmet"
+    "layer0": "swampwanderer:item/gladiator_t3_helmet"
   }
 }

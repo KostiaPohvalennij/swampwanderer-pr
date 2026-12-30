@@ -47,6 +47,13 @@ RAMP_ANTIQUE_GOLD = (
     (108, 70, 16, 255),    # deep burnished bronze shadow
     (46, 28, 8, 255),      # dark umber recess AO
 )
+RAMP_KNIGHT_STEEL = (
+    (226, 232, 240, 255),  # bright forged silver-steel highlight
+    (178, 188, 200, 255),  # lit tempered steel
+    (122, 132, 146, 255),  # mid knight steel
+    (74, 82, 94, 255),     # deep steel shadow
+    (36, 40, 48, 255),     # dark seam AO
+)
 RAMP_BLACK_IRON = (
     (148, 158, 172, 255),
     (96, 104, 116, 255),
@@ -147,8 +154,8 @@ def skin_grad(t: float):
     return _sample_ramp(RAMP_ALCIDES_SKIN, t)
 
 
-def shade_forged_gold(sheet: TextureSheet128, rect, light_bias: float = 0.0, engraved: bool = True, rivets: bool = False):
-    """Hand-forged baroque antique gold with subtle hammered patina, micro-scratches & dark bevels."""
+def shade_forged_gold(sheet: TextureSheet128, rect, light_bias: float = 0.0, engraved: bool = True, rivets: bool = False, ramp=RAMP_ANTIQUE_GOLD):
+    """Hand-forged baroque metal (gold or silver-steel) with subtle hammered patina & bevels."""
     _, _, w, h = rect
     mx = (w - 1) * 0.5
     for ry in range(h):
@@ -172,12 +179,12 @@ def shade_forged_gold(sheet: TextureSheet128, rect, light_bias: float = 0.0, eng
                     t = 0.10 if (rx == 0 and ry == 0) else 0.22
                 elif engraved and w >= 8 and h >= 8 and (rx in (1, w - 2) or ry in (1, h - 2)):
                     t += 0.22  # recessed gothic groove
-            sheet.set_px(rect, rx, ry, gold_grad(t))
+            sheet.set_px(rect, rx, ry, _sample_ramp(ramp, t))
     if rivets and w >= 8 and h >= 8:
         for cx, cy in ((2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)):
-            sheet.set_px(rect, cx, cy, RAMP_ANTIQUE_GOLD[0])
+            sheet.set_px(rect, cx, cy, ramp[0])
             if cy + 1 < h - 1:
-                sheet.set_px(rect, cx, cy + 1, RAMP_ANTIQUE_GOLD[4])
+                sheet.set_px(rect, cx, cy + 1, ramp[4])
 
 
 def shade_hammered_plate(sheet: TextureSheet128, rect, ramp, diagonal_sheen: bool = True):
@@ -342,44 +349,50 @@ def paint_laurel_band(sheet: TextureSheet128, rect, y0: int):
 # ===========================================================================
 def build_tank(is_t2: bool):
     sheet = TextureSheet128()
+    plate = RAMP_ANTIQUE_GOLD if is_t2 else RAMP_KNIGHT_STEEL
 
-    # --- Head: Regal Greco-Roman Sculpted Golden Death Mask (16x16 native!) ---
+    # --- Head: Regal Greco-Roman Sculpted Death Mask (16x16 native!) ---
     helm_uvs = sheet.alloc_symmetric_box(16, 16, 16, share_caps=False, share_sides=True, share_back=False)
     sheet.fill_face(helm_uvs["down"], C_TRANSPARENT)
 
     hu = helm_uvs["up"]
-    shade_forged_gold(sheet, hu, light_bias=-0.04, engraved=True, rivets=True)
+    shade_forged_gold(sheet, hu, light_bias=-0.04, engraved=True, rivets=True, ramp=plate)
     for ry in range(1, 15):
         sheet.set_px(hu, 7, ry, RAMP_ANTIQUE_GOLD[0])
         sheet.set_px(hu, 8, ry, RAMP_ANTIQUE_GOLD[2])
-        sheet.set_px(hu, 4, ry, RAMP_ANTIQUE_GOLD[4])
-        sheet.set_px(hu, 11, ry, RAMP_ANTIQUE_GOLD[4])
+        sheet.set_px(hu, 4, ry, plate[4])
+        sheet.set_px(hu, 11, ry, plate[4])
     for ry in range(2, 12):
         sheet.set_px(hu, 1, ry, RAMP_LAUREL[0 if ry % 2 == 0 else 2])
         sheet.set_px(hu, 14, ry, RAMP_LAUREL[0 if ry % 2 == 0 else 2])
 
     he = helm_uvs["east"]
-    shade_forged_gold(sheet, he, light_bias=0.04, engraved=True, rivets=False)
+    shade_forged_gold(sheet, he, light_bias=0.04, engraved=True, rivets=False, ramp=plate)
     paint_laurel_band(sheet, he, 1)
     sheet.hline(he, 3, RAMP_ANTIQUE_GOLD[0], 1, 15)
-    sheet.hline(he, 4, RAMP_ANTIQUE_GOLD[4], 1, 15)
-    # Sculpted circular ear-vox pod with fine gold bezel
+    sheet.hline(he, 4, plate[4], 1, 15)
+    # Sculpted medieval gold temple medallion (replaces robotic ear-vox pod)
     sheet.fill_rect(he, 6, 7, 10, 11, RAMP_ANTIQUE_GOLD[1])
-    sheet.fill_rect(he, 7, 8, 9, 10, RAMP_BLACK_IRON[4])
-    sheet.set_px(he, 7, 8, RAMP_BLACK_IRON[1])
+    sheet.fill_rect(he, 7, 8, 9, 10, RAMP_CRIMSON[2])
+    sheet.set_px(he, 7, 8, RAMP_CRIMSON[0])
     sheet.hline(he, 12, RAMP_CRIMSON[3], 2, 14)
-    sheet.paint_beveled_trim(he, RAMP_BLACK_IRON, horizontal=True, pos=14, thickness=2, dark_ends=False)
+    sheet.fill_rect(he, 0, 14, 16, 16, RAMP_CRIMSON[4])
+    sheet.hline(he, 14, RAMP_ANTIQUE_GOLD[2], 1, 15)
 
     hs = helm_uvs["south"]
-    shade_forged_gold(sheet, hs, light_bias=0.08, engraved=True, rivets=True)
+    shade_forged_gold(sheet, hs, light_bias=0.08, engraved=True, rivets=False, ramp=plate)
     paint_laurel_band(sheet, hs, 1)
     sheet.fill_rect(hs, 6, 0, 10, 3, RAMP_CRIMSON[2])
     sheet.vline(hs, 7, RAMP_ANTIQUE_GOLD[0], 4, 13)
-    sheet.vline(hs, 8, RAMP_ANTIQUE_GOLD[4], 4, 13)
-    for vy in (6, 8, 10):
-        sheet.hline(hs, vy, RAMP_BLACK_IRON[4], 3, 6)
-        sheet.hline(hs, vy, RAMP_BLACK_IRON[4], 10, 13)
-    sheet.paint_beveled_trim(hs, RAMP_BLACK_IRON, horizontal=True, pos=14, thickness=2, dark_ends=False)
+    sheet.vline(hs, 8, RAMP_ANTIQUE_GOLD[3], 4, 13)
+    # Ornamental crimson-and-gold nape relief (replaces mechanical cooling vents)
+    for dy in (6, 8, 10):
+        sheet.hline(hs, dy, RAMP_ANTIQUE_GOLD[3], 3, 6)
+        sheet.hline(hs, dy, RAMP_ANTIQUE_GOLD[3], 10, 13)
+    sheet.set_px(hs, 4, 7, RAMP_CRIMSON[2])
+    sheet.set_px(hs, 11, 7, RAMP_CRIMSON[2])
+    sheet.fill_rect(hs, 0, 14, 16, 16, RAMP_CRIMSON[4])
+    sheet.hline(hs, 14, RAMP_ANTIQUE_GOLD[2], 1, 15)
 
     # Tragic horror / death-agony Death Mask of Sanguinius (raised inner brows, haunted wide eyes, silent gasp!)
     hn = helm_uvs["north"]
@@ -387,7 +400,7 @@ def build_tank(is_t2: bool):
         v = ry / 15.0
         for rx in range(16):
             cx = abs(rx - 7.5)
-            # Subtle warm forged-gold dome + gaunt sunken cheeks below cheekbones
+            # Subtle warm forged dome + gaunt sunken cheeks below cheekbones
             t = 0.20 + 0.34 * ((cx / 7.5) ** 1.65) + 0.24 * v
             if 2 <= ry <= 4 and cx <= 4.0:
                 t -= 0.14  # forehead highlight
@@ -402,7 +415,7 @@ def build_tank(is_t2: bool):
                 t += 0.08
             elif h_hash == 1:
                 t -= 0.06
-            sheet.set_px(hn, rx, ry, gold_grad(t))
+            sheet.set_px(hn, rx, ry, _sample_ramp(plate, t))
 
     # Temple-only laurel framing (leaves center forehead x=5..10 pure sculpted gold!)
     for lx, ly, col in (
@@ -460,22 +473,13 @@ def build_tank(is_t2: bool):
     sheet.hline(hn, 14, RAMP_ANTIQUE_GOLD[2], 6, 10)
     sheet.hline(hn, 15, RAMP_BLACK_IRON[4], 3, 13)
 
-    # 3D Adrenal Respirator Tubes on lower jaw cheeks
-    resp_uvs = sheet.alloc_symmetric_box(2, 4, 4, share_caps=True, share_sides=True, share_back=True)
-    for f in ("up", "north", "east"):
-        shade_hammered_plate(sheet, resp_uvs[f], RAMP_BLACK_IRON, diagonal_sheen=False)
-    sheet.hline(resp_uvs["east"], 1, RAMP_BLACK_IRON[1])
-    sheet.hline(resp_uvs["east"], 3, RAMP_BLACK_IRON[4])
-
     head_cubes = [
         make_geo_cube_128([-4.0, 24.0, -4.0], [8.0, 8.0, 8.0], helm_uvs, inflate=0.52),
-        make_geo_cube_128([-4.95, 24.1, -3.5], [1.0, 2.2, 2.2], resp_uvs),
-        make_geo_cube_128([3.95, 24.1, -3.5], [1.0, 2.2, 2.2], resp_uvs),
     ]
     if not is_t2:
         crest_uvs = sheet.alloc_symmetric_box(4, 4, 14, share_caps=True, share_sides=True, share_back=True)
         for f in ("up", "north", "east"):
-            shade_forged_gold(sheet, crest_uvs[f], engraved=False)
+            shade_forged_gold(sheet, crest_uvs[f], engraved=False, ramp=plate)
         sheet.hline(crest_uvs["east"], 2, RAMP_CRIMSON[1])
         sheet.paint_beveled_trim(crest_uvs["up"], RAMP_IVORY, horizontal=False, pos=1, thickness=2)
         head_cubes.append(make_geo_cube_128([-1.0, 32.3, -3.5], [2.0, 2.2, 7.0], crest_uvs))
@@ -506,11 +510,11 @@ def build_tank(is_t2: bool):
             make_geo_cube_128([4.4, 32.5, 1.2], [1.1, 1.6, 1.0], halo_sp_s_uvs),
         ])
 
-    # --- Body: Hand-Forged Baroque Antique Gold Cuirass + Winged Aquila + Purity Seal ---
+    # --- Body: Hand-Forged Baroque Cuirass (T1 Silver-Steel+Gold / T2 Burnished Gold) + Winged Aquila ---
     body_uvs = sheet.alloc_symmetric_box(16, 24, 8, share_caps=True, share_sides=True, share_back=False)
-    sheet.fill_face(body_uvs["up"], RAMP_ANTIQUE_GOLD[4])
+    sheet.fill_face(body_uvs["up"], plate[4])
     for f in ("south", "east"):
-        shade_forged_gold(sheet, body_uvs[f], engraved=True, rivets=(f == "south"))
+        shade_forged_gold(sheet, body_uvs[f], engraved=True, rivets=(f == "south"), ramp=plate)
 
     fn = body_uvs["north"]
     for ry in range(24):
@@ -544,13 +548,13 @@ def build_tank(is_t2: bool):
                 base += 0.11
             elif h_hash == 2:
                 base -= 0.09
-            sheet.set_px(fn, rx, ry, gold_grad(base))
-    # Corner cuirass rivets & fine engraved side borders
+            sheet.set_px(fn, rx, ry, _sample_ramp(plate, base))
+    # Corner cuirass rivets & fine engraved side borders (antique gold trim on both tiers!)
     for cx, cy in ((1, 2), (14, 2), (1, 15), (14, 15)):
         sheet.set_px(fn, cx, cy, RAMP_ANTIQUE_GOLD[0])
-        sheet.set_px(fn, cx, cy + 1, RAMP_ANTIQUE_GOLD[4])
-    sheet.vline(fn, 0, RAMP_ANTIQUE_GOLD[4], 1, 17)
-    sheet.vline(fn, 15, RAMP_ANTIQUE_GOLD[4], 1, 17)
+        sheet.set_px(fn, cx, cy + 1, plate[4])
+    sheet.vline(fn, 0, RAMP_ANTIQUE_GOLD[3], 1, 17)
+    sheet.vline(fn, 15, RAMP_ANTIQUE_GOLD[3], 1, 17)
 
     # Sweeping Winged Ivory Blood-Drop Aquila across chest
     wing_pts = (
@@ -574,8 +578,8 @@ def build_tank(is_t2: bool):
     sheet.set_px(fn, 12, 14, RAMP_IVORY[1])
     sheet.set_px(fn, 12, 15, RAMP_IVORY[2])
 
-    # Ornate heavy belt with gold link plates
-    sheet.fill_rect(fn, 0, 17, 16, 20, RAMP_BLACK_IRON[3])
+    # Ornate heavy crimson-gold knight belt
+    sheet.fill_rect(fn, 0, 17, 16, 20, RAMP_CRIMSON[4])
     sheet.paint_beveled_trim(fn, RAMP_ANTIQUE_GOLD, horizontal=True, pos=17, thickness=1)
     sheet.paint_beveled_trim(fn, RAMP_ANTIQUE_GOLD, horizontal=True, pos=19, thickness=1)
     for bx in (2, 4, 11, 13):
@@ -587,11 +591,25 @@ def build_tank(is_t2: bool):
     sheet.vline(fn, 7, RAMP_CRIMSON[1], 20, 24)
     sheet.vline(fn, 8, RAMP_CRIMSON[2], 20, 24)
 
+    # Clean sculpted medieval knight backplate (NO hanging cloth/cape!)
     fs = body_uvs["south"]
+    sheet.border_rect(fs, RAMP_ANTIQUE_GOLD[2], top=True, bottom=False, left=True, right=True)
+    # Shoulder blade contours & sculpted dorsal spine ridge
+    for ry in range(3, 10):
+        sheet.set_px(fs, 3, ry, plate[0])
+        sheet.set_px(fs, 12, ry, plate[0])
+        sheet.set_px(fs, 4, ry, plate[4])
+        sheet.set_px(fs, 11, ry, plate[4])
     sheet.vline(fs, 7, RAMP_ANTIQUE_GOLD[0], 2, 17)
-    sheet.vline(fs, 8, RAMP_ANTIQUE_GOLD[4], 2, 17)
-    sheet.fill_rect(fs, 0, 17, 16, 20, RAMP_BLACK_IRON[3])
+    sheet.vline(fs, 8, plate[4], 2, 17)
+    sheet.hline(fs, 10, plate[4], 2, 14)
+    sheet.hline(fs, 13, plate[4], 3, 13)
+    if is_t2:
+        # Small sculpted blood-drop relief between shoulder blades on T2
+        paint_winged_drop_heraldry(sheet, fs, 7, 6, emissive=True)
+    sheet.fill_rect(fs, 0, 17, 16, 20, RAMP_CRIMSON[4])
     sheet.paint_beveled_trim(fs, RAMP_ANTIQUE_GOLD, horizontal=True, pos=17, thickness=1)
+    sheet.paint_beveled_trim(fs, RAMP_ANTIQUE_GOLD, horizontal=True, pos=19, thickness=1)
 
     # 3D High Gorget Collar (open front so Death Mask chin is visible!)
     gorget_fb = sheet.alloc_rect(18, 4)
@@ -600,41 +618,24 @@ def build_tank(is_t2: bool):
     gorget_north = sheet.alloc_rect(18, 4)
     sheet.fill_face(gorget_north, C_TRANSPARENT)
     for r in (gorget_fb, gorget_side):
-        shade_forged_gold(sheet, r, engraved=False)
+        shade_forged_gold(sheet, r, engraved=False, ramp=plate)
         sheet.paint_beveled_trim(r, RAMP_ANTIQUE_GOLD, horizontal=True, pos=0, thickness=1)
-    sheet.fill_face(gorget_cap, RAMP_BLACK_IRON[4])
+    sheet.fill_face(gorget_cap, RAMP_CRIMSON[4])
     collar_uvs = {"up": gorget_cap, "down": gorget_cap, "north": gorget_north, "south": gorget_fb, "east": gorget_side, "west": gorget_side}
 
     # 3D Winged Belt Buckle
     buckle_uvs = sheet.alloc_symmetric_box(6, 4, 2, share_caps=True, share_sides=True, share_back=True)
     for f in ("up", "east", "north"):
-        shade_forged_gold(sheet, buckle_uvs[f], light_bias=-0.08, engraved=False)
+        shade_forged_gold(sheet, buckle_uvs[f], light_bias=-0.08, engraved=False, ramp=plate)
     sheet.set_px(buckle_uvs["north"], 1, 1, RAMP_IVORY[0])
     sheet.set_px(buckle_uvs["north"], 4, 1, RAMP_IVORY[0])
     sheet.set_px(buckle_uvs["north"], 2, 1, C_SOLAR_CORE if is_t2 else RAMP_CRIMSON[0], emissive=is_t2)
     sheet.set_px(buckle_uvs["north"], 3, 1, RAMP_CRIMSON[1])
 
-    # Compact 1-cube axis-aligned back jump-pack / reliquary (rotation=None — Epic Fight safe!)
-    pack_uvs = sheet.alloc_symmetric_box(12, 14, 4, share_caps=True, share_sides=True, share_back=False)
-    for f in ("north", "east", "up"):
-        shade_hammered_plate(sheet, pack_uvs[f], RAMP_BLACK_IRON)
-    sheet.paint_beveled_trim(pack_uvs["up"], RAMP_ANTIQUE_GOLD, horizontal=True, pos=0, thickness=1)
-    ps = pack_uvs["south"]
-    shade_hammered_plate(sheet, ps, RAMP_BLACK_IRON)
-    sheet.border_rect(ps, RAMP_ANTIQUE_GOLD[2])
-    sheet.fill_rect(ps, 3, 3, 9, 11, RAMP_ANTIQUE_GOLD[2])
-    sheet.fill_rect(ps, 4, 4, 8, 10, RAMP_BLACK_IRON[4])
-    paint_blood_drop_gem(sheet, ps, 5, 7, emissive=True)
-    if is_t2:
-        for vy in (4, 6, 8, 10):
-            sheet.set_px(ps, 1, vy, C_SOLAR_HI, emissive=True)
-            sheet.set_px(ps, 10, vy, C_SOLAR_HI, emissive=True)
-
     body_cubes = [
         make_geo_cube_128([-4.0, 12.0, -2.0], [8.0, 12.0, 4.0], body_uvs, inflate=0.45),
         make_geo_cube_128([-4.6, 22.8, -2.6], [9.2, 2.0, 5.2], collar_uvs),
         make_geo_cube_128([-1.6, 11.75, -2.85], [3.2, 1.9, 0.55], buckle_uvs),
-        make_geo_cube_128([-3.0, 15.0, 2.25], [6.0, 7.0, 1.8], pack_uvs),
     ]
 
     waist_uvs = sheet.alloc_symmetric_box(16, 8, 8, share_caps=True, share_sides=True, share_back=True)
@@ -647,112 +648,108 @@ def build_tank(is_t2: bool):
         make_geo_cube_128([-4.0, 11.5, -2.0], [8.0, 4.0, 4.0], waist_uvs, inflate=0.34),
     ]
 
-    # --- Arms: Forged Articulated Vambraces + Baroque Gothic Pauldrons + Detailed T2 Flanges ---
+    # --- Arms: Forged Articulated Vambraces + Streamlined Medieval Pauldrons ---
     arm_uvs = sheet.alloc_symmetric_box(8, 24, 8, share_caps=True, share_sides=True, share_back=True)
-    sheet.fill_face(arm_uvs["up"], RAMP_BLACK_IRON[3])
+    sheet.fill_face(arm_uvs["up"], RAMP_CRIMSON[4])
     for f in ("north", "east"):
         r = arm_uvs[f]
-        shade_forged_gold(sheet, r, engraved=True, rivets=False)
-        # Articulated blackened-steel elbow ribbing
-        sheet.fill_rect(r, 0, 8, 8, 12, RAMP_BLACK_IRON[3])
-        sheet.hline(r, 9, RAMP_BLACK_IRON[1], 1, 7)
-        sheet.hline(r, 11, RAMP_BLACK_IRON[4])
-        # Overlapping forged forearm vambrace (NO flat white rubber wristbands!)
+        shade_forged_gold(sheet, r, engraved=True, rivets=False, ramp=plate)
+        # Quilted royal crimson gambeson elbow joint (replaces robotic black-iron ribbing)
+        sheet.fill_rect(r, 0, 8, 8, 12, RAMP_CRIMSON[3])
+        sheet.hline(r, 8, RAMP_ANTIQUE_GOLD[3], 1, 7)
+        sheet.hline(r, 9, RAMP_CRIMSON[2], 1, 7)
+        sheet.hline(r, 11, RAMP_CRIMSON[4])
+        # Overlapping forged forearm vambrace
         sheet.paint_beveled_trim(r, RAMP_ANTIQUE_GOLD, horizontal=True, pos=12, thickness=1)
-        sheet.hline(r, 15, RAMP_ANTIQUE_GOLD[4])
+        sheet.hline(r, 15, plate[4])
         sheet.set_px(r, 1, 14, RAMP_ANTIQUE_GOLD[0])
         sheet.set_px(r, 6, 14, RAMP_ANTIQUE_GOLD[0])
-        # Small crimson-gold cuff trim & blackened armored gauntlet
+        # Crimson-gold cuff trim & leather-lined gauntlet
         sheet.hline(r, 17, RAMP_CRIMSON[2], 1, 7)
         sheet.paint_beveled_trim(r, RAMP_ANTIQUE_GOLD, horizontal=True, pos=18, thickness=1)
-        shade_hammered_plate(sheet, (r[0], r[1] + 19, 8, 5), RAMP_BLACK_IRON, diagonal_sheen=False)
+        sheet.fill_rect(r, 0, 19, 8, 24, RAMP_CRIMSON[4])
         sheet.hline(r, 20, RAMP_ANTIQUE_GOLD[1], 1, 7)
+        sheet.hline(r, 21, RAMP_ANTIQUE_GOLD[3], 1, 7)
         sheet.set_px(r, 2, 22, RAMP_ANTIQUE_GOLD[0])
         sheet.set_px(r, 5, 22, RAMP_ANTIQUE_GOLD[0])
 
-    # Clean Majestic Forged-Gold Pauldrons (uncluttered Dante dome + side blood-drop recess)
-    paul_uvs = sheet.alloc_symmetric_box(11, 8, 11, share_caps=True, share_sides=True, share_back=True)
+    # Streamlined Medieval Forged Pauldrons (T1 silver-steel+gold / T2 burnished gold)
+    paul_uvs = sheet.alloc_symmetric_box(10, 7, 10, share_caps=True, share_sides=True, share_back=True)
     pu = paul_uvs["up"]
-    shade_forged_gold(sheet, pu, light_bias=-0.04, engraved=True, rivets=False)
-    sheet.fill_rect(pu, 3, 3, 8, 8, RAMP_CRIMSON[2])
-    sheet.border_rect((pu[0] + 3, pu[1] + 3, 5, 5), RAMP_ANTIQUE_GOLD[4])
+    shade_forged_gold(sheet, pu, light_bias=-0.04, engraved=True, rivets=False, ramp=plate)
+    sheet.fill_rect(pu, 3, 3, 7, 7, RAMP_CRIMSON[2])
+    sheet.border_rect((pu[0] + 3, pu[1] + 3, 4, 4), RAMP_ANTIQUE_GOLD[3])
 
     pn = paul_uvs["north"]
-    shade_forged_gold(sheet, pn, light_bias=-0.02, engraved=True, rivets=False)
-    sheet.border_rect((pn[0] + 1, pn[1] + 1, 9, 5), RAMP_ANTIQUE_GOLD[4])
+    shade_forged_gold(sheet, pn, light_bias=-0.02, engraved=True, rivets=False, ramp=plate)
+    sheet.border_rect((pn[0] + 1, pn[1] + 1, 8, 4), RAMP_ANTIQUE_GOLD[3])
     sheet.set_px(pn, 2, 2, RAMP_ANTIQUE_GOLD[0])
-    sheet.set_px(pn, 8, 2, RAMP_ANTIQUE_GOLD[0])
-    sheet.hline(pn, 6, RAMP_CRIMSON[2], 1, 10)
-    sheet.hline(pn, 7, RAMP_ANTIQUE_GOLD[4], 0, 11)
+    sheet.set_px(pn, 7, 2, RAMP_ANTIQUE_GOLD[0])
+    sheet.hline(pn, 5, RAMP_CRIMSON[2], 1, 9)
+    sheet.hline(pn, 6, plate[4], 0, 10)
 
     pe = paul_uvs["east"]
-    shade_forged_gold(sheet, pe, light_bias=0.0, engraved=True, rivets=False)
-    sheet.fill_rect(pe, 3, 2, 8, 6, RAMP_BLACK_IRON[4])
-    sheet.border_rect((pe[0] + 2, pe[1] + 1, 7, 5), RAMP_ANTIQUE_GOLD[4])
-    # Bold simple crimson blood-drop emblem on outer side
-    sheet.set_px(pe, 5, 2, RAMP_CRIMSON[0])
-    sheet.set_px(pe, 4, 3, RAMP_CRIMSON[1])
-    sheet.set_px(pe, 5, 3, C_SOLAR_CORE if is_t2 else RAMP_CRIMSON[0], emissive=is_t2)
-    sheet.set_px(pe, 6, 3, RAMP_CRIMSON[2])
-    sheet.set_px(pe, 5, 4, C_SOLAR_HI if is_t2 else RAMP_CRIMSON[1], emissive=is_t2)
-    sheet.hline(pe, 6, RAMP_CRIMSON[2], 1, 10)
-    sheet.hline(pe, 7, RAMP_ANTIQUE_GOLD[4], 0, 11)
+    shade_forged_gold(sheet, pe, light_bias=0.0, engraved=True, rivets=False, ramp=plate)
+    sheet.fill_rect(pe, 3, 2, 7, 5, RAMP_CRIMSON[4])
+    sheet.border_rect((pe[0] + 2, pe[1] + 1, 6, 4), RAMP_ANTIQUE_GOLD[3])
+    # Subtle crimson blood-drop emblem on outer shoulder
+    sheet.set_px(pe, 4, 2, RAMP_CRIMSON[0])
+    sheet.set_px(pe, 5, 2, RAMP_CRIMSON[1])
+    sheet.set_px(pe, 4, 3, C_SOLAR_CORE if is_t2 else RAMP_CRIMSON[0], emissive=is_t2)
+    sheet.set_px(pe, 5, 3, RAMP_CRIMSON[2])
+    sheet.hline(pe, 5, RAMP_CRIMSON[2], 1, 9)
+    sheet.hline(pe, 6, plate[4], 0, 10)
 
     rarm_cubes = [
         make_geo_cube_128([-8.0, 12.0, -2.0], [4.0, 12.0, 4.0], arm_uvs, inflate=0.32),
-        make_geo_cube_128([-8.6, 20.5, -2.6], [5.2, 4.2, 5.2], paul_uvs, inflate=0.22),
+        make_geo_cube_128([-8.3, 20.6, -2.4], [4.8, 3.6, 4.8], paul_uvs, inflate=0.14),
     ]
     larm_cubes = [
         make_geo_cube_128([4.0, 12.0, -2.0], [4.0, 12.0, 4.0], arm_uvs, inflate=0.32),
-        make_geo_cube_128([3.4, 20.5, -2.6], [5.2, 4.2, 5.2], paul_uvs, inflate=0.22),
+        make_geo_cube_128([3.5, 20.6, -2.4], [4.8, 3.6, 4.8], paul_uvs, inflate=0.14),
     ]
     if is_t2:
-        # Clean forged gold-rimmed asymmetric Dante pauldron flanges (no noisy double borders)
-        fl_r = sheet.alloc_symmetric_box(10, 4, 10, share_caps=True, share_sides=True, share_back=True)
-        shade_hammered_plate(sheet, fl_r["up"], RAMP_CRIMSON, diagonal_sheen=True)
+        # Low-profile enameled medieval upper shoulder lames
+        fl_r = sheet.alloc_symmetric_box(8, 2, 9, share_caps=True, share_sides=True, share_back=True)
+        sheet.shade_cloth_panel(fl_r["up"], RAMP_CRIMSON, folds=False, ao_top=False, ao_bottom=False)
         sheet.border_rect(fl_r["up"], RAMP_ANTIQUE_GOLD[1])
         sheet.set_px(fl_r["up"], 4, 4, RAMP_ANTIQUE_GOLD[0])
-        sheet.set_px(fl_r["up"], 5, 5, RAMP_ANTIQUE_GOLD[2])
         for f in ("north", "east"):
-            shade_hammered_plate(sheet, fl_r[f], RAMP_CRIMSON, diagonal_sheen=False)
+            sheet.shade_cloth_panel(fl_r[f], RAMP_CRIMSON, folds=False, ao_top=False, ao_bottom=False)
             sheet.border_rect(fl_r[f], RAMP_ANTIQUE_GOLD[1])
-            sheet.set_px(fl_r[f], 4, 1, RAMP_ANTIQUE_GOLD[0])
-            sheet.set_px(fl_r[f], 5, 1, RAMP_ANTIQUE_GOLD[2])
 
-        fl_l = sheet.alloc_symmetric_box(10, 4, 10, share_caps=True, share_sides=True, share_back=True)
-        shade_hammered_plate(sheet, fl_l["up"], RAMP_IVORY, diagonal_sheen=True)
+        fl_l = sheet.alloc_symmetric_box(8, 2, 9, share_caps=True, share_sides=True, share_back=True)
+        sheet.shade_cloth_panel(fl_l["up"], RAMP_IVORY, folds=False, ao_top=False, ao_bottom=False)
         sheet.border_rect(fl_l["up"], RAMP_ANTIQUE_GOLD[1])
         sheet.set_px(fl_l["up"], 4, 4, RAMP_ANTIQUE_GOLD[0])
-        sheet.set_px(fl_l["up"], 5, 5, RAMP_ANTIQUE_GOLD[2])
         for f in ("north", "east"):
-            shade_hammered_plate(sheet, fl_l[f], RAMP_IVORY, diagonal_sheen=False)
+            sheet.shade_cloth_panel(fl_l[f], RAMP_IVORY, folds=False, ao_top=False, ao_bottom=False)
             sheet.border_rect(fl_l[f], RAMP_ANTIQUE_GOLD[1])
-            sheet.set_px(fl_l[f], 4, 1, RAMP_ANTIQUE_GOLD[0])
-            sheet.set_px(fl_l[f], 5, 1, RAMP_ANTIQUE_GOLD[2])
-        rarm_cubes.append(make_geo_cube_128([-9.1, 23.0, -2.5], [4.9, 2.0, 5.0], fl_r))
-        larm_cubes.append(make_geo_cube_128([4.2, 23.0, -2.5], [4.9, 2.0, 5.0], fl_l))
+        rarm_cubes.append(make_geo_cube_128([-8.1, 23.6, -2.2], [4.2, 1.0, 4.4], fl_r))
+        larm_cubes.append(make_geo_cube_128([3.9, 23.6, -2.2], [4.2, 1.0, 4.4], fl_l))
 
-    # --- Legs & Boots: Forged Baroque Gold Greaves + Scrollwork Kneeguards + Riveted Sabatons ---
+    # --- Legs & Boots: Forged Greaves + Crimson Cloth Knees + Classic Sabatons ---
     leg_uvs = sheet.alloc_symmetric_box(8, 20, 8, share_caps=True, share_sides=True, share_back=False)
-    sheet.fill_face(leg_uvs["up"], RAMP_BLACK_IRON[4])
+    sheet.fill_face(leg_uvs["up"], RAMP_CRIMSON[4])
     for f in ("north", "east", "south"):
         r = leg_uvs[f]
-        shade_forged_gold(sheet, r, engraved=True, rivets=False)
-        # Overlapping thigh plate seam & gothic shin trim
-        sheet.hline(r, 4, RAMP_ANTIQUE_GOLD[4], 1, 7)
-        sheet.fill_rect(r, 0, 8, 8, 12, RAMP_BLACK_IRON[3])
-        sheet.hline(r, 9, RAMP_BLACK_IRON[1], 1, 7)
-        sheet.hline(r, 15, RAMP_BLACK_IRON[4])
+        shade_forged_gold(sheet, r, engraved=True, rivets=False, ramp=plate)
+        # Overlapping thigh plate seam & quilted crimson knee backing
+        sheet.hline(r, 4, plate[4], 1, 7)
+        sheet.fill_rect(r, 0, 8, 8, 12, RAMP_CRIMSON[3])
+        sheet.hline(r, 8, RAMP_ANTIQUE_GOLD[3], 1, 7)
+        sheet.hline(r, 9, RAMP_CRIMSON[2], 1, 7)
+        sheet.hline(r, 15, plate[4])
         if f == "north":
             sheet.vline(r, 3, RAMP_ANTIQUE_GOLD[0], 13, 19)
-            sheet.vline(r, 4, RAMP_ANTIQUE_GOLD[4], 13, 19)
+            sheet.vline(r, 4, plate[4], 13, 19)
 
     # 3D forged kneeguards with gold scrollwork around blood-drop gem
     knee_uvs = sheet.alloc_symmetric_box(7, 5, 2, share_caps=True, share_sides=True, share_back=True)
     for f in ("up", "east", "north"):
-        shade_forged_gold(sheet, knee_uvs[f], light_bias=-0.06, engraved=False)
+        shade_forged_gold(sheet, knee_uvs[f], light_bias=-0.06, engraved=False, ramp=plate)
     kn = knee_uvs["north"]
-    sheet.border_rect(kn, RAMP_ANTIQUE_GOLD[4])
+    sheet.border_rect(kn, RAMP_ANTIQUE_GOLD[3])
     sheet.hline(kn, 0, RAMP_ANTIQUE_GOLD[0], 1, 6)
     sheet.set_px(kn, 1, 2, RAMP_ANTIQUE_GOLD[0])
     sheet.set_px(kn, 5, 2, RAMP_ANTIQUE_GOLD[0])
@@ -761,22 +758,15 @@ def build_tank(is_t2: bool):
     sheet.set_px(kn, 3, 3, RAMP_CRIMSON[2])
 
     boot_uvs = sheet.alloc_symmetric_box(8, 10, 8, share_caps=True, share_sides=True, share_back=True)
-    sheet.fill_face(boot_uvs["up"], RAMP_ANTIQUE_GOLD[3])
+    sheet.fill_face(boot_uvs["up"], plate[3])
     for f in ("north", "east"):
         r = boot_uvs[f]
-        shade_forged_gold(sheet, r, engraved=False, rivets=True)
-        sheet.paint_beveled_trim(r, RAMP_BLACK_IRON, horizontal=True, pos=0, thickness=2)
-        sheet.hline(r, 2, RAMP_CRIMSON[2], 1, 7)
+        shade_forged_gold(sheet, r, engraved=False, rivets=True, ramp=plate)
+        # Crimson-gold knight cuff (replaces heavy black-iron band; iron kept only on sole)
+        sheet.fill_rect(r, 0, 0, 8, 2, RAMP_CRIMSON[3])
+        sheet.hline(r, 0, RAMP_ANTIQUE_GOLD[1], 1, 7)
+        sheet.hline(r, 2, RAMP_ANTIQUE_GOLD[3], 1, 7)
         sheet.fill_rect(r, 0, 8, 8, 10, RAMP_BLACK_IRON[4])
-
-    # 3D riveted armored toe plates
-    toe_uvs = sheet.alloc_symmetric_box(8, 4, 2, share_caps=True, share_sides=True, share_back=True)
-    for f in ("up", "east", "north"):
-        shade_forged_gold(sheet, toe_uvs[f], light_bias=-0.05, engraved=False)
-    sheet.hline(toe_uvs["north"], 0, RAMP_ANTIQUE_GOLD[0], 1, 7)
-    sheet.set_px(toe_uvs["north"], 1, 1, RAMP_ANTIQUE_GOLD[0])
-    sheet.set_px(toe_uvs["north"], 6, 1, RAMP_ANTIQUE_GOLD[0])
-    sheet.hline(toe_uvs["north"], 3, RAMP_BLACK_IRON[4])
 
     rleg_cubes = [
         make_geo_cube_128([-4.0, 2.0, -2.0], [4.0, 10.0, 4.0], leg_uvs, inflate=0.28),
@@ -788,20 +778,10 @@ def build_tank(is_t2: bool):
     ]
     rboot_cubes = [
         make_geo_cube_128([-4.0, 0.0, -2.0], [4.0, 5.0, 4.0], boot_uvs, inflate=0.48),
-        make_geo_cube_128([-3.9, 0.0, -3.15], [3.8, 2.2, 0.65], toe_uvs),
     ]
     lboot_cubes = [
         make_geo_cube_128([0.0, 0.0, -2.0], [4.0, 5.0, 4.0], boot_uvs, inflate=0.48),
-        make_geo_cube_128([0.1, 0.0, -3.15], [3.8, 2.2, 0.65], toe_uvs),
     ]
-    if is_t2:
-        cond_uvs = sheet.alloc_symmetric_box(2, 5, 4, share_caps=True, share_sides=True, share_back=True)
-        for f in ("up", "north", "east"):
-            sheet.fill_face(cond_uvs[f], RAMP_ANTIQUE_GOLD[4])
-        sheet.set_px(cond_uvs["east"], 1, 2, C_SOLAR_HI, emissive=True)
-        sheet.set_px(cond_uvs["east"], 2, 2, C_SOLAR_CORE, emissive=True)
-        rboot_cubes.append(make_geo_cube_128([-5.1, 1.0, -1.0], [1.0, 2.5, 2.0], cond_uvs))
-        lboot_cubes.append(make_geo_cube_128([4.1, 1.0, -1.0], [1.0, 2.5, 2.0], cond_uvs))
 
     return make_standard_armor_bones(
         head_cubes, body_cubes, leg_torso_cubes,
@@ -842,13 +822,13 @@ def build_berserker(is_t2: bool):
     hn = helm_uvs["north"]
     sheet.shade_cloth_panel(hn, RAMP_ALCIDES_SHROUD, folds=True, ao_top=True, ao_bottom=True)
     # Razor-narrow darkened eye slit with piercing fiery glow
-    sheet.fill_rect(hn, 2, 6, 14, 9, (10, 6, 8, 255))
+    sheet.fill_rect(hn, 1, 6, 15, 9, (10, 6, 8, 255))
     em_eyes = []
     for ex, ey, col in (
-        (4, 7, C_EMBER_RED), (5, 7, C_EMBER_HI), (6, 7, C_EMBER_CORE),
-        (5, 8, C_EMBER_RED),
-        (11, 7, C_EMBER_RED), (10, 7, C_EMBER_HI), (9, 7, C_EMBER_CORE),
-        (10, 8, C_EMBER_RED),
+        (3, 7, C_EMBER_RED), (4, 7, C_EMBER_HI), (5, 7, C_EMBER_CORE),
+        (4, 8, C_EMBER_RED),
+        (12, 7, C_EMBER_RED), (11, 7, C_EMBER_HI), (10, 7, C_EMBER_CORE),
+        (11, 8, C_EMBER_RED),
     ):
         sheet.set_px(hn, ex, ey, col, emissive=True)
         em_eyes.append((ex, ey))
@@ -1087,12 +1067,6 @@ def build_berserker(is_t2: bool):
         (7, 19, RAMP_ALCIDES_PELT[2]), (8, 19, RAMP_ALCIDES_PELT[4]),
     ):
         sheet.set_px(fn, rx, ry, col)
-    # Crisp hanging silver chain below clasp
-    sheet.set_px(fn, 7, 20, RAMP_SILVER_CHAIN[0])
-    sheet.set_px(fn, 8, 20, RAMP_SILVER_CHAIN[3])
-    sheet.set_px(fn, 8, 21, RAMP_SILVER_CHAIN[0])
-    sheet.set_px(fn, 7, 22, RAMP_SILVER_CHAIN[1])
-    sheet.set_px(fn, 8, 23, RAMP_SILVER_CHAIN[2])
 
     body_cubes = [
         make_geo_cube_128([-4.0, 12.0, -2.0], [8.0, 12.0, 4.0], body_uvs, inflate=0.38),
@@ -1120,11 +1094,6 @@ def build_berserker(is_t2: bool):
         sheet.shade_cloth_panel(r, RAMP_ALCIDES_SHROUD, folds=True, ao_top=True, ao_bottom=True)
         sheet.paint_beveled_trim(r, RAMP_ALCIDES_PELT, horizontal=True, pos=0, thickness=2, dark_ends=False)
         sheet.hline(r, 9, RAMP_ALCIDES_PELT[2])
-    wn = waist_uvs["north"]
-    sheet.set_px(wn, 7, 2, RAMP_SILVER_CHAIN[0])
-    sheet.set_px(wn, 8, 2, RAMP_SILVER_CHAIN[2])
-    sheet.set_px(wn, 7, 3, RAMP_SILVER_CHAIN[1])
-    sheet.set_px(wn, 8, 3, RAMP_SILVER_CHAIN[3])
     leg_torso_cubes = [
         make_geo_cube_128([-4.0, 11.2, -2.0], [8.0, 4.8, 4.0], waist_uvs, inflate=0.35),
     ]
@@ -1258,6 +1227,8 @@ def build_berserker(is_t2: bool):
 # 16x16 INVENTORY ICONS (Tank & Berserker)
 # ---------------------------------------------------------------------------
 def make_tank_icons(tier_id: str, is_t2: bool):
+    plate = RAMP_ANTIQUE_GOLD if is_t2 else RAMP_KNIGHT_STEEL
+
     def put_sym(im: Image.Image, x: int, y: int, col):
         pset(im, x, y, col)
         pset(im, 15 - x, y, col)
@@ -1272,11 +1243,11 @@ def make_tank_icons(tier_id: str, is_t2: bool):
                 if y == 4:
                     col = RAMP_LAUREL[0 if x % 2 == 0 else 2]
                 elif y == 7 and x in (5, 6, 9, 10):
-                    col = C_SOLAR_CORE if x in (6, 9) else C_SOLAR_HI
+                    col = C_SOLAR_CORE if (is_t2 and x in (6, 9)) else (RAMP_CRIMSON[0] if not is_t2 else C_SOLAR_HI)
                 elif y in (10, 11) and x in (7, 8):
                     col = (18, 12, 10, 255)
                 else:
-                    col = RAMP_ANTIQUE_GOLD[1 if x in (5, 6) else (3 if x >= 10 else 2)]
+                    col = plate[1 if x in (5, 6) else (3 if x >= 10 else 2)]
                 pset(im, x, y, col)
         pset(im, 7, 5, RAMP_CRIMSON[0])
         pset(im, 8, 5, RAMP_CRIMSON[1])
@@ -1287,15 +1258,15 @@ def make_tank_icons(tier_id: str, is_t2: bool):
                 if y >= 10 and x == 3:
                     continue
                 if x == 3 and y <= 6:
-                    col = RAMP_BLACK_IRON[1 if y == 3 else 2]
+                    col = RAMP_ANTIQUE_GOLD[1 if y == 3 else 2]
                 elif y == 9:
-                    col = RAMP_BLACK_IRON[3]
+                    col = RAMP_CRIMSON[3]
                 elif y == 5 and x in (5, 6):
                     col = RAMP_IVORY[0]
                 elif y >= 10 and x >= 6:
                     col = RAMP_IVORY[1]
                 else:
-                    col = RAMP_ANTIQUE_GOLD[1 if x == 6 else (3 if x == 4 else 2)]
+                    col = plate[1 if x == 6 else (3 if x == 4 else 2)]
                 put_sym(im, x, y, col)
         pset(im, 7, 5, C_SOLAR_CORE if is_t2 else RAMP_CRIMSON[0])
         pset(im, 8, 5, C_SOLAR_HI if is_t2 else RAMP_CRIMSON[1])
@@ -1308,16 +1279,16 @@ def make_tank_icons(tier_id: str, is_t2: bool):
                 put_sym(im, x, y, RAMP_ANTIQUE_GOLD[1] if y == 2 else RAMP_IVORY[1])
         for y in range(5, 14):
             for x in range(4, 7):
-                col = RAMP_ANTIQUE_GOLD[0 if x == 5 else 2] if 8 <= y <= 10 else RAMP_ANTIQUE_GOLD[2 if x == 5 else 3]
+                col = plate[0 if x == 5 else 2] if 8 <= y <= 10 else plate[2 if x == 5 else 3]
                 if y == 13:
-                    col = RAMP_BLACK_IRON[3]
+                    col = RAMP_CRIMSON[3]
                 put_sym(im, x, y, col)
         put_sym(im, 5, 9, C_SOLAR_HI if is_t2 else RAMP_CRIMSON[1])
 
     def draw_boots(im: Image.Image):
         for y in range(6, 13):
             for x in range(3, 6):
-                col = RAMP_BLACK_IRON[2] if y == 6 else (RAMP_BLACK_IRON[4] if y == 12 else RAMP_ANTIQUE_GOLD[2])
+                col = RAMP_CRIMSON[3] if y == 6 else (RAMP_BLACK_IRON[4] if y == 12 else plate[2])
                 put_sym(im, x, y, col)
         for x in range(2, 6):
             put_sym(im, x, 11, RAMP_ANTIQUE_GOLD[1])

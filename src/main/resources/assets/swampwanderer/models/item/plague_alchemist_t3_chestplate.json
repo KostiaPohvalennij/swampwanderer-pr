@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "irons_spellbooks:item/plagued_chestplate"
+    "layer0": "swampwanderer:item/plague_alchemist_t3_chestplate"
   }
 }

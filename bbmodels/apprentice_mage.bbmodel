@@ -1,0 +1,2101 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "modded_entity",
+    "box_uv": false
+  },
+  "name": "apprentice_mage",
+  "model_identifier": "",
+  "visible_box": [
+    1,
+    1,
+    0
+  ],
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "timeline_setups": [],
+  "unhandled_root_fields": {},
+  "resolution": {
+    "width": 128,
+    "height": 128
+  },
+  "elements": [
+    {
+      "name": "armorHead_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.5,
+        23.5,
+        -4.5
+      ],
+      "to": [
+        4.5,
+        32.5,
+        4.5
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            18,
+            0,
+            36,
+            18
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            18,
+            18
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            54,
+            0,
+            72,
+            18
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            72,
+            0,
+            90,
+            18
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            90,
+            0,
+            108,
+            18
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            90,
+            0,
+            108,
+            18
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "03afc952-8134-432e-93dd-99d30fd850d3"
+    },
+    {
+      "name": "armorHead_1",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -7.0,
+        29.4,
+        -7.0
+      ],
+      "to": [
+        7.0,
+        30.25,
+        7.0
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            18,
+            28,
+            46
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            28,
+            18,
+            56,
+            46
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            56,
+            18,
+            84,
+            20
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            56,
+            18,
+            84,
+            20
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            84,
+            18,
+            112,
+            20
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            84,
+            18,
+            112,
+            20
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "0065eb9d-7efd-46af-aeda-01cccc7374e3"
+    },
+    {
+      "name": "armorHead_2",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.8,
+        30.15,
+        -4.8
+      ],
+      "to": [
+        4.8,
+        33.449999999999996,
+        4.8
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            56,
+            20,
+            75,
+            39
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            56,
+            20,
+            75,
+            39
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            108,
+            0,
+            127,
+            7
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            108,
+            7,
+            127,
+            14
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            75,
+            20,
+            94,
+            27
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            75,
+            20,
+            94,
+            27
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "68dd1468-4ac7-4107-a901-fedbee395d7d"
+    },
+    {
+      "name": "armorHead_3",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -3.5,
+        32.75,
+        -3.1
+      ],
+      "to": [
+        3.5,
+        36.25,
+        3.9
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0.0,
+        32.75,
+        0.4
+      ],
+      "rotation": [
+        -14.0,
+        0.0,
+        0.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            112,
+            14,
+            126,
+            28
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            112,
+            14,
+            126,
+            28
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            94,
+            20,
+            108,
+            27
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            94,
+            20,
+            108,
+            27
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            75,
+            27,
+            89,
+            34
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            75,
+            27,
+            89,
+            34
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "427863ff-88f6-4d47-a30e-c651442a3351"
+    },
+    {
+      "name": "armorHead_4",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -2.3,
+        35.5,
+        -1.2
+      ],
+      "to": [
+        2.3,
+        39.0,
+        3.3999999999999995
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0.0,
+        35.5,
+        1.1
+      ],
+      "rotation": [
+        -28.0,
+        0.0,
+        0.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            89,
+            27,
+            98,
+            36
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            89,
+            27,
+            98,
+            36
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            98,
+            27,
+            107,
+            34
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            98,
+            27,
+            107,
+            34
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            107,
+            28,
+            116,
+            35
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            107,
+            28,
+            116,
+            35
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "af2f6af3-3e9d-4fb3-92c8-f0cd1bb7ec50"
+    },
+    {
+      "name": "armorHead_5",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -1.2,
+        38.0,
+        0.4
+      ],
+      "to": [
+        1.2,
+        41.0,
+        2.8
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0.0,
+        38.0,
+        1.6
+      ],
+      "rotation": [
+        -44.0,
+        0.0,
+        0.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            116,
+            28,
+            121,
+            33
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            116,
+            28,
+            121,
+            33
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            121,
+            28,
+            126,
+            34
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            121,
+            28,
+            126,
+            34
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            116,
+            33,
+            121,
+            39
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            116,
+            33,
+            121,
+            39
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "c5223df1-4e90-437b-8ad2-22c258ab177a"
+    },
+    {
+      "name": "armorBody_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.35,
+        11.6,
+        -2.35
+      ],
+      "to": [
+        4.35,
+        24.2,
+        2.35
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            98,
+            35,
+            115,
+            44
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            98,
+            35,
+            115,
+            44
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            75,
+            36,
+            92,
+            61
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            56,
+            39,
+            73,
+            64
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            115,
+            39,
+            124,
+            64
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            115,
+            39,
+            124,
+            64
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "26c4f2d4-69f6-406a-bc0d-c36e47d82e07"
+    },
+    {
+      "name": "armorBody_1",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.75,
+        20.6,
+        -2.65
+      ],
+      "to": [
+        4.75,
+        24.200000000000003,
+        2.65
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            92,
+            44,
+            111,
+            55
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            92,
+            44,
+            111,
+            55
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            0,
+            46,
+            19,
+            53
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            19,
+            46,
+            38,
+            53
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            38,
+            46,
+            49,
+            53
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            38,
+            46,
+            49,
+            53
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "14e8850c-ab35-4900-83a6-22a25416e75e"
+    },
+    {
+      "name": "armorBody_2",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.65,
+        12.6,
+        -2.6
+      ],
+      "to": [
+        4.65,
+        14.5,
+        2.6
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            53,
+            19,
+            63
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            53,
+            19,
+            63
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            19,
+            53,
+            38,
+            57
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            92,
+            55,
+            111,
+            59
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            38,
+            53,
+            48,
+            57
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            38,
+            53,
+            48,
+            57
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "83e0bdff-889b-4248-8c89-940dda23efe3"
+    },
+    {
+      "name": "armorBody_3",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        2.0,
+        11.6,
+        -3.3
+      ],
+      "to": [
+        4.2,
+        13.899999999999999,
+        -2.3
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            108,
+            14,
+            112,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            108,
+            14,
+            112,
+            16
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            108,
+            20,
+            112,
+            25
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            108,
+            20,
+            112,
+            25
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            126,
+            14,
+            128,
+            19
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            126,
+            14,
+            128,
+            19
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "dd18d233-2f43-4602-978a-fe12c3f533a4"
+    },
+    {
+      "name": "armorBody_4",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -3.8,
+        11.6,
+        2.3
+      ],
+      "to": [
+        -1.0,
+        13.8,
+        3.4
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            75,
+            34,
+            81,
+            36
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            75,
+            34,
+            81,
+            36
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            121,
+            34,
+            127,
+            38
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            121,
+            34,
+            127,
+            38
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            126,
+            19,
+            128,
+            23
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            126,
+            19,
+            128,
+            23
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "0d6e951b-c099-4404-91fe-c8869eaafea3"
+    },
+    {
+      "name": "armorLeggingTorsoLayer_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.45,
+        11.1,
+        -2.45
+      ],
+      "to": [
+        4.45,
+        14.7,
+        2.45
+      ],
+      "inflate": 0.0,
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            19,
+            57,
+            37,
+            67
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            19,
+            57,
+            37,
+            67
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            37,
+            57,
+            55,
+            64
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            37,
+            57,
+            55,
+            64
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            92,
+            59,
+            102,
+            66
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            92,
+            59,
+            102,
+            66
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "9db04b22-f151-4e23-a9fc-5160c9fa5823"
+    },
+    {
+      "name": "armorRightArm_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -8.3,
+        11.6,
+        -2.3
+      ],
+      "to": [
+        -3.700000000000001,
+        24.2,
+        2.3
+      ],
+      "inflate": 0.0,
+      "origin": [
+        -5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            102,
+            59,
+            111,
+            68
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            119,
+            9,
+            128
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            73,
+            61,
+            82,
+            86
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            73,
+            61,
+            82,
+            86
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            82,
+            61,
+            91,
+            86
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            82,
+            61,
+            91,
+            86
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "8051d71a-25c9-4a4c-8632-9696fbb19cfc"
+    },
+    {
+      "name": "armorRightArm_1",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -8.5,
+        12.4,
+        -2.5
+      ],
+      "to": [
+        -3.5,
+        14.4,
+        2.5
+      ],
+      "inflate": 0.0,
+      "origin": [
+        -5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            63,
+            10,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            63,
+            10,
+            73
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            37,
+            64,
+            47,
+            68
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            37,
+            64,
+            47,
+            68
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            47,
+            64,
+            57,
+            68
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            47,
+            64,
+            57,
+            68
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "628f2d00-49a5-4738-8c62-a8a522b82cdf"
+    },
+    {
+      "name": "armorLeftArm_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        3.7,
+        11.6,
+        -2.3
+      ],
+      "to": [
+        8.3,
+        24.2,
+        2.3
+      ],
+      "inflate": 0.0,
+      "origin": [
+        5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            102,
+            59,
+            111,
+            68
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            119,
+            9,
+            128
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            73,
+            61,
+            82,
+            86
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            73,
+            61,
+            82,
+            86
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            82,
+            61,
+            91,
+            86
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            82,
+            61,
+            91,
+            86
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "23350a1f-43cb-4179-b22f-55841b25e6fa"
+    },
+    {
+      "name": "armorLeftArm_1",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        3.5,
+        12.4,
+        -2.5
+      ],
+      "to": [
+        8.5,
+        14.4,
+        2.5
+      ],
+      "inflate": 0.0,
+      "origin": [
+        5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            63,
+            10,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            63,
+            10,
+            73
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            37,
+            64,
+            47,
+            68
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            37,
+            64,
+            47,
+            68
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            47,
+            64,
+            57,
+            68
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            47,
+            64,
+            57,
+            68
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "882eb64a-dc95-43a0-81b1-c8ee0c1c2dd3"
+    },
+    {
+      "name": "armorLeftLeg_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        0.0,
+        1.8,
+        -2.35
+      ],
+      "to": [
+        4.3,
+        12.0,
+        2.35
+      ],
+      "inflate": 0.0,
+      "origin": [
+        2,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            10,
+            63,
+            19,
+            72
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            10,
+            63,
+            19,
+            72
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            57,
+            64,
+            66,
+            84
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            111,
+            64,
+            120,
+            84
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            91,
+            66,
+            100,
+            86
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            91,
+            66,
+            100,
+            86
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "c01b4981-5eb2-4fba-8b9c-ea18fae9ec51"
+    },
+    {
+      "name": "armorLeftBoot_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        0.0,
+        0.0,
+        -2.45
+      ],
+      "to": [
+        4.4,
+        6.2,
+        2.45
+      ],
+      "inflate": 0.0,
+      "origin": [
+        2,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            19,
+            67,
+            28,
+            77
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            19,
+            67,
+            28,
+            77
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            28,
+            67,
+            37,
+            79
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            28,
+            67,
+            37,
+            79
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            37,
+            68,
+            47,
+            80
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            37,
+            68,
+            47,
+            80
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "ce0b0d12-bd66-4e7b-815c-2f4c4409231b"
+    },
+    {
+      "name": "armorRightLeg_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.3,
+        1.8,
+        -2.35
+      ],
+      "to": [
+        0.0,
+        12.0,
+        2.35
+      ],
+      "inflate": 0.0,
+      "origin": [
+        -2,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            10,
+            63,
+            19,
+            72
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            10,
+            63,
+            19,
+            72
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            57,
+            64,
+            66,
+            84
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            111,
+            64,
+            120,
+            84
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            91,
+            66,
+            100,
+            86
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            91,
+            66,
+            100,
+            86
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "e0b3d25f-090e-43f7-bf94-9e1e7efbdee1"
+    },
+    {
+      "name": "armorRightBoot_0",
+      "box_uv": false,
+      "rescale": false,
+      "locked": false,
+      "from": [
+        -4.4,
+        0.0,
+        -2.45
+      ],
+      "to": [
+        0.0,
+        6.2,
+        2.45
+      ],
+      "inflate": 0.0,
+      "origin": [
+        -2,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            19,
+            67,
+            28,
+            77
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            19,
+            67,
+            28,
+            77
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            28,
+            67,
+            37,
+            79
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            28,
+            67,
+            37,
+            79
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            37,
+            68,
+            47,
+            80
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            37,
+            68,
+            47,
+            80
+          ],
+          "texture": 0
+        }
+      },
+      "type": "cube",
+      "uuid": "d886c209-11bd-49bd-a899-276808aaa2ec"
+    }
+  ],
+  "outliner": [
+    {
+      "name": "bipedHead",
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": 0,
+      "uuid": "edb1c281-b563-4024-a244-1f75c55b4909",
+      "export": true,
+      "mirror_uv": false,
+      "isOpen": true,
+      "locked": false,
+      "visibility": true,
+      "children": [
+        {
+          "name": "armorHead",
+          "origin": [
+            0,
+            24,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "d3017c65-709e-4829-8495-ae66635fecc9",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "03afc952-8134-432e-93dd-99d30fd850d3",
+            "0065eb9d-7efd-46af-aeda-01cccc7374e3",
+            "68dd1468-4ac7-4107-a901-fedbee395d7d",
+            "427863ff-88f6-4d47-a30e-c651442a3351",
+            "af2f6af3-3e9d-4fb3-92c8-f0cd1bb7ec50",
+            "c5223df1-4e90-437b-8ad2-22c258ab177a"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bipedBody",
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": 0,
+      "uuid": "ff0c531d-3154-4e0f-ba8e-318f7714f31d",
+      "export": true,
+      "mirror_uv": false,
+      "isOpen": true,
+      "locked": false,
+      "visibility": true,
+      "children": [
+        {
+          "name": "armorBody",
+          "origin": [
+            0,
+            24,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "cf6d87f2-f4a2-4282-ae5e-5ca5922d2231",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "26c4f2d4-69f6-406a-bc0d-c36e47d82e07",
+            "14e8850c-ab35-4900-83a6-22a25416e75e",
+            "83e0bdff-889b-4248-8c89-940dda23efe3",
+            "dd18d233-2f43-4602-978a-fe12c3f533a4",
+            "0d6e951b-c099-4404-91fe-c8869eaafea3"
+          ]
+        },
+        {
+          "name": "armorLeggingTorsoLayer",
+          "origin": [
+            0,
+            24,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "4a2a7298-b1a1-421d-ba97-e076bb0158d6",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "9db04b22-f151-4e23-a9fc-5160c9fa5823"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bipedRightArm",
+      "origin": [
+        -5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": 0,
+      "uuid": "2c90d1df-522b-494b-b939-8c156fb88363",
+      "export": true,
+      "mirror_uv": false,
+      "isOpen": true,
+      "locked": false,
+      "visibility": true,
+      "children": [
+        {
+          "name": "armorRightArm",
+          "origin": [
+            -5,
+            22,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "a57e8890-b2bc-4338-b72b-62df59886990",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "8051d71a-25c9-4a4c-8632-9696fbb19cfc",
+            "628f2d00-49a5-4738-8c62-a8a522b82cdf"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bipedLeftArm",
+      "origin": [
+        5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": 0,
+      "uuid": "153fd545-de15-4cb9-af49-4303319d607f",
+      "export": true,
+      "mirror_uv": false,
+      "isOpen": true,
+      "locked": false,
+      "visibility": true,
+      "children": [
+        {
+          "name": "armorLeftArm",
+          "origin": [
+            5,
+            22,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "e6bfb831-d957-4ec0-a420-f2b884ba0cdb",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "23350a1f-43cb-4179-b22f-55841b25e6fa",
+            "882eb64a-dc95-43a0-81b1-c8ee0c1c2dd3"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bipedLeftLeg",
+      "origin": [
+        2,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": 0,
+      "uuid": "5344bc9a-631f-49b4-8484-dfb33fd80592",
+      "export": true,
+      "mirror_uv": false,
+      "isOpen": true,
+      "locked": false,
+      "visibility": true,
+      "children": [
+        {
+          "name": "armorLeftLeg",
+          "origin": [
+            2,
+            12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "db1d3890-4adb-4dc0-ad1c-192ca763bd1b",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "c01b4981-5eb2-4fba-8b9c-ea18fae9ec51"
+          ]
+        },
+        {
+          "name": "armorLeftBoot",
+          "origin": [
+            2,
+            12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "c3f3008e-cf71-4b44-b05f-4f3f53993786",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "ce0b0d12-bd66-4e7b-815c-2f4c4409231b"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bipedRightLeg",
+      "origin": [
+        -2,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": 0,
+      "uuid": "726a60a8-fa5e-4cb0-a38e-a89c971ceecd",
+      "export": true,
+      "mirror_uv": false,
+      "isOpen": true,
+      "locked": false,
+      "visibility": true,
+      "children": [
+        {
+          "name": "armorRightLeg",
+          "origin": [
+            -2,
+            12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "4a77a482-76ab-4519-ad91-0fba95bb2f74",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "e0b3d25f-090e-43f7-bf94-9e1e7efbdee1"
+          ]
+        },
+        {
+          "name": "armorRightBoot",
+          "origin": [
+            -2,
+            12,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "color": 0,
+          "uuid": "cb56dd56-22ac-45ec-a837-dd36f693be96",
+          "export": true,
+          "mirror_uv": false,
+          "isOpen": true,
+          "locked": false,
+          "visibility": true,
+          "children": [
+            "d886c209-11bd-49bd-a899-276808aaa2ec"
+          ]
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "path": "apprentice_mage.png",
+      "name": "apprentice_mage.png",
+      "folder": "",
+      "namespace": "",
+      "id": "0",
+      "width": 128,
+      "height": 128,
+      "uv_width": 128,
+      "uv_height": 128,
+      "particle": false,
+      "layers_enabled": false,
+      "render_mode": "default",
+      "render_sides": "auto",
+      "frame_time": 1,
+      "frame_order_type": "loop",
+      "frame_order": "",
+      "frame_interpolate": false,
+      "visible": true,
+      "saved": true,
+      "uuid": "6cad3428-4a32-433d-bbb5-b01717136db5",
+      "source": "data:image/png;base64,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"
+    }
+  ]
+}

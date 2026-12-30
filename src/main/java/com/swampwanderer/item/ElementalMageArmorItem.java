@@ -43,24 +43,18 @@ public class ElementalMageArmorItem extends ArmorItem implements GeoItem {
     public enum Element {
         PYROMANCER(
             "pyromancer",
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/pyromancer_armor.geo.json"),
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/pyromancer.png"),
             ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "fire_spell_power"),
             "Клас: Маг Стихій — Вогонь (Легка броня)",
             ChatFormatting.RED
         ),
         ELECTROMANCER(
             "electromancer",
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/electromancer_armor.geo.json"),
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/electromancer.png"),
             ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "lightning_spell_power"),
             "Клас: Маг Стихій — Блискавка (Легка броня)",
             ChatFormatting.AQUA
         ),
         CRYOMANCER(
             "cryomancer",
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "geo/cryomancer_armor.geo.json"),
-            ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/models/armor/cryomancer.png"),
             ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "ice_spell_power"),
             "Клас: Маг Стихій — Лід (Легка броня)",
             ChatFormatting.BLUE
@@ -68,22 +62,24 @@ public class ElementalMageArmorItem extends ArmorItem implements GeoItem {
 
         final String idPrefix;
         final ResourceLocation geoModel;
-        final ResourceLocation texture;
+        final ResourceLocation[] textures;
         final ResourceLocation spellPowerAttr;
         final String classLabel;
         final ChatFormatting accent;
 
         Element(
             String idPrefix,
-            ResourceLocation geoModel,
-            ResourceLocation texture,
             ResourceLocation spellPowerAttr,
             String classLabel,
             ChatFormatting accent
         ) {
             this.idPrefix = idPrefix;
-            this.geoModel = geoModel;
-            this.texture = texture;
+            this.geoModel = ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "geo/armor/" + idPrefix + ".geo.json");
+            this.textures = new ResourceLocation[] {
+                ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + idPrefix + "_t1.png"),
+                ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + idPrefix + "_t2.png"),
+                ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/models/armor/" + idPrefix + "_t3.png"),
+            };
             this.spellPowerAttr = spellPowerAttr;
             this.classLabel = classLabel;
             this.accent = accent;
@@ -296,7 +292,7 @@ public class ElementalMageArmorItem extends ArmorItem implements GeoItem {
 
         @Override
         public ResourceLocation getTextureResource(ElementalMageArmorItem animatable) {
-            return element.texture;
+            return element.textures[Math.clamp(animatable.getTier() - 1, 0, 2)];
         }
 
         @Override
