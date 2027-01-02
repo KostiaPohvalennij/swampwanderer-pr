@@ -71,7 +71,7 @@ public final class ArmorBalanceConfig {
     }
 
     // Starter Apprentice Mage (4/4 totals)
-    public TierStats apprenticeMage = new TierStats(500, 8.0, 0.0, 2.0, 4.0, 0.00, 0.00, 60.0, 0.06, 0.02, 0.00);
+    public TierStats apprenticeMage = new TierStats(500, 8.0, 0.0, 2.0, 4.0, 0.00, 0.00, 100.0, 0.06, 0.02, 0.00);
 
     // Mid-game Alchemist (4/4 totals)
     public TierStats alchemistT1 = new TierStats(750,  11.0, 0.0,  5.0,  5.0, 0.00, 0.00, 0.0,   0.00, 0.00, 0.20);

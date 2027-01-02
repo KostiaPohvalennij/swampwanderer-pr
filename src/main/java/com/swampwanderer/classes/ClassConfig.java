@@ -162,7 +162,7 @@ public class ClassConfig {
             new ClassTraitEntry("spell_power", -0.20, true, "Сила заклинань")
         )));
         map.put("mage", new ArrayList<>(List.of(
-            new ClassTraitEntry("max_mana", 0.30, false, "Мана"),
+            new ClassTraitEntry("max_mana", 0.15, false, "Мана"),
             new ClassTraitEntry("mana_regen", 0.20, false, "Реген мани"),
             new ClassTraitEntry("spell_power", 0.10, false, "Сила заклинань"),
             new ClassTraitEntry("melee_damage", -0.20, true, "Шкода ближн.")
@@ -257,7 +257,7 @@ public class ClassConfig {
     }
 
     public static class MageCfg {
-        public double manaBonus = 0.30;
+        public double manaBonus = 0.15;
         public double manaRegenBonus = 0.20;
         public double spellPowerBonus = 0.10;
         public BaseClassTraitsCfg traits = new BaseClassTraitsCfg();
