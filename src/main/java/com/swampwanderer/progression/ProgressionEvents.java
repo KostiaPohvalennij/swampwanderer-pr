@@ -402,8 +402,13 @@ public final class ProgressionEvents {
             }
         }
         // Quen intercepts BEFORE Bastion redirect so absorbed hits never redirect onto allies
-        if (event.getEntity() instanceof ServerPlayer player && player.hasEffect(SwampWandererMod.QUEN_SHIELD)) {
-            if (handleQuenIncomingDamage(player, event.getSource(), event.getAmount())) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            if (com.swampwanderer.combat.MageQuenSystem.handleIncomingDamage(player, event.getSource(), event.getAmount())) {
+                event.setCanceled(true);
+                return;
+            }
+            if (player.hasEffect(SwampWandererMod.QUEN_SHIELD)
+                    && handleQuenIncomingDamage(player, event.getSource(), event.getAmount())) {
                 event.setCanceled(true);
                 return;
             }

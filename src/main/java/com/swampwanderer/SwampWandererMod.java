@@ -131,6 +131,12 @@ public class SwampWandererMod {
         PARTICLE_TYPES.register("black_smoke_wisp", () -> new net.minecraft.core.particles.SimpleParticleType(true) {});
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> SHADOW_AURA =
         PARTICLE_TYPES.register("shadow_aura", () -> new net.minecraft.core.particles.SimpleParticleType(true) {});
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> QUEN_SPARK =
+        PARTICLE_TYPES.register("quen_spark", () -> new net.minecraft.core.particles.SimpleParticleType(true) {});
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> QUEN_ARC =
+        PARTICLE_TYPES.register("quen_arc", () -> new net.minecraft.core.particles.SimpleParticleType(true) {});
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, net.minecraft.core.particles.SimpleParticleType> QUEN_SHARD =
+        PARTICLE_TYPES.register("quen_shard", () -> new net.minecraft.core.particles.SimpleParticleType(true) {});
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> SHADOW_ASSASSIN_MATERIAL = ARMOR_MATERIALS.register("shadow_assassin",
         () -> new ArmorMaterial(
             java.util.Map.of(
@@ -297,6 +303,7 @@ public class SwampWandererMod {
         RECIPE_SERIALIZERS.register("reforge_smithing", ReforgeSmithingRecipe.Serializer::new);
     public static final DeferredHolder<MobEffect, RootStunEffect> ROOT_STUN = MOB_EFFECTS.register("root_stun", RootStunEffect::new);
     public static final DeferredHolder<MobEffect, QuenShieldEffect> QUEN_SHIELD = MOB_EFFECTS.register("quen_shield", QuenShieldEffect::new);
+    public static final DeferredHolder<MobEffect, com.swampwanderer.effect.MageQuenWardEffect> MAGE_QUEN_WARD = MOB_EFFECTS.register("mage_quen_ward", com.swampwanderer.effect.MageQuenWardEffect::new);
     public static final DeferredHolder<MobEffect, BlightCorrosionEffect> BLIGHT_CORROSION = MOB_EFFECTS.register("blight_corrosion", BlightCorrosionEffect::new);
     public static final DeferredHolder<MobEffect, com.swampwanderer.effect.ElectroshockEffect> ELECTROSHOCK = MOB_EFFECTS.register("electroshock", com.swampwanderer.effect.ElectroshockEffect::new);
     public static final DeferredHolder<MobEffect, com.swampwanderer.effect.ViscousArmorEffect> VISCOUS_ARMOR = MOB_EFFECTS.register("viscous_armor", com.swampwanderer.effect.ViscousArmorEffect::new);

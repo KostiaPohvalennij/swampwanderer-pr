@@ -118,6 +118,14 @@ public interface ProgressionCorePayloads {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    record ActivateMageQuenPayload() implements CustomPacketPayload {
+        public static final Type<ActivateMageQuenPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "activate_mage_quen"));
+        public static final StreamCodec<ByteBuf, ActivateMageQuenPayload> STREAM_CODEC =
+            StreamCodec.unit(new ActivateMageQuenPayload());
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     record CastWeaponAbilityPayload() implements CustomPacketPayload {
         public static final Type<CastWeaponAbilityPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "cast_weapon_ability"));

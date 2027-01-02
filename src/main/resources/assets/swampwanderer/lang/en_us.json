@@ -699,5 +699,11 @@
   "tooltip.swampwanderer.seal_of_initiation.max_faith": "+%s Max Faith",
   "itemGroup.swampwanderer.accessories": "SW: Accessories",
   "entity.swampwanderer.matyusha": "Matyusha, Demon of Lust",
-  "item.swampwanderer.matyusha_spawn_egg": "Matyusha Spawn Egg"
+  "item.swampwanderer.matyusha_spawn_egg": "Matyusha Spawn Egg",
+  "effect.swampwanderer.mage_quen_ward": "Quen Ward",
+  "key.swampwanderer.mage_quen": "Mage: Quen Ward",
+  "message.swampwanderer.mage_quen.activated": "Quen Ward active (absorbs 1 hit)",
+  "message.swampwanderer.mage_quen.class_required": "Quen Ward is only available to Mage classes!",
+  "message.swampwanderer.mage_quen.cooldown": "Quen Ward on cooldown: %ss",
+  "message.swampwanderer.mage_quen.no_mana": "Not enough mana for Quen Ward (%s required)!"
 }

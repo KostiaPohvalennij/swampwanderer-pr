@@ -412,6 +412,12 @@ final class EfCombatHooks {
         // Priority 10 runs BEFORE Epic Fight's GuardSkill (priority 1) so Quen & Perfect Parry intercept first
         EpicFightEventHooks.Entity.TAKE_DAMAGE_INCOME.registerEvent(event -> {
             if (event.getEntityPatch().getOriginal() instanceof ServerPlayer defender) {
+                if (com.swampwanderer.combat.MageQuenSystem.handleIncomingDamage(
+                        defender, event.getDamageSource(), event.getDamage())) {
+                    event.setResult(AttackResult.ResultType.MISSED);
+                    event.cancel();
+                    return;
+                }
                 if (defender.hasEffect(com.swampwanderer.SwampWandererMod.QUEN_SHIELD)) {
                     if (com.swampwanderer.progression.ProgressionEvents.handleQuenIncomingDamage(
                             defender, event.getDamageSource(), event.getDamage())) {

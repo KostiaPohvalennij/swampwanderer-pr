@@ -699,5 +699,11 @@
   "tooltip.swampwanderer.seal_of_initiation.max_faith": "+%s макс. Віри",
   "itemGroup.swampwanderer.accessories": "SW: Аксесуари",
   "entity.swampwanderer.matyusha": "Матюша, Демон Хтивості",
-  "item.swampwanderer.matyusha_spawn_egg": "Яйце призову Матюші"
+  "item.swampwanderer.matyusha_spawn_egg": "Яйце призову Матюші",
+  "effect.swampwanderer.mage_quen_ward": "Знак Квен",
+  "key.swampwanderer.mage_quen": "Маг: базовий Квен",
+  "message.swampwanderer.mage_quen.activated": "Знак Квен активовано (поглинає 1 удар)",
+  "message.swampwanderer.mage_quen.class_required": "Базовий Квен доступний лише класам Мага!",
+  "message.swampwanderer.mage_quen.cooldown": "Квен на перезарядці: %s с",
+  "message.swampwanderer.mage_quen.no_mana": "Недостатньо мани для Квену (потрібно %s)!"
 }

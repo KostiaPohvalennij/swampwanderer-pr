@@ -230,4 +230,26 @@ class CoreMathAndConfigTest {
         assertEquals(64, posNeg.getY());
         assertEquals(-2, posNeg.getZ());
     }
+
+    @Test
+    void mageQuenClassGateAndCooldownMath() {
+        var data = new com.swampwanderer.classes.PlayerClassData();
+        assertFalse(com.swampwanderer.combat.MageQuenSystem.canUseMageQuen(data, false));
+        assertTrue(com.swampwanderer.combat.MageQuenSystem.canUseMageQuen(data, true));
+
+        data.setCenterClass(com.swampwanderer.classes.ClassType.WARRIOR);
+        assertFalse(com.swampwanderer.combat.MageQuenSystem.canUseMageQuen(data, false));
+
+        data.setCenterClass(com.swampwanderer.classes.ClassType.MAGE);
+        assertTrue(com.swampwanderer.combat.MageQuenSystem.canUseMageQuen(data, false));
+
+        data.setCenterClass(com.swampwanderer.classes.ClassType.BATTLE_MAGE);
+        assertTrue(com.swampwanderer.combat.MageQuenSystem.canUseMageQuen(data, false));
+
+        assertEquals(200L, com.swampwanderer.combat.MageQuenSystem.COOLDOWN_TICKS);
+        assertEquals(400, com.swampwanderer.combat.MageQuenSystem.DURATION_TICKS);
+        assertEquals(150.0f, com.swampwanderer.combat.MageQuenSystem.computeManaCost(300.0f), 1.0e-4f);
+        assertEquals(120L, com.swampwanderer.combat.MageQuenSystem.remainingCooldownTicks(240L, 120L));
+        assertEquals(0L, com.swampwanderer.combat.MageQuenSystem.remainingCooldownTicks(240L, 300L));
+    }
 }

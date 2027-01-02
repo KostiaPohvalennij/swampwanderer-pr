@@ -203,6 +203,14 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
             })
         );
         registrar.playToServer(
+            ActivateMageQuenPayload.TYPE, ActivateMageQuenPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
+                    com.swampwanderer.combat.MageQuenSystem.activate(sp);
+                }
+            })
+        );
+        registrar.playToServer(
             CastWeaponAbilityPayload.TYPE, CastWeaponAbilityPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer sp && ProgressionServerHandlers.canActInCombat(sp)) {
