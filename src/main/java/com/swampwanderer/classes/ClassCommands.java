@@ -98,6 +98,43 @@ public final class ClassCommands {
                             );
                             return 1;
                         })))
+                .then(Commands.literal("dummyclear")
+                    .executes(ctx -> {
+                        ServerPlayer player = ctx.getSource().getPlayerOrException();
+                        java.util.List<com.swampwanderer.entity.TestDummyEntity> dummies = player.level().getEntitiesOfClass(
+                            com.swampwanderer.entity.TestDummyEntity.class,
+                            player.getBoundingBox().inflate(16.0)
+                        );
+                        int removed = 0;
+                        for (com.swampwanderer.entity.TestDummyEntity d : dummies) {
+                            d.discard();
+                            removed++;
+                        }
+                        int count = removed;
+                        ctx.getSource().sendSuccess(
+                            () -> Component.translatable("message.swampwanderer.dummy.cleared", count),
+                            false
+                        );
+                        return count;
+                    }))
+                .then(Commands.literal("dps")
+                    .then(Commands.literal("on").executes(ctx -> {
+                        ServerPlayer player = ctx.getSource().getPlayerOrException();
+                        com.swampwanderer.combat.DummyDamageMeter.setDevDpsEnabled(player, true);
+                        ctx.getSource().sendSuccess(() -> Component.translatable("message.swampwanderer.dps.enabled"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("off").executes(ctx -> {
+                        ServerPlayer player = ctx.getSource().getPlayerOrException();
+                        com.swampwanderer.combat.DummyDamageMeter.setDevDpsEnabled(player, false);
+                        ctx.getSource().sendSuccess(() -> Component.translatable("message.swampwanderer.dps.disabled"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("reset").executes(ctx -> {
+                        ServerPlayer player = ctx.getSource().getPlayerOrException();
+                        com.swampwanderer.combat.DummyDamageMeter.manualReset(player);
+                        return 1;
+                    })))
         );
     }
 }

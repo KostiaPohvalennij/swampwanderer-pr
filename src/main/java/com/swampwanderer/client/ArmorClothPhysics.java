@@ -3,6 +3,7 @@ package com.swampwanderer.client;
 import com.swampwanderer.item.ApprenticeMageArmorItem;
 import com.swampwanderer.item.BattlemageArmorItem;
 import com.swampwanderer.item.BlightShroudArmorItem;
+import com.swampwanderer.item.PilgrimAttireArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ElementalEndgameArmorItem;
 import com.swampwanderer.item.ElementalMageArmorItem;
@@ -65,6 +66,7 @@ public final class ArmorClothPhysics {
             || item instanceof ElementalEndgameArmorItem
             || item instanceof WayfarerWarriorArmorItem
             || item instanceof BlightShroudArmorItem
+            || item instanceof PilgrimAttireArmorItem
             || item instanceof ShadowAssassinArmorItem
             || item instanceof ClassGeoArmorItem
             || item instanceof ElementalMageArmorItem

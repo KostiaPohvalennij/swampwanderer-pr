@@ -267,13 +267,6 @@ final class ProgressionChromeAndWidgets {
     }
 
     static void renderRailsAndDrawer(ProgressionScreen s, GuiGraphics g, int mouseX, int mouseY) {
-        int arrowY = s.height / 2 - 14;
-        boolean hoverArrow = !s.pickerOpen && ProgressionUi.contains(0, arrowY, ProgressionScreen.RAIL_W, 28, mouseX, mouseY);
-        g.fill(1, arrowY, ProgressionScreen.RAIL_W - 1, arrowY + 28, hoverArrow ? InventoryThemeConfig.buttonTop(false, true) : InventoryThemeConfig.buttonTop(false, false));
-        g.drawCenteredString(s.font(), s.chaptersOpen ? "◀" : "▶", ProgressionScreen.RAIL_W / 2, arrowY + 10, InventoryThemeConfig.text());
-        s.customClicks.add(new UiClick(0, arrowY, ProgressionScreen.RAIL_W, 28, () -> s.chaptersOpen = !s.chaptersOpen));
-        s.hoverHints.add(new HoverHint(0, arrowY, ProgressionScreen.RAIL_W, 28, ProgressionLocalization.tr("tip.swampwanderer.chapters")));
-
         Player player = s.mc() != null ? s.mc().player : null;
         if (s.isTreeTab() && ProgressionNetwork.canUseDevMenu(player)) {
             int px = s.width - ProgressionScreen.RAIL_W + 3;
@@ -285,9 +278,6 @@ final class ProgressionChromeAndWidgets {
             s.hoverHints.add(new HoverHint(px - 2, py - 2, 18, 18, ProgressionLocalization.tr("tip.swampwanderer.pencil")));
         }
 
-        if (!s.chaptersOpen) {
-            return;
-        }
         g.pose().pushPose();
         g.pose().translate(0.0F, 0.0F, 400.0F);
         int dx = ProgressionScreen.RAIL_W + 1;
@@ -308,8 +298,32 @@ final class ProgressionChromeAndWidgets {
             ProgressionLocalization.tr("tab.swampwanderer.active"), 0xFF53C9A3, mouseX, mouseY);
         ry = addDrawerTabRow(s, g, dx + 4, ry, dw - 8, rowH, Tab.MAGIC,
             ProgressionLocalization.tr("tab.swampwanderer.magic"), 0xFFB07CE8, mouseX, mouseY);
-        addDrawerTabRow(s, g, dx + 4, ry, dw - 8, rowH, Tab.SPECIALIZATION,
+        ry = addDrawerTabRow(s, g, dx + 4, ry, dw - 8, rowH, Tab.SPECIALIZATION,
             ProgressionLocalization.tr("tab.swampwanderer.specialization"), 0xFFE8B04A, mouseX, mouseY);
+
+        int hdrY = ry + 3;
+        int bottomY = dy + dh - 4;
+        if (hdrY + 24 < bottomY) {
+            g.fill(dx, hdrY, dx + dw - 1, hdrY + 1, InventoryThemeConfig.border());
+            g.fill(dx, hdrY + 1, dx + dw - 1, hdrY + 15, InventoryThemeConfig.headerTop());
+            g.fill(dx, hdrY + 15, dx + dw - 1, hdrY + 16, InventoryThemeConfig.border());
+            g.drawString(s.font(), "Усі активні бафи", dx + 6, hdrY + 4, InventoryThemeConfig.text());
+
+            int listY = hdrY + 19;
+            int listH = bottomY - listY;
+            java.util.List<ClassTraitPanel.TraitLine> summary = ClassTraitPanel.buildAllActiveBuffsSummary(
+                ProgressionClientState.getClassData(),
+                com.swampwanderer.classes.ClassConfigManager.get()
+            );
+            int maxScroll = ClassTraitPanel.render(g, s.font(), summary, dx + 5, listY, dw - 14, listH, s.drawerBuffsScroll);
+            s.drawerBuffsMaxScroll = maxScroll;
+            if (s.drawerBuffsScroll > maxScroll) {
+                s.drawerBuffsScroll = maxScroll;
+            }
+            if (maxScroll > 0) {
+                ProgressionUi.drawScrollbar(g, dx + dw - 6, listY, 4, listH, s.drawerBuffsScroll, maxScroll, listH, listH + maxScroll, false);
+            }
+        }
         g.pose().popPose();
     }
 
@@ -336,10 +350,7 @@ final class ProgressionChromeAndWidgets {
         String clipped = s.font().plainSubstrByWidth(label.getString(), w - 10);
         g.drawString(s.font(), clipped, x + 7, y + 5, selected ? InventoryThemeConfig.text() : InventoryThemeConfig.textDim());
 
-        s.customClicks.add(new UiClick(x, y, w, h, () -> {
-            s.chaptersOpen = false;
-            s.switchTab(tab);
-        }));
+        s.customClicks.add(new UiClick(x, y, w, h, () -> s.switchTab(tab)));
         return y + h + 3;
     }
 }

@@ -36,11 +36,12 @@ public interface ProgressionCorePayloads {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    record UpgradePassivePayload(String statId) implements CustomPacketPayload {
+    record UpgradePassivePayload(String statId, boolean maxOut) implements CustomPacketPayload {
         public static final Type<UpgradePassivePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "upgrade_passive"));
         public static final StreamCodec<ByteBuf, UpgradePassivePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, UpgradePassivePayload::statId,
+            ByteBufCodecs.BOOL, UpgradePassivePayload::maxOut,
             UpgradePassivePayload::new
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

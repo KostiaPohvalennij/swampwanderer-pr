@@ -65,6 +65,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
         CompoundTag configTag = ProgressionConfigManager.get().toTag();
         String classConfigJson = com.swampwanderer.classes.ClassConfigManager.get().toJson();
         PacketDistributor.sendToPlayer(player, new SyncPayload(dataTag, configTag, classConfigJson));
+        com.swampwanderer.classes.MonkFaithSystem.syncToClient(player);
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
@@ -143,7 +144,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
             UpgradePassivePayload.TYPE, UpgradePassivePayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
-                    ProgressionServerHandlers.handleUpgradePassive(sp, payload.statId());
+                    ProgressionServerHandlers.handleUpgradePassive(sp, payload.statId(), payload.maxOut());
                 }
             })
         );
@@ -309,7 +310,7 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
             UpgradeClassPerkPayload.TYPE, UpgradeClassPerkPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator() && !ProgressionServerHandlers.isDownedBlocked(sp)) {
-                    ProgressionServerHandlers.handleUpgradeClassPerk(sp, payload.perkId());
+                    ProgressionServerHandlers.handleUpgradeClassPerk(sp, payload.perkId(), payload.maxOut());
                 }
             })
         );
@@ -494,5 +495,122 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
                 }
             }
         );
+        registrar.playToClient(
+            FaithSyncPayload.TYPE, FaithSyncPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.ProgressionClientState.handleFaithSync(payload.faith(), payload.maxFaith()));
+                }
+            }
+        );
+        registrar.playToServer(
+            DpsMeterControlPayload.TYPE, DpsMeterControlPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator()) {
+                    if (payload.action() == 2) {
+                        com.swampwanderer.combat.DummyDamageMeter.manualReset(sp);
+                    } else {
+                        com.swampwanderer.combat.DummyDamageMeter.setDevDpsEnabled(sp, payload.action() == 1);
+                    }
+                }
+            })
+        );
+        registrar.playToServer(
+            DevProgressionPayload.TYPE, DevProgressionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer sp && !sp.isSpectator() && canUseDevMenu(sp)) {
+                    handleDevProgression(sp, payload.action(), payload.targetId());
+                }
+            })
+        );
+    }
+
+    private static void handleDevProgression(ServerPlayer sp, byte action, String targetId) {
+        PlayerProgressionData data = sp.getData(ProgressionAttachments.PLAYER_PROGRESSION);
+        com.swampwanderer.classes.PlayerClassData cd = data.getClassData();
+        com.swampwanderer.classes.ClassConfig classCfg = com.swampwanderer.classes.ClassConfigManager.get();
+        ProgressionConfig progCfg = ProgressionConfigManager.get();
+        int maxLv = Math.max(1, classCfg.maxRpgLevel);
+        String id = targetId == null ? "" : targetId.trim().toLowerCase(java.util.Locale.ROOT);
+
+        switch (action) {
+            case 0 -> { // RESET_ALL
+                data.setRpgLevel(1);
+                data.setRpgXp(0);
+                data.setSkillPoints(0);
+                for (PassiveStat stat : PassiveStat.values()) {
+                    data.setPassiveRank(stat, 0);
+                }
+                for (com.swampwanderer.classes.ClassPerk perk : com.swampwanderer.classes.ClassPerk.values()) {
+                    cd.setPerkRank(perk.id(), 0);
+                }
+                cd.setCenterClass(null);
+                cd.setWarriorSubclass(null);
+                cd.setMageSubclass(null);
+                cd.setFaith(0.0f);
+            }
+            case 1 -> { // MAX_LEVEL
+                data.setRpgLevel(maxLv);
+                data.setRpgXp(0);
+                int minPts = maxLv * Math.max(0, classCfg.skillPointsPerLevel);
+                if (data.getSkillPoints() < minPts) {
+                    data.setSkillPoints(minPts);
+                }
+            }
+            case 2 -> { // MAX_ALL_TREES
+                data.setRpgLevel(maxLv);
+                data.setRpgXp(0);
+                for (PassiveStat stat : PassiveStat.values()) {
+                    data.setPassiveRank(stat, progCfg.getPassiveRule(stat).maxLevel());
+                }
+                for (com.swampwanderer.classes.ClassPerk perk : com.swampwanderer.classes.ClassPerk.values()) {
+                    cd.setPerkRank(perk.id(), perk.maxRank());
+                }
+            }
+            case 3 -> { // MAX_TREE
+                if ("passives".equals(id)) {
+                    for (PassiveStat stat : PassiveStat.values()) {
+                        data.setPassiveRank(stat, progCfg.getPassiveRule(stat).maxLevel());
+                    }
+                } else {
+                    for (com.swampwanderer.classes.ClassPerk perk : com.swampwanderer.classes.ClassPerk.values()) {
+                        if (perk.treeId().equals(id)) {
+                            cd.setPerkRank(perk.id(), perk.maxRank());
+                        }
+                    }
+                }
+            }
+            case 4 -> { // RESET_TREE
+                if ("passives".equals(id)) {
+                    for (PassiveStat stat : PassiveStat.values()) {
+                        data.setPassiveRank(stat, 0);
+                    }
+                } else {
+                    for (com.swampwanderer.classes.ClassPerk perk : com.swampwanderer.classes.ClassPerk.values()) {
+                        if (perk.treeId().equals(id)) {
+                            cd.setPerkRank(perk.id(), 0);
+                        }
+                    }
+                }
+            }
+            case 5 -> { // SET_LEVEL (+ grant matching skill points)
+                int target;
+                try {
+                    target = Integer.parseInt(id);
+                } catch (NumberFormatException ignored) {
+                    return;
+                }
+                target = Math.max(1, Math.min(maxLv, target));
+                data.setRpgLevel(target);
+                data.setRpgXp(0);
+                data.setSkillPoints(target * Math.max(0, classCfg.skillPointsPerLevel));
+            }
+            default -> {
+                return;
+            }
+        }
+        ProgressionConfigManager.applyToPlayer(sp);
+        com.swampwanderer.classes.MonkFaithSystem.syncDynamicMaxFaithModifiers(sp);
+        syncTo(sp);
     }
 }

@@ -55,7 +55,7 @@ public final class ReforgeHelper {
         }
         if (item instanceof SwordItem || item instanceof AxeItem || item instanceof TridentItem
             || item instanceof MaceItem || item instanceof TwinBogIronFangsItem
-            || item instanceof HiveCrookItem) {
+            || item instanceof HiveCrookItem || item instanceof com.swampwanderer.item.CombatWrapsItem) {
             return ReforgeModifier.TargetCategory.WEAPON_OR_TOMB;
         }
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
@@ -127,6 +127,10 @@ public final class ReforgeHelper {
         }
         if (item instanceof com.swampwanderer.item.GoblinSlayerPartisanItem) {
             return ItemRarity.EPIC;
+        }
+        if (item instanceof com.swampwanderer.item.CombatWrapsItem
+            || item instanceof com.swampwanderer.item.PilgrimAttireArmorItem) {
+            return ItemRarity.LEGENDARY;
         }
         if ("swampwanderer".equals(id.getNamespace())) {
             return ItemRarity.LEGENDARY;

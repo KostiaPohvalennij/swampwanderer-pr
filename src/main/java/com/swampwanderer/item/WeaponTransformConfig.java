@@ -102,6 +102,10 @@ public final class WeaponTransformConfig {
             new HandTransform(0.0f, -0.08f, 0.0f, 30.0f, 0.0f, 0.0f, 0.9f),
             new HandTransform(0.0f, -0.08f, 0.0f, 30.0f, 0.0f, 0.0f, 0.9f)
         ));
+        map.put("combat_wraps", new WeaponPairTransform(
+            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f),
+            new HandTransform(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f)
+        ));
         map.put("gladiator_hatchets", new WeaponPairTransform(
             new HandTransform(0.0f, -0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f),
             new HandTransform(0.0f, -0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f)

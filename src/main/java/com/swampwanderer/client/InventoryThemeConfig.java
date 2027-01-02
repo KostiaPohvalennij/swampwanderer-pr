@@ -153,6 +153,11 @@ public final class InventoryThemeConfig {
     public static int manaBarTrack() { return 0xFF000000 | blendRgb(getSlotRgb(), 0x0A1B33, 0.65f); }
     public static int manaText() { return 0xFF000000 | blendRgb(getTextRgb(), 0x74C0FC, 0.65f); }
 
+    public static int faithBarTop() { return 0xFF000000 | blendRgb(getAccentRgb(), 0xF0C24B, 0.78f); }
+    public static int faithBarBottom() { return 0xFF000000 | blendRgb(getSlotRgb(), 0x9E6F16, 0.76f); }
+    public static int faithBarTrack() { return 0xFF000000 | blendRgb(getSlotRgb(), 0x2E2208, 0.65f); }
+    public static int faithText() { return 0xFF000000 | blendRgb(getTextRgb(), 0xF6D87A, 0.65f); }
+
     public static int staminaText() { return 0xFF000000 | blendRgb(getTextRgb(), 0x72DB86, 0.65f); }
     public static int xpBarFill() { return 0xFF000000 | blendRgb(getAccentRgb(), 0xA874E6, 0.62f); }
     public static int xpBarTrack() { return 0xFF000000 | blendRgb(getSlotRgb(), 0x231936, 0.60f); }

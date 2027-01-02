@@ -55,6 +55,7 @@ import com.swampwanderer.item.ApprenticeMageArmorItem;
 import com.swampwanderer.item.BlightShroudArmorItem;
 import com.swampwanderer.item.BloodsandBastionItem;
 import com.swampwanderer.item.ChimeraYamatoItem;
+import com.swampwanderer.item.CombatWrapsItem;
 import com.swampwanderer.item.BattlemageArmorItem;
 import com.swampwanderer.item.ClassGeoArmorItem;
 import com.swampwanderer.item.ElementalEndgameArmorItem;
@@ -66,6 +67,8 @@ import com.swampwanderer.item.LichBlackKatanaItem;
 import com.swampwanderer.item.LichWalkerRevolverItem;
 import com.swampwanderer.item.LocationBarrierWandItem;
 import com.swampwanderer.item.LoreMaterialItem;
+import com.swampwanderer.item.MonkCurioItem;
+import com.swampwanderer.item.PilgrimAttireArmorItem;
 import com.swampwanderer.item.ShadowAssassinArmorItem;
 import com.swampwanderer.item.WayfarerWarriorArmorItem;
 import com.swampwanderer.item.SoulXpShardItem;
@@ -188,6 +191,21 @@ public class SwampWandererMod {
             0.0f,
             0.0f
         ));
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> PILGRIM_ATTIRE_MATERIAL = ARMOR_MATERIALS.register("pilgrim_attire",
+        () -> new ArmorMaterial(
+            java.util.Map.of(
+                ArmorItem.Type.HELMET, 3,
+                ArmorItem.Type.CHESTPLATE, 7,
+                ArmorItem.Type.LEGGINGS, 5,
+                ArmorItem.Type.BOOTS, 3
+            ),
+            20,
+            net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,
+            () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "pilgrim_attire"))),
+            0.0f,
+            0.0f
+        ));
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> SANCTUARY_HEALER_MATERIAL = ARMOR_MATERIALS.register("sanctuary_healer",
         () -> new ArmorMaterial(
             java.util.Map.of(
@@ -261,6 +279,10 @@ public class SwampWandererMod {
         () -> new RangedAttribute("attribute.name.swampwanderer.blast_armor", 0.0, 0.0, 250.0).setSyncable(true));
     public static final DeferredHolder<Attribute, Attribute> FIRE_RESIST = ATTRIBUTES.register("fire_resist",
         () -> new RangedAttribute("attribute.name.swampwanderer.fire_resist", 0.0, 0.0, 250.0).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> MAX_FAITH = ATTRIBUTES.register("max_faith",
+        () -> new RangedAttribute("attribute.name.swampwanderer.max_faith", 100.0, 0.0, 10000.0).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> FAITH_REGEN = ATTRIBUTES.register("faith_regen",
+        () -> new RangedAttribute("attribute.name.swampwanderer.faith_regen", 2.0, 0.0, 1000.0).setSyncable(true));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ReforgeComponent>> REFORGE_COMPONENT =
         DATA_COMPONENTS.register("reforge", () -> DataComponentType.<ReforgeComponent>builder()
             .persistent(ReforgeComponent.CODEC)
@@ -332,6 +354,14 @@ public class SwampWandererMod {
     public static final DeferredItem<HiveCrookItem> HIVE_CROOK = ITEMS.register("hive_crook", HiveCrookItem::new);
     public static final DeferredItem<LichWalkerRevolverItem> LICH_WALKER_REVOLVER = ITEMS.register("lich_walker_revolver", LichWalkerRevolverItem::new);
     public static final DeferredItem<ForgottenCrownMaskItem> FORGOTTEN_CROWN_MASK = ITEMS.register("forgotten_crown_mask", ForgottenCrownMaskItem::new);
+    public static final DeferredItem<CombatWrapsItem> COMBAT_WRAPS = ITEMS.register("combat_wraps", CombatWrapsItem::new);
+    public static final DeferredItem<MonkCurioItem> ASCETIC_PRAYER_BEADS = ITEMS.register("ascetic_prayer_beads", () -> new MonkCurioItem(MonkCurioItem.Kind.ASCETIC_PRAYER_BEADS));
+    public static final DeferredItem<MonkCurioItem> CRACKED_BELL = ITEMS.register("cracked_bell", () -> new MonkCurioItem(MonkCurioItem.Kind.CRACKED_BELL));
+    public static final DeferredItem<MonkCurioItem> SEAL_OF_INITIATION = ITEMS.register("seal_of_initiation", () -> new MonkCurioItem(MonkCurioItem.Kind.SEAL_OF_INITIATION));
+    public static final DeferredItem<PilgrimAttireArmorItem> PILGRIM_ATTIRE_HELMET = ITEMS.register("pilgrim_attire_helmet", () -> new PilgrimAttireArmorItem(PILGRIM_ATTIRE_MATERIAL, ArmorItem.Type.HELMET));
+    public static final DeferredItem<PilgrimAttireArmorItem> PILGRIM_ATTIRE_CHESTPLATE = ITEMS.register("pilgrim_attire_chestplate", () -> new PilgrimAttireArmorItem(PILGRIM_ATTIRE_MATERIAL, ArmorItem.Type.CHESTPLATE));
+    public static final DeferredItem<PilgrimAttireArmorItem> PILGRIM_ATTIRE_LEGGINGS = ITEMS.register("pilgrim_attire_leggings", () -> new PilgrimAttireArmorItem(PILGRIM_ATTIRE_MATERIAL, ArmorItem.Type.LEGGINGS));
+    public static final DeferredItem<PilgrimAttireArmorItem> PILGRIM_ATTIRE_BOOTS = ITEMS.register("pilgrim_attire_boots", () -> new PilgrimAttireArmorItem(PILGRIM_ATTIRE_MATERIAL, ArmorItem.Type.BOOTS));
     public static final DeferredItem<GrabGauntletItem> GRAB_GAUNTLET = ITEMS.register("grab_gauntlet", () -> new GrabGauntletItem(false));
     public static final DeferredItem<GrabGauntletItem> GRAB_GAUNTLET_NO_DAMAGE = ITEMS.register("grab_gauntlet_no_damage", () -> new GrabGauntletItem(true));
     public static final DeferredItem<ShadowAssassinArmorItem> SHADOW_ASSASSIN_T1_HELMET = ITEMS.register("shadow_assassin_t1_helmet", () -> new ShadowAssassinArmorItem(SHADOW_ASSASSIN_MATERIAL, ArmorItem.Type.HELMET, 1));
@@ -524,9 +554,11 @@ public class SwampWandererMod {
             output.accept(GLADIATOR_HATCHETS.get());
             output.accept(GOBLIN_SLAYER_PARTISAN.get());
             output.accept(LICH_BLACK_KATANA.get());
+            output.accept(LICH_WALKER_REVOLVER.get());
             output.accept(CHIMERA_YAMATO.get());
             output.accept(BLOODSAND_BASTION.get());
             output.accept(HIVE_CROOK.get());
+            output.accept(COMBAT_WRAPS.get());
         })
         .build());
 
@@ -628,11 +660,28 @@ public class SwampWandererMod {
             output.accept(PLAGUE_PARAGON_LEGGINGS.get());
             output.accept(PLAGUE_PARAGON_BOOTS.get());
             WARRIOR_SUBCLASS_ARMOR_ITEMS.forEach(item -> output.accept(item.get()));
+            output.accept(PILGRIM_ATTIRE_HELMET.get());
+            output.accept(PILGRIM_ATTIRE_CHESTPLATE.get());
+            output.accept(PILGRIM_ATTIRE_LEGGINGS.get());
+            output.accept(PILGRIM_ATTIRE_BOOTS.get());
             BATTLEMAGE_LYNX_ARMOR_ITEMS.forEach(item -> output.accept(item.get()));
             output.accept(SWAMP_ALLOY_INGOT.get());
             output.accept(CURSED_SWAMP_ROOTS.get());
             output.accept(NECROPOLIS_ASH.get());
             output.accept(LICH_PHYLACTERY_SHARD.get());
+        })
+        .build());
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ACCESSORIES_TAB = TABS.register("swampwanderer_accessories", () -> CreativeModeTab.builder()
+        .title(Component.translatable("itemGroup.swampwanderer.accessories"))
+        .icon(() -> new ItemStack(ASCETIC_PRAYER_BEADS.get()))
+        .displayItems((params, output) -> {
+            output.accept(ASCETIC_PRAYER_BEADS.get());
+            output.accept(CRACKED_BELL.get());
+            output.accept(SEAL_OF_INITIATION.get());
+            output.accept(FORGOTTEN_CROWN_MASK.get());
+            output.accept(GRAB_GAUNTLET.get());
+            output.accept(GRAB_GAUNTLET_NO_DAMAGE.get());
         })
         .build());
 
@@ -720,6 +769,8 @@ public class SwampWandererMod {
             if (!event.has(type, BLAST_ARMOR)) event.add(type, BLAST_ARMOR);
             if (!event.has(type, FIRE_RESIST)) event.add(type, FIRE_RESIST);
         }
+        if (!event.has(EntityType.PLAYER, MAX_FAITH)) event.add(EntityType.PLAYER, MAX_FAITH);
+        if (!event.has(EntityType.PLAYER, FAITH_REGEN)) event.add(EntityType.PLAYER, FAITH_REGEN);
     }
 
     private void onLoadComplete(FMLLoadCompleteEvent event) {

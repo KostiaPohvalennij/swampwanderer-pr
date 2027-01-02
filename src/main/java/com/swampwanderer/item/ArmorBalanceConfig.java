@@ -105,6 +105,9 @@ public final class ArmorBalanceConfig {
     public TierStats cryomancerT2    = new TierStats(1000, 14.0, 2.0,  8.0, 7.0, 0.0, 0.0, 160.0, 0.14, 0.08, 0.0, 0.15);
     public TierStats cryomancerT3    = new TierStats(1250, 17.0, 4.0, 12.0, 9.0, 0.0, 0.0, 220.0, 0.18, 0.12, 0.0, 0.20);
 
+    // Late-game Monk Pilgrim's Attire (4/4 totals)
+    public TierStats pilgrimAttire   = new TierStats(1500, 18.0, 4.0, 12.0, 8.0, 0.08, 0.05, 0.0, 0.0, 0.0, 0.0);
+
     // Reserved for future set bonus tuning (currently disabled for mid-game Alchemist/Healer)
 
     public static synchronized ArmorBalanceConfig get() {
@@ -165,6 +168,7 @@ public final class ArmorBalanceConfig {
                     if (loaded.cryomancerT1 == null) loaded.cryomancerT1 = cfg.cryomancerT1;
                     if (loaded.cryomancerT2 == null) loaded.cryomancerT2 = cfg.cryomancerT2;
                     if (loaded.cryomancerT3 == null) loaded.cryomancerT3 = cfg.cryomancerT3;
+                    if (loaded.pilgrimAttire == null) loaded.pilgrimAttire = cfg.pilgrimAttire;
                     cfg = loaded;
                 }
             }

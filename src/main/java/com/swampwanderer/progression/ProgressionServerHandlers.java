@@ -133,7 +133,7 @@ final class ProgressionServerHandlers {
         }
     }
 
-    static void handleUpgradeClassPerk(ServerPlayer serverPlayer, String perkId) {
+    static void handleUpgradeClassPerk(ServerPlayer serverPlayer, String perkId, boolean maxOut) {
         com.swampwanderer.classes.ClassPerk perk = com.swampwanderer.classes.ClassPerk.byId(perkId);
         if (perk == null || !perk.isImplementedInCurrentStage()) {
             return;
@@ -155,10 +155,17 @@ final class ProgressionServerHandlers {
         if (data.getSkillPoints() < cost) {
             return;
         }
-        data.addSkillPoints(-cost);
-        data.getClassData().setPerkRank(perk.id(), curRank + 1);
-        ProgressionConfigManager.applyToPlayer(serverPlayer);
-        ProgressionNetwork.syncTo(serverPlayer);
+        int upgraded = 0;
+        do {
+            data.addSkillPoints(-cost);
+            curRank++;
+            upgraded++;
+        } while (maxOut && curRank < perk.maxRank() && data.getSkillPoints() >= cost);
+        if (upgraded > 0) {
+            data.getClassData().setPerkRank(perk.id(), curRank);
+            ProgressionConfigManager.applyToPlayer(serverPlayer);
+            ProgressionNetwork.syncTo(serverPlayer);
+        }
     }
 
     static void handleSwitchClassSlot(ServerPlayer serverPlayer, byte slot, String targetId) {
@@ -221,7 +228,7 @@ final class ProgressionServerHandlers {
         }
     }
 
-    static void handleUpgradePassive(ServerPlayer player, String statId) {
+    static void handleUpgradePassive(ServerPlayer player, String statId, boolean maxOut) {
         PassiveStat stat = PassiveStat.byId(statId);
         if (stat == null) {
             return;
@@ -240,8 +247,11 @@ final class ProgressionServerHandlers {
         if (data.getPassivePoints() < cost) {
             return;
         }
-        data.addPassivePoints(-cost);
-        data.setPassiveRank(stat, currentRank + 1);
+        do {
+            data.addPassivePoints(-cost);
+            currentRank++;
+        } while (maxOut && currentRank < rule.maxLevel() && data.getPassivePoints() >= cost);
+        data.setPassiveRank(stat, currentRank);
         data.applyAttributes(player, config);
         if (stat == PassiveStat.SPELL_SLOTS) {
             IronsSpellbooksCompat.applySlotGroupSynergyBonuses(player, config);

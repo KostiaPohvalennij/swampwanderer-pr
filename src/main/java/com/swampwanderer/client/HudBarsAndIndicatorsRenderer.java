@@ -45,6 +45,7 @@ final class HudBarsAndIndicatorsRenderer {
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/gui/weapon_ability_root.png");
 
     private static boolean manaBarDrawnThisFrame = false;
+    private static boolean faithBarDrawnThisFrame = false;
     private static boolean chatPoseShifted = false;
     private static long lastCritGameTime = -100L;
     private static boolean lastCritBackstab = false;
@@ -53,6 +54,7 @@ final class HudBarsAndIndicatorsRenderer {
 
     static void resetClientState() {
         manaBarDrawnThisFrame = false;
+        faithBarDrawnThisFrame = false;
         chatPoseShifted = false;
         lastCritGameTime = -100L;
         lastCritBackstab = false;
@@ -135,6 +137,7 @@ final class HudBarsAndIndicatorsRenderer {
 
     static void onRenderGuiPre(RenderGuiEvent.Pre event) {
         manaBarDrawnThisFrame = false;
+        faithBarDrawnThisFrame = false;
         chatPoseShifted = false;
     }
 
@@ -214,6 +217,23 @@ final class HudBarsAndIndicatorsRenderer {
                 );
                 mc.gui.rightHeight += 11;
             }
+        }
+
+        if (!faithBarDrawnThisFrame
+                && (layer.equals(APPLESKIN_FOOD_OFFSET_ID) || layer.equals(VanillaGuiLayers.FOOD_LEVEL))
+                && ProgressionClientState.isSubclassActive(com.swampwanderer.classes.SubclassType.MONK)) {
+            faithBarDrawnThisFrame = true;
+            int maxFaith = Math.max(1, Math.round(ProgressionClientState.getClientMaxFaith()));
+            int curFaith = Math.max(0, Math.min(maxFaith, Math.round(ProgressionClientState.getClientFaith())));
+            int x = screenW / 2 + 10;
+            int y = screenH - mc.gui.rightHeight - 1;
+            String label = curFaith + "/" + maxFaith;
+            drawSymmetricHudBar(
+                g, mc.font, x, y, barW, barH, curFaith, maxFaith, 0.0f,
+                InventoryThemeConfig.faithBarTop(), InventoryThemeConfig.faithBarBottom(), InventoryThemeConfig.faithBarTrack(),
+                label
+            );
+            mc.gui.rightHeight += 11;
         }
     }
 

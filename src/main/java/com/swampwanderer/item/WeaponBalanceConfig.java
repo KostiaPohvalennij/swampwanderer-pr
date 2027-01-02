@@ -111,6 +111,12 @@ public final class WeaponBalanceConfig {
     public double goblinSlayerPartisanCallShieldMax = 12.0;
     public int goblinSlayerPartisanCallShieldDurationTicks = 120;
 
+    // Combat Wraps (Monk late-game weapon — bare-hand speed 4.0)
+    public double combatWrapsDamage = 10.0;
+    public double combatWrapsAttackSpeed = 4.0;
+    public double combatWrapsMaxFaith = 50.0;
+    public double combatWrapsFaithGenBonusPct = 0.15;
+
     public static synchronized WeaponBalanceConfig get() {
         if (INSTANCE == null) {
             INSTANCE = loadOrCreate();

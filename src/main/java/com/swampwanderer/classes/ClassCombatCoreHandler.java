@@ -291,6 +291,10 @@ public final class ClassCombatCoreHandler {
         if (stats.bossDebuffBonus() > 0.001 && target != null && ProgressionEvents.isBossEntity(target) && hasHarmfulEffect(target)) {
             mult *= (float) (1.0 + stats.bossDebuffBonus());
         }
+        // Monk active Faith scaling on skills/spells
+        if (MonkFaithSystem.isMonk(sp)) {
+            mult *= MonkFaithSystem.computeMonkDamageMultiplier(sp, false);
+        }
         float finalDmg = Math.max(0.0f, amount * mult);
         if (waId == null || WeaponAbilitySystem.allowsClassTriggers(waId)) {
             ClassActiveSkillsHandler.handleElementalResonance(sp, target, schoolPath, finalDmg);
@@ -368,6 +372,11 @@ public final class ClassCombatCoreHandler {
                     mult *= (float) (1.0 + atkStats.bossDebuffBonus());
                 }
 
+                // Monk active Faith buff + Melee Master perk
+                if (MonkFaithSystem.isMonk(attacker)) {
+                    mult *= MonkFaithSystem.computeMonkDamageMultiplier(attacker, source.getDirectEntity() == attacker);
+                }
+
                 if (mult != 1.0f) {
                     event.setAmount(event.getAmount() * mult);
                     if (mult > 1.0f && waId == null) {
@@ -381,6 +390,7 @@ public final class ClassCombatCoreHandler {
 
             // Direct melee procs
             if (allowClassTriggers && source.getDirectEntity() == attacker) {
+                MonkFaithSystem.onMonkMeleeHit(attacker);
                 // Berserk lifesteal (+1%/rank)
                 if (atkStats.lifestealRatio() > 0.001 && event.getAmount() > 0.0f) {
                     attacker.heal((float) (event.getAmount() * atkStats.lifestealRatio()));

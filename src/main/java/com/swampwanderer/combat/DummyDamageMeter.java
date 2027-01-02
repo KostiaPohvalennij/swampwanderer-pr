@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.chat.Component;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -31,13 +33,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class DummyDamageMeter {
-    private static final long COMBAT_TIMEOUT_TICKS = 160L;   // 8.0 seconds
+    private static final long COMBAT_TIMEOUT_TICKS = 100L;   // 5.0 seconds
     private static final long ROLLING_WINDOW_TICKS = 100L;   // 5.0 seconds
     private static final long LIVE_SYNC_INTERVAL_TICKS = 5L; // 0.25 seconds
 
     private static final Map<UUID, CombatSession> SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, UUID> DUMMY_LAST_ATTACKER = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> RECENT_CRIT_TICK = new ConcurrentHashMap<>();
+    private static final Set<UUID> DEV_DPS_ENABLED = ConcurrentHashMap.newKeySet();
 
     private record HitSample(long tick, float amount) {}
 
@@ -79,6 +82,33 @@ public final class DummyDamageMeter {
         SESSIONS.clear();
         DUMMY_LAST_ATTACKER.clear();
         RECENT_CRIT_TICK.clear();
+        DEV_DPS_ENABLED.clear();
+    }
+
+    public static void setDevDpsEnabled(ServerPlayer player, boolean enabled) {
+        if (player == null) {
+            return;
+        }
+        if (enabled) {
+            DEV_DPS_ENABLED.add(player.getUUID());
+        } else {
+            DEV_DPS_ENABLED.remove(player.getUUID());
+            SESSIONS.remove(player.getUUID());
+            PacketDistributor.sendToPlayer(player, ProgressionNetwork.DummyStatsPayload.inactive());
+        }
+    }
+
+    public static boolean isDevDpsEnabled(ServerPlayer player) {
+        return player != null && DEV_DPS_ENABLED.contains(player.getUUID());
+    }
+
+    public static void manualReset(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        SESSIONS.remove(player.getUUID());
+        PacketDistributor.sendToPlayer(player, ProgressionNetwork.DummyStatsPayload.inactive());
+        player.displayClientMessage(Component.translatable("message.swampwanderer.dummy.reset"), true);
     }
 
     public static boolean wasRecentCrit(ServerPlayer player) {
@@ -119,14 +149,40 @@ public final class DummyDamageMeter {
 
         UUID playerId = attacker.getUUID();
         UUID dummyId = dummy.getUUID();
+        recordDamage(attacker, dummyId, source, actualTaken, now, true);
+    }
+
+    @SubscribeEvent
+    public static void onLivingDamagePost(LivingDamageEvent.Post event) {
+        if (DEV_DPS_ENABLED.isEmpty() || event.getEntity().level().isClientSide()) {
+            return;
+        }
+        if (event.getEntity() instanceof TestDummyEntity || event.getNewDamage() <= 0.0f) {
+            return;
+        }
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker
+                && DEV_DPS_ENABLED.contains(attacker.getUUID())) {
+            recordDamage(attacker, event.getEntity().getUUID(), event.getSource(), event.getNewDamage(), event.getEntity().level().getGameTime(), false);
+        }
+    }
+
+    private static void recordDamage(
+        ServerPlayer attacker,
+        UUID targetId,
+        DamageSource source,
+        float actualTaken,
+        long now,
+        boolean finishOnTargetSwitch
+    ) {
+        UUID playerId = attacker.getUUID();
         CombatSession session = SESSIONS.get(playerId);
-        if (session != null && !session.dummyId.equals(dummyId)) {
+        if (finishOnTargetSwitch && session != null && !session.dummyId.equals(targetId)) {
             SESSIONS.remove(playerId);
             finishSession(attacker, session);
             session = null;
         }
         if (session == null) {
-            session = new CombatSession(dummyId, now);
+            session = new CombatSession(targetId, now);
             SESSIONS.put(playerId, session);
         }
 
@@ -242,6 +298,7 @@ public final class DummyDamageMeter {
         UUID id = event.getEntity().getUUID();
         SESSIONS.remove(id);
         RECENT_CRIT_TICK.remove(id);
+        DEV_DPS_ENABLED.remove(id);
     }
 
     private static ServerPlayer resolveAttacker(TestDummyEntity dummy, DamageSource source, long now) {

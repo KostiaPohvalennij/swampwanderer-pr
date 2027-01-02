@@ -156,6 +156,27 @@ public final class EpicFightCompat {
             .comboCancel((style) -> false);
 
     @SuppressWarnings("removal")
+    public static final Function<Item, CapabilityItem.Builder<?>> COMBAT_WRAPS_PRESET = (item) ->
+        WeaponCapability.builder()
+            .category(WeaponCategories.FIST)
+            .styleProvider((entityPatch) -> Styles.TWO_HAND)
+            .collider(ColliderPreset.FIST)
+            .hitSound(EpicFightSounds.BLUNT_HIT)
+            .swingSound(EpicFightSounds.WHOOSH)
+            .hitParticle(EpicFightParticles.HIT_BLUNT)
+            .canBePlacedOffhand(false)
+            .newStyleCombo(
+                Styles.TWO_HAND,
+                Animations.FIST_AUTO1,
+                Animations.FIST_AUTO2,
+                Animations.FIST_AUTO3,
+                Animations.FIST_DASH,
+                Animations.FIST_AIR_SLASH
+            )
+            .weaponCombinationPredicator((entityPatch) -> false)
+            .comboCancel((style) -> false);
+
+    @SuppressWarnings("removal")
     public static final Function<Item, CapabilityItem.Builder<?>> GOBLIN_SLAYER_PARTISAN_PRESET = (item) ->
         WeaponCapability.builder()
             .category(WeaponCategories.SPEAR)
@@ -333,6 +354,10 @@ public final class EpicFightCompat {
                 e.addItemRenderer(
                     ResourceLocation.fromNamespaceAndPath("swampwanderer", "goblin_slayer_partisan"),
                     com.swampwanderer.client.RenderGoblinSlayerPartisan::new
+                );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "combat_wraps"),
+                    com.swampwanderer.client.RenderCombatWraps::new
                 );
             });
             yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.ADD_PATCHED_ENTITY.registerEvent(e -> {
@@ -644,6 +669,10 @@ public final class EpicFightCompat {
         event.getTypeEntry().put(
             ResourceLocation.fromNamespaceAndPath("swampwanderer", "lich_katana_revolver"),
             LICH_KATANA_REVOLVER_PRESET
+        );
+        event.getTypeEntry().put(
+            ResourceLocation.fromNamespaceAndPath("swampwanderer", "combat_wraps"),
+            COMBAT_WRAPS_PRESET
         );
     }
 }

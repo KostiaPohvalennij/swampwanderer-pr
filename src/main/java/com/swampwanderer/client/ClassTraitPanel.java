@@ -1,10 +1,14 @@
 package com.swampwanderer.client;
 
 import com.swampwanderer.classes.ClassConfig;
+import com.swampwanderer.classes.ClassPerk;
+import com.swampwanderer.classes.ClassStatCalculator;
 import com.swampwanderer.classes.ClassType;
 import com.swampwanderer.classes.ClassUniqueAbilityRegistry;
 import com.swampwanderer.classes.PlayerClassData;
 import com.swampwanderer.classes.SubclassType;
+import com.swampwanderer.progression.PassiveStat;
+import com.swampwanderer.progression.ProgressionConfig;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -108,24 +112,28 @@ public final class ClassTraitPanel {
                     ? cfg.ratios.baseWithSubclass
                     : cfg.ratios.baseSolo;
                 renderBaseEntries(lines, "warrior", scale, cfg);
+                appendTreePerks(lines, "warrior", scale, cd, cfg);
             }
             case MAGE -> {
                 double scale = (cd != null && cd.getCenterClass() == ClassType.MAGE && cd.getActiveMageSubclass() != null)
                     ? cfg.ratios.baseWithSubclass
                     : cfg.ratios.baseSolo;
                 renderBaseEntries(lines, "mage", scale, cfg);
+                appendTreePerks(lines, "mage", scale, cd, cfg);
             }
             case DUELIST -> {
                 lines.add(new TraitLine("Мультиклас:", Kind.HEADER));
                 lines.add(new TraitLine("+ Воїн-підклас " + pct(cfg.ratios.duelistWarrior) + "%", Kind.BONUS));
                 lines.add(new TraitLine("+ Маг-підклас " + pct(cfg.ratios.duelistMage) + "%", Kind.BONUS));
                 lines.add(new TraitLine("Без бази й дебафів підкласів", Kind.NOTE));
+                appendTreePerks(lines, "duelist", 1.0, cd, cfg);
             }
             case BATTLE_MAGE -> {
                 lines.add(new TraitLine("Мультиклас:", Kind.HEADER));
                 lines.add(new TraitLine("+ Воїн-підклас " + pct(cfg.ratios.battleMageWarrior) + "%", Kind.BONUS));
                 lines.add(new TraitLine("+ Маг-підклас " + pct(cfg.ratios.battleMageMage) + "%", Kind.BONUS));
                 lines.add(new TraitLine("Без бази й дебафів підкласів", Kind.NOTE));
+                appendTreePerks(lines, "battle_mage", 1.0, cd, cfg);
             }
         }
         lines.add(new TraitLine(" ", Kind.NOTE));
@@ -145,7 +153,7 @@ public final class ClassTraitPanel {
                 bonuses.add(e);
             }
         }
-        lines.add(new TraitLine("Бонуси (" + pct(scale) + "%):", Kind.HEADER));
+        lines.add(new TraitLine("Базові бонуси (" + pct(scale) + "%):", Kind.HEADER));
         for (ClassConfig.ClassTraitEntry b : bonuses) {
             lines.add(formatTraitLine(b, scale, cfg));
         }
@@ -179,6 +187,19 @@ public final class ClassTraitPanel {
         double parentScale = cfg.ratios.baseWithSubclass;
 
         List<ClassConfig.ClassTraitEntry> subEntries = cfg.getTraitsFor(sub.id());
+        if (subEntries.isEmpty()) {
+            lines.add(new TraitLine("Статус:", Kind.HEADER));
+            lines.add(new TraitLine("Прокачка у розробці (на майбутнє)", Kind.NOTE));
+            if (sub == SubclassType.MONK) {
+                lines.add(new TraitLine("Ресурс: Віра (при макс. = повний баф)", Kind.BONUS));
+                lines.add(new TraitLine("Штраф: -50% макс. Віри з чужою зброєю", Kind.DEBUFF));
+                appendTreePerks(lines, sub.id(), 1.0, cd, cfg);
+                lines.add(new TraitLine("ПКМ по вузлу → дерево перків", Kind.NOTE));
+            }
+            lines.add(new TraitLine(" ", Kind.NOTE));
+            lines.add(new TraitLine("ЛКМ по слоту → вставити", Kind.NOTE));
+            return lines;
+        }
         List<ClassConfig.ClassTraitEntry> subBonuses = new ArrayList<>();
         List<ClassConfig.ClassTraitEntry> subDebuffs = new ArrayList<>();
         double subHpBonus = 0.0;
@@ -193,7 +214,7 @@ public final class ClassTraitPanel {
             }
         }
 
-        lines.add(new TraitLine("Бонуси (" + pct(scale) + "%):", Kind.HEADER));
+        lines.add(new TraitLine("Базові бонуси (" + pct(scale) + "%):", Kind.HEADER));
         for (ClassConfig.ClassTraitEntry b : subBonuses) {
             lines.add(formatTraitLine(b, scale, cfg));
         }
@@ -244,9 +265,157 @@ public final class ClassTraitPanel {
             appendUniqueAbilities(lines, sub.id(), true, cfg);
         }
 
+        appendTreePerks(lines, sub.id(), scale, cd, cfg);
+
         lines.add(new TraitLine(" ", Kind.NOTE));
         lines.add(new TraitLine("ЛКМ по слоту → вставити", Kind.NOTE));
         lines.add(new TraitLine("ПКМ по вузлу → дерево перків", Kind.NOTE));
+        return lines;
+    }
+
+    private static void appendTreePerks(List<TraitLine> lines, String treeId, double scale, PlayerClassData cd, ClassConfig cfg) {
+        List<ClassPerk> perks = ClassPerk.forTree(treeId);
+        if (perks.isEmpty()) {
+            return;
+        }
+        lines.add(new TraitLine("Прокачка гілки:", Kind.HEADER));
+        boolean any = false;
+        for (ClassPerk p : perks) {
+            int rank = cd != null ? cd.getPerkRank(p.id()) : 0;
+            if (rank <= 0) {
+                continue;
+            }
+            any = true;
+            if (p.kind() == ClassPerk.Kind.PASSIVE) {
+                double effScale = (p == ClassPerk.MONK_MELEE_MASTER || p == ClassPerk.MONK_PILLAR_OF_FAITH) ? 1.0 : scale;
+                double val = p.valuePerRank(cfg) * rank * effScale;
+                lines.add(new TraitLine("+ " + p.title() + " (" + rank + "/" + p.maxRank() + "): +" + p.formatValue(val), Kind.BONUS));
+                if (p == ClassPerk.MONK_PILLAR_OF_FAITH && rank >= 5) {
+                    int regenPct = pct(cfg.monk.pillarOfFaithRank5DecayReduction);
+                    lines.add(new TraitLine("+ Реген Віри +" + regenPct + "%", Kind.BONUS));
+                }
+            } else {
+                lines.add(new TraitLine("• " + p.title() + " (відкрито)", Kind.BONUS));
+            }
+        }
+        if (!any) {
+            lines.add(new TraitLine("Не прокачано", Kind.NOTE));
+        }
+    }
+
+    private static void addSummaryPct(List<TraitLine> lines, String label, double v, boolean invertIsGood) {
+        if (Math.abs(v) < 0.001) {
+            return;
+        }
+        boolean good = invertIsGood ? v < 0.0 : v > 0.0;
+        double shown = invertIsGood ? -v : v;
+        lines.add(new TraitLine((good ? "+ " : "- ") + label + " " + fmtPct(shown), good ? Kind.BONUS : Kind.DEBUFF));
+    }
+
+    public static List<TraitLine> buildAllActiveBuffsSummary(PlayerClassData cd, ClassConfig cfg) {
+        List<TraitLine> lines = new ArrayList<>();
+        boolean hasClass = cd != null && cfg != null && cd.getCenterClass() != null;
+        if (hasClass) {
+            ClassStatCalculator.ComputedClassStats s = ClassStatCalculator.compute(cd, cfg);
+            lines.add(new TraitLine("Класи та перки:", Kind.HEADER));
+            int before = lines.size();
+            addSummaryPct(lines, "HP", s.maxHealthMult(), false);
+            addSummaryPct(lines, "Стаміна", s.staminaMult(), false);
+            addSummaryPct(lines, "Реген стам.", s.staminaRegenMult(), false);
+            addSummaryPct(lines, "Ближн. урон", s.meleeDamageMult(), false);
+            addSummaryPct(lines, "Швидк. атаки", s.attackSpeedMult(), false);
+            addSummaryPct(lines, "Броня", s.armorMult(), false);
+            if (Math.abs(s.armorNegation()) >= 0.05) {
+                lines.add(new TraitLine("+ Проб. броні " + String.format(Locale.ROOT, "%+.1f", s.armorNegation()), Kind.BONUS));
+            }
+            addSummaryPct(lines, "Імпакт", s.impactMult(), false);
+            addSummaryPct(lines, "Стійк. стану", s.stunArmorMult(), false);
+            addSummaryPct(lines, "Стійк. відк.", s.knockbackResist(), false);
+            addSummaryPct(lines, "Швидк. руху", s.moveSpeedMult(), false);
+            addSummaryPct(lines, "Мана", s.maxManaMult(), false);
+            addSummaryPct(lines, "Реген мани", s.manaRegenMult(), false);
+            addSummaryPct(lines, "Сила закл.", s.spellPowerMult(), false);
+            addSummaryPct(lines, "Стих. закл.", s.elementalAttackPowerBonus(), false);
+            addSummaryPct(lines, "Вогонь", s.fireSpellPowerMult(), false);
+            addSummaryPct(lines, "Лід", s.iceSpellPowerMult(), false);
+            addSummaryPct(lines, "Блискавка", s.lightningSpellPowerMult(), false);
+            addSummaryPct(lines, "Природа", s.natureSpellPowerMult(), false);
+            addSummaryPct(lines, "КД закл.", s.cooldownReduction(), false);
+            addSummaryPct(lines, "Час касту", s.castTimeReduction(), false);
+            if (Math.abs(s.critChanceBonus()) >= 0.05) {
+                boolean good = s.critChanceBonus() > 0;
+                lines.add(new TraitLine((good ? "+ " : "- ") + "Крит " + fmtPctPoints(s.critChanceBonus()), good ? Kind.BONUS : Kind.DEBUFF));
+            }
+            addSummaryPct(lines, "Бекстаб", s.backstabDamageBonus(), false);
+            addSummaryPct(lines, "Дворуч.", s.twoHandedDamageBonus(), false);
+            addSummaryPct(lines, "Низьке HP", s.lowHpMaxDamageBonus(), false);
+            addSummaryPct(lines, "Вхідн. урон", s.incomingDamageMult() - 1.0, true);
+            addSummaryPct(lines, "Лікування", s.healingBonus(), false);
+            addSummaryPct(lines, "Трив. бафів", s.buffDurationBonus(), false);
+            addSummaryPct(lines, "Трив. зілль", s.potionDurationBonus(), false);
+            addSummaryPct(lines, "Отрути", s.poisonDebuffPowerBonus(), false);
+            addSummaryPct(lines, "Вампіризм", s.lifestealRatio(), false);
+            addSummaryPct(lines, "Кровотеча", s.bleedChance(), false);
+            addSummaryPct(lines, "Шанс отрути", s.poisonChance(), false);
+            addSummaryPct(lines, "Шанс стану", s.stunChance(), false);
+            addSummaryPct(lines, "Опір контр.", s.ccResist(), false);
+            addSummaryPct(lines, "Ухил. стам.", s.dodgeStaminaReduction(), false);
+            addSummaryPct(lines, "Економ. мани", s.spellManaCostReduction(), false);
+            addSummaryPct(lines, "Опір отруті", s.poisonResist(), false);
+
+            if (cd.isSubclassActive(SubclassType.MONK)) {
+                double maxF = Math.max(0.0, ProgressionClientState.getClientMaxFaith());
+                double curF = Math.max(0.0, Math.min(maxF, ProgressionClientState.getClientFaith()));
+                if (maxF > 0.001) {
+                    double buff = ((maxF / 10.0) * cfg.monk.faithDamagePer10Max) * (0.5 + 0.5 * (curF / maxF));
+                    addSummaryPct(lines, "Баф Віри", buff, false);
+                }
+                int mm = Math.min(ClassPerk.MONK_MELEE_MASTER.maxRank(), cd.getPerkRank(ClassPerk.MONK_MELEE_MASTER.id()));
+                if (mm > 0) {
+                    addSummaryPct(lines, "Ближн. бій", mm * cfg.monk.meleeMasterBonusPerRank, false);
+                }
+                int pf = Math.min(ClassPerk.MONK_PILLAR_OF_FAITH.maxRank(), cd.getPerkRank(ClassPerk.MONK_PILLAR_OF_FAITH.id()));
+                if (pf > 0) {
+                    lines.add(new TraitLine("+ Макс. Віра +" + Math.round(pf * cfg.monk.pillarOfFaithMaxPerRank), Kind.BONUS));
+                }
+            }
+            if (lines.size() == before) {
+                lines.add(new TraitLine("Немає активних бонусів", Kind.NOTE));
+            }
+        }
+
+        ProgressionConfig pCfg = ProgressionClientState.getConfig();
+        List<TraitLine> passiveLines = new ArrayList<>();
+        for (PassiveStat stat : PassiveStat.values()) {
+            int rank = ProgressionClientState.getPassiveRank(stat);
+            if (rank <= 0) {
+                continue;
+            }
+            ProgressionConfig.PassiveRule rule = pCfg.getPassiveRule(stat);
+            double total = rule.cumulativeBonus(stat, rank);
+            String label = switch (stat) {
+                case HEALTH -> "Здоров'я";
+                case STAMINA -> "Стаміна";
+                case MANA -> "Мана";
+                case SPELL_SLOTS -> "Слоти чар";
+                case CRIT_CHANCE -> "Шанс криту";
+                case CARRY_CAPACITY -> "Місткість";
+            };
+            String valStr = (stat == PassiveStat.CRIT_CHANCE)
+                ? fmtPctPoints(total)
+                : ((Math.abs(total - Math.rint(total)) < 0.05)
+                    ? ("+" + Math.round(total))
+                    : String.format(Locale.ROOT, "%+.1f", total));
+            passiveLines.add(new TraitLine("+ " + label + " " + valStr, Kind.BONUS));
+        }
+        if (!passiveLines.isEmpty()) {
+            lines.add(new TraitLine("Пасивні стати:", Kind.HEADER));
+            lines.addAll(passiveLines);
+        }
+
+        if (lines.isEmpty()) {
+            lines.add(new TraitLine("Немає активних бафів", Kind.NOTE));
+        }
         return lines;
     }
 

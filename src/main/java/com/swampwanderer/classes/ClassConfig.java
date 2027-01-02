@@ -41,6 +41,7 @@ public class ClassConfig {
     public ElementalMageCfg elementalMage = new ElementalMageCfg();
     public HealerCfg healer = new HealerCfg();
     public AlchemistCfg alchemist = new AlchemistCfg();
+    public MonkCfg monk = new MonkCfg();
     public MulticlassDebuffsCfg multiclassDebuffs = new MulticlassDebuffsCfg();
     public SpellCategoriesCfg spellCategories = new SpellCategoriesCfg();
     public PerksCfg perks = new PerksCfg();
@@ -316,6 +317,26 @@ public class ClassConfig {
         public double staminaDelta = 0.0;
     }
 
+    public static class MonkCfg {
+        public double faithDamagePer10Max = 0.04;
+        public double faithGainPerHitMin = 3.0;
+        public double faithGainPerHitMax = 5.0;
+        public double faithGainPerDodgeParryMin = 10.0;
+        public double faithGainPerDodgeParryMax = 15.0;
+        public double nonMonkWeaponMaxFaithPenalty = 0.50;
+        public int outOfCombatDelayTicks = 120;
+        public double outOfCombatDecayPerSec = 4.0;
+        public double meleeMasterBonusPerRank = 0.08;
+        // false = additive (1 + faith + meleeMaster); true = multiplicative ((1 + faith) * (1 + meleeMaster))
+        public boolean multiplicativeFaithAndMeleeMaster = false;
+        public double pillarOfFaithMaxPerRank = 20.0;
+        public double pillarOfFaithRank5DecayReduction = 0.30;
+        public double pilgrimSetMaxFaithBonus = 45.0;
+        public double pilgrimSetFaithBuffMult = 0.10;
+        public double asceticBeadsFaithGenBonusPct = 0.10;
+        public double crackedBellDodgeFaithBonus = 5.0;
+    }
+
     public static class MulticlassDebuffsCfg {
         public MulticlassDebuffEntry duelist = new MulticlassDebuffEntry();
         public MulticlassDebuffEntry battleMage = new MulticlassDebuffEntry();
@@ -543,6 +564,14 @@ public class ClassConfig {
         if (elementalMage == null) elementalMage = new ElementalMageCfg();
         if (healer == null) healer = new HealerCfg();
         if (alchemist == null) alchemist = new AlchemistCfg();
+        if (monk == null) monk = new MonkCfg();
+        monk.faithDamagePer10Max = Math.max(0.0, monk.faithDamagePer10Max);
+        monk.nonMonkWeaponMaxFaithPenalty = Math.max(0.0, Math.min(1.0, monk.nonMonkWeaponMaxFaithPenalty));
+        monk.outOfCombatDelayTicks = Math.max(0, monk.outOfCombatDelayTicks);
+        monk.outOfCombatDecayPerSec = Math.max(0.0, monk.outOfCombatDecayPerSec);
+        monk.meleeMasterBonusPerRank = Math.max(0.0, monk.meleeMasterBonusPerRank);
+        if (monk.faithGainPerHitMax < monk.faithGainPerHitMin) monk.faithGainPerHitMax = monk.faithGainPerHitMin;
+        if (monk.faithGainPerDodgeParryMax < monk.faithGainPerDodgeParryMin) monk.faithGainPerDodgeParryMax = monk.faithGainPerDodgeParryMin;
         if (multiclassDebuffs == null) multiclassDebuffs = new MulticlassDebuffsCfg();
         if (multiclassDebuffs.duelist == null) multiclassDebuffs.duelist = new MulticlassDebuffEntry();
         if (multiclassDebuffs.battleMage == null) multiclassDebuffs.battleMage = new MulticlassDebuffEntry();

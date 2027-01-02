@@ -52,7 +52,7 @@ public class ProgressionScreen extends Screen {
 
     static final int TOP_BAR_H = 24;
     static final int RAIL_W = 22;
-    static final int DRAWER_W = 104;
+    static final int DRAWER_W = 132;
     static final int FLOATING_INSP_W = 178;
     static final String[] FILTER_KEYS = {"all", "dodge", "guard", "mover", "identity"};
     static final String[] MAGIC_FILTER_KEYS = {"all", "attack", "defense", "summon", "control", "utility"};
@@ -68,7 +68,9 @@ public class ProgressionScreen extends Screen {
     Tab activeTab;
     String focusCategory = "all";
     String selectedNodeId;
-    boolean chaptersOpen = false;
+    boolean chaptersOpen = true;
+    int drawerBuffsScroll = 0;
+    int drawerBuffsMaxScroll = 0;
     PassiveStat pendingAdvanceStat;
     int pendingAdvanceBeforeRank;
 
@@ -269,10 +271,10 @@ public class ProgressionScreen extends Screen {
     }
 
     void updateLayoutBounds() {
-        this.canvasX = RAIL_W + 1;
+        this.canvasX = RAIL_W + DRAWER_W + 2;
         this.canvasY = TOP_BAR_H + (this.editMode && isTreeTab() ? 21 : 1);
         int specReserve = this.activeTab == Tab.SPECIALIZATION ? 54 : 0;
-        this.canvasW = Math.max(120, this.width - (RAIL_W * 2) - 2 - specReserve);
+        this.canvasW = Math.max(120, this.width - (RAIL_W * 2) - DRAWER_W - 3 - specReserve);
         this.canvasH = Math.max(100, this.height - this.canvasY);
 
         this.inspX = this.canvasX + this.canvasW - FLOATING_INSP_W - 6;
@@ -425,7 +427,7 @@ public class ProgressionScreen extends Screen {
         if (node.kind() == NodeKind.PASSIVE_STAT && node.passiveStat() != null) {
             this.pendingAdvanceStat = node.passiveStat();
             this.pendingAdvanceBeforeRank = ProgressionClientState.getPassiveRank(node.passiveStat());
-            PacketDistributor.sendToServer(new UpgradePassivePayload(node.passiveStat().id()));
+            PacketDistributor.sendToServer(new UpgradePassivePayload(node.passiveStat().id(), Screen.hasShiftDown()));
         } else if (node.kind() == NodeKind.ACTIVE_SKILL && node.activeSkill() != null) {
             PacketDistributor.sendToServer(new ActiveSkillActionPayload(
                 node.activeSkill().id(), ActiveSkillActionPayload.ACTION_UPGRADE
@@ -442,7 +444,7 @@ public class ProgressionScreen extends Screen {
                 if (rank < perk.maxRank()
                     && ProgressionClientState.getRpgLevel() >= perk.requiredLevel()
                     && ProgressionClientState.getSkillPoints() >= perk.pointCost(cfg)) {
-                    PacketDistributor.sendToServer(new UpgradeClassPerkPayload(perk.id()));
+                    PacketDistributor.sendToServer(new UpgradeClassPerkPayload(perk.id(), Screen.hasShiftDown()));
                 }
             }
         }

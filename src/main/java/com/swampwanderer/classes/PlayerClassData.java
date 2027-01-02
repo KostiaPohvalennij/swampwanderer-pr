@@ -23,12 +23,14 @@ public class PlayerClassData {
     private static final String TAG_PERK_RANKS = "PerkRanks";
     private static final String TAG_COOLDOWNS = "SkillCooldowns";
     private static final String TAG_TEMP_EFFECTS = "TempEffects";
+    private static final String TAG_FAITH = "MonkFaith";
 
     public static final String PERK_ASSASSIN_SPECIAL_INVIS = "assassin:special_invis";
 
     private ClassType centerClass = null;
     private SubclassType warriorSubclass = null;
     private SubclassType mageSubclass = null;
+    private float faith = -1.0f;
     private final Map<String, Integer> perkRanks = new HashMap<>();
     private final Map<String, Long> skillCooldownEndTicks = new HashMap<>();
     private final Set<ResourceLocation> activeClassTempEffects = new HashSet<>();
@@ -117,6 +119,14 @@ public class PlayerClassData {
         return sub == getActiveWarriorSubclass() || sub == getActiveMageSubclass();
     }
 
+    public float getFaith() {
+        return faith;
+    }
+
+    public void setFaith(float value) {
+        this.faith = Math.max(0.0f, value);
+    }
+
     public int getPerkRank(String key) {
         if (key == null || key.isEmpty()) {
             return 0;
@@ -192,6 +202,7 @@ public class PlayerClassData {
         perkRanks.clear();
         skillCooldownEndTicks.clear();
         activeClassTempEffects.clear();
+        faith = 0.0f;
         revision++;
         statsCache = null;
     }
@@ -228,6 +239,7 @@ public class PlayerClassData {
             tempTag.add(StringTag.valueOf(id.toString()));
         }
         tag.put(TAG_TEMP_EFFECTS, tempTag);
+        tag.putFloat(TAG_FAITH, faith);
         return tag;
     }
 
@@ -238,10 +250,15 @@ public class PlayerClassData {
         perkRanks.clear();
         skillCooldownEndTicks.clear();
         activeClassTempEffects.clear();
+        faith = -1.0f;
         revision++;
         statsCache = null;
         if (tag == null) {
             return;
+        }
+        if (tag.contains(TAG_FAITH, Tag.TAG_ANY_NUMERIC)) {
+            float saved = tag.getFloat(TAG_FAITH);
+            faith = saved < 0.0f ? -1.0f : Math.max(0.0f, saved);
         }
         centerClass = ClassType.byId(tag.getString(TAG_CENTER));
         SubclassType w = SubclassType.byId(tag.getString(TAG_WARRIOR_SUB));

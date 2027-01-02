@@ -32,6 +32,7 @@ public final class ArmorCreativeTabHelper {
         WARRIOR("Воїн"),
         TANK("Танк"),
         BERSERK("Берсерк"),
+        MONK("Монах"),
         BATTLE_MAGE("Бойовий маг"),
         MAGE("Маг"),
         ASSASSIN("Асасин"),
@@ -213,6 +214,11 @@ public final class ArmorCreativeTabHelper {
             list.add(new ArmorSetEntry(wClasses[i], wTiers[i], wItems.get(base), wItems.get(base + 1), wItems.get(base + 2), wItems.get(base + 3)));
         }
 
+        // Monk (Pilgrim's Attire — late-game light armor)
+        list.add(new ArmorSetEntry(ClassFilter.MONK, TierFilter.LATE_T1,
+            SwampWandererMod.PILGRIM_ATTIRE_HELMET, SwampWandererMod.PILGRIM_ATTIRE_CHESTPLATE,
+            SwampWandererMod.PILGRIM_ATTIRE_LEGGINGS, SwampWandererMod.PILGRIM_ATTIRE_BOOTS));
+
         // Battle Mage (Witcher Cat School — Lynx T1-T3, Mastercrafted Lynx, Grandmaster Lynx)
         List<? extends Supplier<? extends Item>> bmItems = SwampWandererMod.BATTLEMAGE_LYNX_ARMOR_ITEMS;
         TierFilter[] bmTiers = {TierFilter.TIER_1, TierFilter.TIER_2, TierFilter.TIER_3, TierFilter.LATE_T1, TierFilter.LATE_T2};
@@ -226,7 +232,7 @@ public final class ArmorCreativeTabHelper {
     }
 
     private static boolean isWarriorBranch(ClassFilter cls) {
-        return cls == ClassFilter.WARRIOR || cls == ClassFilter.ASSASSIN || cls == ClassFilter.TANK || cls == ClassFilter.BERSERK || cls == ClassFilter.BATTLE_MAGE;
+        return cls == ClassFilter.WARRIOR || cls == ClassFilter.ASSASSIN || cls == ClassFilter.TANK || cls == ClassFilter.BERSERK || cls == ClassFilter.MONK || cls == ClassFilter.BATTLE_MAGE;
     }
 
     public static void applyLayout(CreativeModeInventoryScreen.ItemPickerMenu menu) {

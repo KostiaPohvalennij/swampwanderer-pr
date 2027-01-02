@@ -295,6 +295,10 @@ final class ProgressionInputController {
             s.pickerScroll = Math.max(0, s.pickerScroll - (int) (scrollY * 18));
             return true;
         }
+        if (ProgressionUi.contains(ProgressionScreen.RAIL_W + 1, s.canvasY, ProgressionScreen.DRAWER_W, s.canvasH, mouseX, mouseY)) {
+            s.drawerBuffsScroll = Math.max(0, Math.min(s.drawerBuffsMaxScroll, s.drawerBuffsScroll - (int) (scrollY * 14)));
+            return true;
+        }
         if (s.activeTab == Tab.MAGIC && !s.editMode) {
             int leftW = Math.min(220, Math.max(150, (int) (s.canvasW * 0.42f)));
             int leftX = s.canvasX + 6;

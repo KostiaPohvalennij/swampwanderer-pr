@@ -436,6 +436,7 @@ public final class PostureCombatSystem {
         }
         defender.displayClientMessage(Component.translatable("message.swampwanderer.combat.perfect_guard").withStyle(ChatFormatting.GOLD), true);
         ProgressionNetwork.sendCombatFeel(defender, KIND_PERFECT_GUARD, 0.62f, 4);
+        com.swampwanderer.classes.MonkFaithSystem.onMonkDodgeOrParry(defender, false);
     }
 
     public static void onPerfectDodge(ServerPlayer player, float staminaRefund, boolean useMana) {
@@ -454,6 +455,7 @@ public final class PostureCombatSystem {
             EpicFightSkillBridge.addStamina(player, staminaRefund);
         }
         ClassDuelistHandler.onPlayerDodge(player);
+        com.swampwanderer.classes.MonkFaithSystem.onMonkDodgeOrParry(player, true);
 
         if (player.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 0.9, player.getZ(), 10, 0.3, 0.4, 0.3, 0.12);

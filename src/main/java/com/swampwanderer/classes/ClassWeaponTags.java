@@ -15,6 +15,7 @@ public final class ClassWeaponTags {
     public static final TagKey<Item> TANK = tag("tank");
     public static final TagKey<Item> MAGE = tag("mage");
     public static final TagKey<Item> DUELIST_BATTLEMAGE = tag("duelist_battlemage");
+    public static final TagKey<Item> MONK = tag("monk");
     public static final TagKey<Item> COMBAT_WEAPONS = tag("combat_weapons");
 
     private ClassWeaponTags() {}

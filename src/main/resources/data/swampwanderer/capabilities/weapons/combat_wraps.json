@@ -1,0 +1,10 @@
+{
+  "type": "swampwanderer:combat_wraps",
+  "attributes": {
+    "common": {
+      "armor_negation": 5.0,
+      "impact": 0.8,
+      "max_strikes": 2
+    }
+  }
+}

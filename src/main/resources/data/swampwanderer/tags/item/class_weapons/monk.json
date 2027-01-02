@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "#swampwanderer:monk_weapons",
+    "swampwanderer:combat_wraps",
+    { "id": "#c:tools/knuckle", "required": false },
+    { "id": "#c:tools/gauntlet", "required": false },
+    { "id": "#c:tools/fist", "required": false },
+    { "id": "#epicfight:knuckles", "required": false },
+    { "id": "#epicfight:fists", "required": false }
+  ]
+}

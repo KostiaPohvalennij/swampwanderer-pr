@@ -178,6 +178,22 @@ public final class ProgressionClientState {
         return DATA.getClassData().getStoredWarriorSubclass();
     }
 
+    private static volatile float clientFaith = 100.0f;
+    private static volatile float clientMaxFaith = 100.0f;
+
+    public static void handleFaithSync(float faith, float maxFaith) {
+        clientMaxFaith = Math.max(0.0f, maxFaith);
+        clientFaith = Math.max(0.0f, Math.min(clientMaxFaith, faith));
+    }
+
+    public static float getClientFaith() {
+        return clientFaith;
+    }
+
+    public static float getClientMaxFaith() {
+        return clientMaxFaith;
+    }
+
     public static boolean isSubclassActive(SubclassType sub) {
         return DATA.getClassData().isSubclassActive(sub);
     }

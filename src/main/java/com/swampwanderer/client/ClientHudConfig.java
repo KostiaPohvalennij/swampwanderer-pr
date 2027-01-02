@@ -63,7 +63,7 @@ public final class ClientHudConfig {
         map.put(W_PROCS, new WidgetLayout(0, -68, 1.0f, true));       // bottom-center anchor
         map.put(W_HINTS, new WidgetLayout(0, 0, 1.0f, true));         // right after hotbar slot 9
         map.put(W_POSTURE, new WidgetLayout(0, 32, 1.0f, true));      // top-center anchor
-        map.put(W_DUMMY, new WidgetLayout(-8, 8, 1.0f, true));        // top-right anchor
+        map.put(W_DUMMY, new WidgetLayout(8, 8, 1.0f, true));         // top-left anchor
         return map;
     }
 
@@ -96,9 +96,19 @@ public final class ClientHudConfig {
                     }
                     loaded.combatAudioVolume = Math.max(0.0f, Math.min(1.5f, loaded.combatAudioVolume));
                     WidgetLayout hints = loaded.widgets.get(W_HINTS);
+                    boolean migrated = false;
                     if (hints != null && hints.xOff == -8 && hints.yOff == -8) {
                         hints.xOff = 0;
                         hints.yOff = 0;
+                        migrated = true;
+                    }
+                    WidgetLayout dummy = loaded.widgets.get(W_DUMMY);
+                    if (dummy != null && dummy.xOff == -8 && dummy.yOff == 8) {
+                        dummy.xOff = 8;
+                        dummy.yOff = 8;
+                        migrated = true;
+                    }
+                    if (migrated) {
                         save(loaded);
                     }
                     return loaded;
@@ -158,10 +168,6 @@ public final class ClientHudConfig {
                 x = (sw - boxW) / 2 + wl.xOff;
                 y = wl.yOff;
             }
-            case W_DUMMY -> {
-                x = sw - boxW + wl.xOff;
-                y = wl.yOff;
-            }
             default -> {
                 x = wl.xOff;
                 y = wl.yOff;
@@ -187,10 +193,6 @@ public final class ClientHudConfig {
             }
             case W_POSTURE -> {
                 wl.xOff = cx - (sw - boxW) / 2;
-                wl.yOff = cy;
-            }
-            case W_DUMMY -> {
-                wl.xOff = cx - (sw - boxW);
                 wl.yOff = cy;
             }
             default -> {

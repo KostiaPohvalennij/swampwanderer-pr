@@ -6,12 +6,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Stationary high-HP target dummy for testing damage, crits, and combos.
@@ -20,14 +22,17 @@ import net.minecraft.world.level.Level;
 public class TestDummyEntity extends PathfinderMob {
     private static final String TAG_VIRTUAL_HP = "VirtualHp";
     private static final String TAG_DUMMY_ARMOR = "DummyArmor";
+    private static final String TAG_LOCKED_YAW = "LockedYaw";
     private static final double[] ARMOR_TIERS = {0.0, 20.0, 50.0};
     private float virtualHp = -1.0f;
     private double dummyArmor = 0.0;
+    private float lockedYaw = Float.NaN;
 
     public TestDummyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
         this.setCustomNameVisible(true);
+        this.setNoGravity(true);
     }
 
     public static AttributeSupplier.Builder createAttributes(double maxHp) {
@@ -87,6 +92,10 @@ public class TestDummyEntity extends PathfinderMob {
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
+        if (Float.isNaN(this.lockedYaw)) {
+            this.lockedYaw = this.getYRot();
+        }
+        lockOrientation();
         if (!this.level().isClientSide) {
             ensureInitialized();
             syncRealHealthToVirtual();
@@ -107,21 +116,28 @@ public class TestDummyEntity extends PathfinderMob {
             super.actuallyHurt(source, damageAmount);
             actualTaken = Math.max(0.0f, realMax - this.getHealth());
         } else {
-            // Single hit >= 1000: let NeoForge damage hooks run with a safe cap, then apply full damage to virtualHp.
+            // Single hit >= 1000: let NeoForge damage hooks run safely, then record full hit.
             this.setHealth(realMax);
             super.actuallyHurt(source, 0.0f);
             actualTaken = Math.max(0.0f, damageAmount);
         }
-        this.virtualHp = Math.max(0.0f, this.virtualHp - actualTaken);
-        if (this.virtualHp <= 0.0f) {
-            this.setHealth(0.0f);
-        } else {
-            syncRealHealthToVirtual();
-        }
+        // Immortal training dummy: restore HP immediately after recording damage/procs
+        this.virtualHp = this.getTargetMaxHp();
+        this.setHealth(realMax);
         updateHpLabel();
         if (!this.level().isClientSide && actualTaken > 0.0f) {
             com.swampwanderer.combat.DummyDamageMeter.recordHit(this, source, actualTaken);
         }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        // Immortal dummy never dies
+    }
+
+    @Override
+    public boolean isDeadOrDying() {
+        return false;
     }
 
     @Override
@@ -142,6 +158,11 @@ public class TestDummyEntity extends PathfinderMob {
             return super.mobInteract(player, hand);
         }
         if (!this.level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            if (player.isShiftKeyDown() && player.isCreative()) {
+                this.discard();
+                sp.displayClientMessage(Component.translatable("message.swampwanderer.dummy.removed"), true);
+                return InteractionResult.SUCCESS;
+            }
             if (player.isShiftKeyDown()) {
                 this.virtualHp = this.getTargetMaxHp();
                 this.setHealth(this.getMaxHealth());
@@ -178,6 +199,9 @@ public class TestDummyEntity extends PathfinderMob {
         ensureInitialized();
         tag.putFloat(TAG_VIRTUAL_HP, this.virtualHp);
         tag.putDouble(TAG_DUMMY_ARMOR, this.dummyArmor);
+        if (!Float.isNaN(this.lockedYaw)) {
+            tag.putFloat(TAG_LOCKED_YAW, this.lockedYaw);
+        }
     }
 
     @Override
@@ -193,6 +217,12 @@ public class TestDummyEntity extends PathfinderMob {
         } else {
             this.dummyArmor = 0.0;
         }
+        if (tag.contains(TAG_LOCKED_YAW)) {
+            this.lockedYaw = tag.getFloat(TAG_LOCKED_YAW);
+        } else {
+            this.lockedYaw = this.getYRot();
+        }
+        lockOrientation();
         if (!this.level().isClientSide) {
             var inst = this.getAttribute(Attributes.ARMOR);
             if (inst != null) {
@@ -203,10 +233,52 @@ public class TestDummyEntity extends PathfinderMob {
         }
     }
 
+    private void lockOrientation() {
+        float yaw = Float.isNaN(this.lockedYaw) ? 0.0f : this.lockedYaw;
+        this.setYRot(yaw);
+        this.yRotO = yaw;
+        this.setXRot(0.0f);
+        this.xRotO = 0.0f;
+        this.setYHeadRot(yaw);
+        this.yHeadRotO = yaw;
+        this.yBodyRot = yaw;
+        this.yBodyRotO = yaw;
+    }
+
     @Override
     public void aiStep() {
+        double ox = this.getX();
+        double oy = this.getY();
+        double oz = this.getZ();
+        if (Float.isNaN(this.lockedYaw)) {
+            this.lockedYaw = this.getYRot();
+        }
         super.aiStep();
-        this.setDeltaMovement(0.0, this.getDeltaMovement().y, 0.0);
+        // Absolute immobility & zero rotation while still ticking status effects/DoTs/hurt flash
+        this.setPos(ox, oy, oz);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.setNoGravity(true);
+        lockOrientation();
+    }
+
+    @Override
+    public void travel(Vec3 travelVector) {
+        this.setDeltaMovement(Vec3.ZERO);
+    }
+
+    @Override
+    public void knockback(double strength, double x, double z) {
+        // Ignore all knockback
+    }
+
+    @Override
+    public void push(double x, double y, double z) {
+        // Ignore external pushes
+    }
+
+    @Override
+    public void push(Entity entity) {
+        // Ignore entity collisions
     }
 
     @Override

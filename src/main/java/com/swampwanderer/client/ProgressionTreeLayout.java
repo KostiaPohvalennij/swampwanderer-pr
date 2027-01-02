@@ -382,9 +382,9 @@ public final class ProgressionTreeLayout {
         }
 
         // Side slot options: Mage subclasses (left) & Warrior subclasses (right)
-        SubclassType[] mageSubs = { SubclassType.ELEMENTAL_MAGE, SubclassType.HEALER, SubclassType.ALCHEMIST };
-        SubclassType[] warSubs = { SubclassType.ASSASSIN, SubclassType.BERSERK, SubclassType.TANK };
-        float[] sy = { -72.0f, 0.0f, 72.0f };
+        SubclassType[] mageSubs = { SubclassType.ELEMENTAL_MAGE, SubclassType.HEALER, SubclassType.ALCHEMIST, SubclassType.RUNE_MAGE };
+        SubclassType[] warSubs = { SubclassType.ASSASSIN, SubclassType.BERSERK, SubclassType.TANK, SubclassType.MONK };
+        float[] sy = { -96.0f, -32.0f, 32.0f, 96.0f };
 
         for (int i = 0; i < mageSubs.length; i++) {
             SubclassType sub = mageSubs[i];

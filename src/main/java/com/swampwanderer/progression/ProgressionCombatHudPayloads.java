@@ -121,6 +121,42 @@ public interface ProgressionCombatHudPayloads {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    record FaithSyncPayload(float faith, float maxFaith) implements CustomPacketPayload {
+        public static final Type<FaithSyncPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "faith_sync"));
+        public static final StreamCodec<ByteBuf, FaithSyncPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.FLOAT, FaithSyncPayload::faith,
+            ByteBufCodecs.FLOAT, FaithSyncPayload::maxFaith,
+            FaithSyncPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    record DpsMeterControlPayload(byte action) implements CustomPacketPayload {
+        public static final Type<DpsMeterControlPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "dps_meter_control"));
+        public static final StreamCodec<ByteBuf, DpsMeterControlPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BYTE, DpsMeterControlPayload::action,
+            DpsMeterControlPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /**
+     * Dev-only progression control:
+     * 0=RESET_ALL, 1=MAX_LEVEL, 2=MAX_ALL_TREES, 3=MAX_TREE, 4=RESET_TREE
+     */
+    record DevProgressionPayload(byte action, String targetId) implements CustomPacketPayload {
+        public static final Type<DevProgressionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "dev_progression"));
+        public static final StreamCodec<ByteBuf, DevProgressionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BYTE, DevProgressionPayload::action,
+            ByteBufCodecs.STRING_UTF8, DevProgressionPayload::targetId,
+            DevProgressionPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     record BerserkChargeStatePayload(boolean charging, float progress, int cooldownTicks) implements CustomPacketPayload {
         public static final Type<BerserkChargeStatePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "berserk_charge_state"));
@@ -296,11 +332,12 @@ public interface ProgressionCombatHudPayloads {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    record UpgradeClassPerkPayload(String perkId) implements CustomPacketPayload {
+    record UpgradeClassPerkPayload(String perkId, boolean maxOut) implements CustomPacketPayload {
         public static final Type<UpgradeClassPerkPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "upgrade_class_perk"));
         public static final StreamCodec<ByteBuf, UpgradeClassPerkPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, UpgradeClassPerkPayload::perkId,
+            ByteBufCodecs.BOOL, UpgradeClassPerkPayload::maxOut,
             UpgradeClassPerkPayload::new
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

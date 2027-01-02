@@ -32,7 +32,23 @@ import java.util.function.Supplier;
  * 3-column layout: Left (Weapon/Armor selector + slot scope) | Center (2 live 3D previews) | Right (keyboard-editable stats).
  */
 public class SwampDevConfigScreen extends Screen {
-    private enum Category { WEAPONS, ARMOR }
+    private enum Category { WEAPONS, ARMOR, PROGRESSION }
+    private record ProgBranch(String id, String label) {}
+    private static final List<ProgBranch> PROG_BRANCHES = List.of(
+        new ProgBranch("passives", "Загальні пасивки"),
+        new ProgBranch("warrior", "Воїн"),
+        new ProgBranch("mage", "Маг"),
+        new ProgBranch("assassin", "Асасин"),
+        new ProgBranch("berserk", "Берсерк"),
+        new ProgBranch("tank", "Танк"),
+        new ProgBranch("monk", "Монах"),
+        new ProgBranch("elemental_mage", "Стихійний маг"),
+        new ProgBranch("healer", "Хілер"),
+        new ProgBranch("alchemist", "Алхімік"),
+        new ProgBranch("rune_mage", "Рунний маг"),
+        new ProgBranch("duelist", "Дуелянт"),
+        new ProgBranch("battle_mage", "Бойовий маг")
+    );
     private enum ArmorScope {
         FULL_SET("Сет 4/4", -1),
         HELMET("Шолом", 0),
@@ -65,6 +81,9 @@ public class SwampDevConfigScreen extends Screen {
     private static final int FIELD_STEP = 20;
 
     private Category category = Category.WEAPONS;
+    private boolean showProgressionTab = false;
+    private EditBox levelBox;
+    private String levelBoxText = "50";
     private ArmorScope armorScope = ArmorScope.FULL_SET;
     private int selectedWeapon = 0;
     private int selectedArmor = 0;
@@ -100,6 +119,7 @@ public class SwampDevConfigScreen extends Screen {
         weaponItems.add(new WeaponItem("shadow_tanto", "Тіньове Танто", SwampWandererMod.SHADOW_TANTO));
         weaponItems.add(new WeaponItem("gladiator_hatchets", "Топірики Гладіатора", SwampWandererMod.GLADIATOR_HATCHETS));
         weaponItems.add(new WeaponItem("goblin_slayer_partisan", "Партизан Вбивці", SwampWandererMod.GOBLIN_SLAYER_PARTISAN));
+        weaponItems.add(new WeaponItem("combat_wraps", "Бойові обмотки", SwampWandererMod.COMBAT_WRAPS));
 
         armorItems.add(new ArmorItemEntry("apprentice_mage", "Учень-Маг (Старт)", () -> ArmorBalanceConfig.get().apprenticeMage,
             SwampWandererMod.APPRENTICE_MAGE_HELMET, SwampWandererMod.APPRENTICE_MAGE_CHESTPLATE,
@@ -121,6 +141,9 @@ public class SwampDevConfigScreen extends Screen {
         armorItems.add(new ArmorItemEntry("blight_t2", "Покрови Скверни T2", () -> ArmorBalanceConfig.get().blightT2,
             SwampWandererMod.BLIGHT_SHROUD_T2_HELMET, SwampWandererMod.BLIGHT_SHROUD_T2_CHESTPLATE,
             SwampWandererMod.BLIGHT_SHROUD_T2_LEGGINGS, SwampWandererMod.BLIGHT_SHROUD_T2_BOOTS));
+        armorItems.add(new ArmorItemEntry("pilgrim_attire", "Одяг Паломника", () -> ArmorBalanceConfig.get().pilgrimAttire,
+            SwampWandererMod.PILGRIM_ATTIRE_HELMET, SwampWandererMod.PILGRIM_ATTIRE_CHESTPLATE,
+            SwampWandererMod.PILGRIM_ATTIRE_LEGGINGS, SwampWandererMod.PILGRIM_ATTIRE_BOOTS));
 
         armorItems.add(new ArmorItemEntry("alchemist_t1", "Алхімік T1", () -> ArmorBalanceConfig.get().alchemistT1,
             SwampWandererMod.PLAGUE_ALCHEMIST_T1_HELMET, SwampWandererMod.PLAGUE_ALCHEMIST_T1_CHESTPLATE,
@@ -178,13 +201,83 @@ public class SwampDevConfigScreen extends Screen {
         // Top tab bar matching Inventory UI
         int tabX = PAD;
         int tabH = 20;
-        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 96, tabH, "Конфіг моду", b -> {}, true));
-        tabX += 100;
-        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 108, tabH, "Позиції зброї", b -> {
+        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 88, tabH, "Конфіг моду", b -> {
+            showProgressionTab = false;
+            rebuildWidgets();
+        }, !showProgressionTab));
+        tabX += 92;
+        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 96, tabH, "Позиції зброї", b -> {
             if (minecraft != null) minecraft.setScreen(new WeaponPositionDevScreen());
         }, false));
-        tabX += 112;
-        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 72, tabH, "Закрити", b -> this.onClose(), false));
+        tabX += 100;
+        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 74, tabH, "Прокачка", b -> {
+            showProgressionTab = true;
+            rebuildWidgets();
+        }, showProgressionTab));
+        tabX += 78;
+        addRenderableWidget(ThemedDevButton.createTab(tabX, 4, 64, tabH, "Закрити", b -> this.onClose(), false));
+        tabX += 70;
+        boolean dpsOn = ClientHudConfig.get().layout(ClientHudConfig.W_DUMMY).enabled;
+        addRenderableWidget(ThemedDevButton.create(tabX, 4, 72, tabH, dpsOn ? "ДПС: ВКЛ" : "ДПС: ВИКЛ", b -> {
+            ClientHudConfig cfg = ClientHudConfig.get();
+            boolean next = !cfg.layout(ClientHudConfig.W_DUMMY).enabled;
+            cfg.layout(ClientHudConfig.W_DUMMY).enabled = next;
+            cfg.save();
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.swampwanderer.progression.ProgressionNetwork.DpsMeterControlPayload((byte) (next ? 1 : 0))
+            );
+            rebuildWidgets();
+        }, dpsOn));
+        tabX += 76;
+        addRenderableWidget(ThemedDevButton.create(tabX, 4, 74, tabH, "Скинути ДПС", b -> {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.swampwanderer.progression.ProgressionNetwork.DpsMeterControlPayload((byte) 2)
+            );
+        }, false));
+
+        if (showProgressionTab) {
+            totalListItems = 0;
+            totalFieldsCount = 0;
+            int px = PAD + 8;
+            int pw = this.width - PAD * 2 - 16;
+            int py = TOP_Y + 26;
+            int halfW = (pw - 8) / 2;
+            addRenderableWidget(ThemedDevButton.create(px, py, halfW, 20, "Скинути всю прокачку", b -> sendDevProg((byte) 0, ""), false));
+            addRenderableWidget(ThemedDevButton.create(px + halfW + 8, py, halfW, 20, "Макс. прокачка (всі класи)", b -> sendDevProg((byte) 2, ""), true));
+
+            int lvlRowY = py + 28;
+            int boxX = px + 104;
+            int boxW = 54;
+            levelBox = new EditBox(this.font, boxX + 4, lvlRowY + 5, boxW - 8, 10, Component.literal("Рівень"));
+            levelBox.setBordered(false);
+            levelBox.setMaxLength(3);
+            levelBox.setTextColor(InventoryThemeConfig.textBright());
+            levelBox.setTextColorUneditable(InventoryThemeConfig.disabledText());
+            levelBox.setValue(levelBoxText);
+            levelBox.setResponder(txt -> levelBoxText = txt);
+            addRenderableWidget(levelBox);
+            addRenderableWidget(ThemedDevButton.create(boxX + boxW + 8, lvlRowY, 178, 18, "Встановити рівень (+ очки)", b -> {
+                sendDevProg((byte) 5, levelBoxText == null ? "1" : levelBoxText.trim());
+            }, false));
+
+            int gridY = lvlRowY + 28;
+            int colW = (pw - 10) / 2;
+            for (int i = 0; i < PROG_BRANCHES.size(); i++) {
+                final ProgBranch br = PROG_BRANCHES.get(i);
+                int col = i % 2;
+                int row = i / 2;
+                int rx = px + col * (colW + 10);
+                int ry = gridY + row * 22;
+                if (ry + 18 > bottomBtnY - 4) break;
+                int btnMaxW = 42;
+                int btnZeroW = 24;
+                addRenderableWidget(ThemedDevButton.create(rx + colW - btnMaxW - btnZeroW - 4, ry, btnMaxW, 18, "Макс", b -> sendDevProg((byte) 3, br.id()), false));
+                addRenderableWidget(ThemedDevButton.create(rx + colW - btnZeroW, ry, btnZeroW, 18, "0", b -> sendDevProg((byte) 4, br.id()), false));
+            }
+            addRenderableWidget(ThemedDevButton.create(px, bottomBtnY, 96, 19, "Закрити", b -> this.onClose(), false));
+            return;
+        }
+        levelBox = null;
 
         // Left: Category toggle (Weapons / Armor)
         int catW = (LEFT_W - 14) / 2;
@@ -284,6 +377,7 @@ public class SwampDevConfigScreen extends Screen {
         if ("hive_crook".equals(id)) return 7;
         if ("shadow_tanto".equals(id)) return 8;
         if ("gladiator_hatchets".equals(id)) return 8;
+        if ("combat_wraps".equals(id)) return 4;
         return 6;
     }
 
@@ -359,6 +453,11 @@ public class SwampDevConfigScreen extends Screen {
             y = addNumField("Щит/ворог (HP)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallShieldPerEnemy, v -> wc.goblinSlayerPartisanCallShieldPerEnemy = Math.max(0.0, v));
             y = addNumField("Макс. щит (HP)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallShieldMax, v -> wc.goblinSlayerPartisanCallShieldMax = Math.max(0.0, v));
             addNumField("Тривал. щита (т)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallShieldDurationTicks, v -> wc.goblinSlayerPartisanCallShieldDurationTicks = (int) Math.max(0, Math.round(v)));
+        } else if ("combat_wraps".equals(id)) {
+            y = addNumField("Урон обмоток", x, y, w, minY, maxY, wc.combatWrapsDamage, v -> wc.combatWrapsDamage = v);
+            y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.combatWrapsAttackSpeed, v -> wc.combatWrapsAttackSpeed = v);
+            y = addNumField("Макс. Віра (+)", x, y, w, minY, maxY, wc.combatWrapsMaxFaith, v -> wc.combatWrapsMaxFaith = v);
+            addNumField("Ген. Віри (%)", x, y, w, minY, maxY, wc.combatWrapsFaithGenBonusPct * 100.0, v -> wc.combatWrapsFaithGenBonusPct = Math.max(0.0, v / 100.0));
         } else {
             y = addNumField("Урон ікл", x, y, w, minY, maxY, wc.twinFangsDamage, v -> wc.twinFangsDamage = v);
             y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.twinFangsAttackSpeed, v -> wc.twinFangsAttackSpeed = v);
@@ -440,6 +539,37 @@ public class SwampDevConfigScreen extends Screen {
         String topHint = "Конфігурація моду";
         g.drawString(this.font, topHint, this.width - this.font.width(topHint) - PAD, 9, InventoryThemeConfig.textDim(), false);
 
+        if (showProgressionTab) {
+            int pPanelX = PAD;
+            int pPanelW = this.width - PAD * 2;
+            ThemedDevButton.drawPanel(g, this.font, pPanelX, TOP_Y, pPanelW, panelH, "Прокачка (скидання, рівень та гілки)");
+            int px = PAD + 8;
+            int pw = this.width - PAD * 2 - 16;
+            int lvlRowY = TOP_Y + 54;
+            int maxLv = Math.max(1, com.swampwanderer.classes.ClassConfigManager.get().maxRpgLevel);
+            g.drawString(this.font, "Рівень (1-" + maxLv + "):", px, lvlRowY + 5, InventoryThemeConfig.text(), false);
+            int boxX = px + 104;
+            int boxW = 54;
+            g.fill(boxX, lvlRowY, boxX + boxW, lvlRowY + 18, InventoryThemeConfig.slotBg());
+            int outline = (levelBox != null && levelBox.isFocused()) ? accent : InventoryThemeConfig.slotBorder();
+            g.renderOutline(boxX, lvlRowY, boxW, 18, outline);
+
+            int gridY = lvlRowY + 28;
+            int colW = (pw - 10) / 2;
+            for (int i = 0; i < PROG_BRANCHES.size(); i++) {
+                ProgBranch br = PROG_BRANCHES.get(i);
+                int col = i % 2;
+                int row = i / 2;
+                int rx = px + col * (colW + 10);
+                int ry = gridY + row * 22;
+                if (ry + 18 > bottomBtnY - 4) break;
+                g.fill(rx, ry, rx + colW - 70, ry + 18, InventoryThemeConfig.slotBg());
+                g.renderOutline(rx, ry, colW - 70, 18, InventoryThemeConfig.slotBorder());
+                g.drawString(this.font, br.label(), rx + 6, ry + 5, InventoryThemeConfig.text(), false);
+            }
+            super.render(g, mouseX, mouseY, partialTick);
+            return;
+        }
         // Left panel
         ThemedDevButton.drawPanel(g, this.font, leftX, TOP_Y, LEFT_W, panelH, "Каталог");
         if (totalListItems > maxListRowsVisible) {
@@ -599,6 +729,12 @@ public class SwampDevConfigScreen extends Screen {
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         draggingPreview = false;
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    private void sendDevProg(byte action, String targetId) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+            new com.swampwanderer.progression.ProgressionNetwork.DevProgressionPayload(action, targetId)
+        );
     }
 
     @Override

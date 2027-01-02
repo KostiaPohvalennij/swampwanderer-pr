@@ -111,7 +111,11 @@ public enum ClassPerk {
     BM_SHARPEN("battle_mage:sharpen", "battle_mage", "Заточка", "Заточ.", Kind.PASSIVE, 1, 1, 20, true, "%", "Після 3 заклинань наступні 3 звичайні удари завдають +10% шкоди."),
     BM_RESONANCE("battle_mage:resonance", "battle_mage", "Резонанс", "Резон.", Kind.PASSIVE, 1, 1, 20, true, "%", "+2% сили магії за кожне заклинання поспіль (макс. +10%). Скидається при отриманні шкоди."),
     BM_RETREAT("battle_mage:retreat", "battle_mage", "Відступ", "Відступ", Kind.PASSIVE, 1, 1, 20, false, " с", "Звичайний удар скорочує кулдаун заклинань Iron's на 1 с (раз на 5 с)."),
-    BM_F50("battle_mage:final_arcane_blade", "battle_mage", "Арканний клинок", "Клинок", Kind.FINAL_50, 1, 5, 50, false, "", "Активно (N): 8 с кожне 3-тє атакуюче заклинання повторюється з 30% сили без мани. КД = базова шкода зброї × 1.875 с (20–60 с).");
+    BM_F50("battle_mage:final_arcane_blade", "battle_mage", "Арканний клинок", "Клинок", Kind.FINAL_50, 1, 5, 50, false, "", "Активно (N): 8 с кожне 3-тє атакуюче заклинання повторюється з 30% сили без мани. КД = базова шкода зброї × 1.875 с (20–60 с)."),
+
+    // ── MONK (2 passives, 5 ranks each) ──
+    MONK_MELEE_MASTER("monk:melee_master", "monk", "Майстер ближнього бою", "Ближн. бій", Kind.PASSIVE, 5, 1, 20, true, "%", "Збільшує шкоду ударів голими руками, бинтами та кастетами."),
+    MONK_PILLAR_OF_FAITH("monk:pillar_of_faith", "monk", "Стовп Віри", "Стовп Віри", Kind.PASSIVE, 5, 1, 20, false, "", "Збільшує максимальну Віру (+20 за рівень). На 5-му рівні прискорює відновлення Віри на 30%.");
 
     public enum Kind {
         PASSIVE,
@@ -298,6 +302,9 @@ public enum ClassPerk {
                 ? cfg.battleMagePerks.resonanceBonusPerStack * cfg.battleMagePerks.resonanceMaxStacks
                 : 0.10;
             case BM_RETREAT -> cfg.battleMagePerks != null ? cfg.battleMagePerks.retreatCooldownReduceSec : 1.0;
+
+            case MONK_MELEE_MASTER -> cfg.monk != null ? cfg.monk.meleeMasterBonusPerRank : 0.08;
+            case MONK_PILLAR_OF_FAITH -> cfg.monk != null ? cfg.monk.pillarOfFaithMaxPerRank : 10.0;
 
             default -> 0.0;
         };
