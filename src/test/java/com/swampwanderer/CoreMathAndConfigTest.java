@@ -130,7 +130,7 @@ class CoreMathAndConfigTest {
 
     @Test
     void passiveRuleClampsNonFiniteValues() {
-        com.swampwanderer.progression.PassiveStat stat = com.swampwanderer.progression.PassiveStat.MAX_HEALTH;
+        com.swampwanderer.progression.PassiveStat stat = com.swampwanderer.progression.PassiveStat.HEALTH;
         var nanRule = new com.swampwanderer.progression.ProgressionConfig.PassiveRule(
             true, Double.NaN, 50, 2, java.util.List.of(Double.NaN, Double.POSITIVE_INFINITY, -5.0, 2.5)
         ).clamped(stat);
@@ -172,5 +172,62 @@ class CoreMathAndConfigTest {
         assertFalse(armorMod.supports(com.swampwanderer.reforge.ReforgeModifier.TargetCategory.WEAPON_OR_TOMB));
         assertTrue(weaponMod.supports(com.swampwanderer.reforge.ReforgeModifier.TargetCategory.WEAPON_OR_TOMB));
         assertFalse(weaponMod.supports(com.swampwanderer.reforge.ReforgeModifier.TargetCategory.ARMOR));
+    }
+
+    @Test
+    void lichVampirismMissPenaltyMatchesProgressiveRiskTable() {
+        // Max HP = 40, current HP = 40
+        assertEquals(34.0f, com.swampwanderer.combat.LichVampirismSystem.computeMissRemainingHp(40.0f, 40.0f, 0), 1e-4f); // -15% (-6)
+        assertEquals(28.0f, com.swampwanderer.combat.LichVampirismSystem.computeMissRemainingHp(40.0f, 40.0f, 1), 1e-4f); // -30% (-12)
+        assertEquals(20.0f, com.swampwanderer.combat.LichVampirismSystem.computeMissRemainingHp(40.0f, 40.0f, 2), 1e-4f); // -50% (-20)
+        assertEquals(10.0f, com.swampwanderer.combat.LichVampirismSystem.computeMissRemainingHp(40.0f, 40.0f, 3), 1e-4f); // -75% (-30)
+        assertEquals(1.0f, com.swampwanderer.combat.LichVampirismSystem.computeMissRemainingHp(40.0f, 40.0f, 4), 1e-4f);  // 50% tier -> 1 HP
+        // Never kills below 1 HP even if current HP was already low
+        assertEquals(1.0f, com.swampwanderer.combat.LichVampirismSystem.computeMissRemainingHp(5.0f, 40.0f, 2), 1e-4f);
+    }
+
+    @Test
+    void estusFlaskTiersHaveExpectedHealAndCooldown() {
+        assertEquals(3, com.swampwanderer.item.EstusFlaskItem.MAX_CHARGES);
+        assertEquals(2400, com.swampwanderer.item.EstusFlaskItem.RECHARGE_COOLDOWN_TICKS);
+        assertEquals(15, com.swampwanderer.item.EstusFlaskItem.Tier.T1.healPercent());
+        assertEquals(24, com.swampwanderer.item.EstusFlaskItem.Tier.T2.healPercent());
+        assertEquals(33, com.swampwanderer.item.EstusFlaskItem.Tier.T3.healPercent());
+    }
+
+    @Test
+    void dodgeIFramesGrantOnlyFirstFewTicksAndBlockSpamUntilRecovery() {
+        var st = new com.swampwanderer.combat.DodgeIFrameTracker.DodgeState();
+        // First dodge at tick 100 grants 3 ticks of i-frames (ticks 100, 101, 102)
+        assertTrue(com.swampwanderer.combat.DodgeIFrameTracker.recordDodge(st, 100L, 3, 30));
+        assertTrue(com.swampwanderer.combat.DodgeIFrameTracker.isInvulnerable(st, 100L));
+        assertTrue(com.swampwanderer.combat.DodgeIFrameTracker.isInvulnerable(st, 102L));
+        assertFalse(com.swampwanderer.combat.DodgeIFrameTracker.isInvulnerable(st, 103L));
+
+        // Spam roll at tick 112 (< 30 ticks recovery) gets 0 i-frames and resets timer
+        assertFalse(com.swampwanderer.combat.DodgeIFrameTracker.recordDodge(st, 112L, 3, 30));
+        assertFalse(com.swampwanderer.combat.DodgeIFrameTracker.isInvulnerable(st, 112L));
+
+        // Another spam roll at tick 135 (23 ticks after 112, still < 30!) still gets 0 i-frames
+        assertFalse(com.swampwanderer.combat.DodgeIFrameTracker.recordDodge(st, 135L, 3, 30));
+        assertFalse(com.swampwanderer.combat.DodgeIFrameTracker.isInvulnerable(st, 135L));
+
+        // After 30 ticks with NO dodges (tick 165), i-frames recharge cleanly
+        assertTrue(com.swampwanderer.combat.DodgeIFrameTracker.recordDodge(st, 165L, 3, 30));
+        assertTrue(com.swampwanderer.combat.DodgeIFrameTracker.isInvulnerable(st, 165L));
+        assertFalse(com.swampwanderer.combat.DodgeIFrameTracker.isInvulnerable(st, 168L));
+    }
+
+    @Test
+    void realmWaygateMapsOverworldToHubAtOneToEightScale() {
+        var pos1 = com.swampwanderer.block.RealmWaygateBlockEntity.toRealmHubPos(new net.minecraft.core.BlockPos(800, 72, -160));
+        assertEquals(100, pos1.getX());
+        assertEquals(64, pos1.getY());
+        assertEquals(-20, pos1.getZ());
+
+        var posNeg = com.swampwanderer.block.RealmWaygateBlockEntity.toRealmHubPos(new net.minecraft.core.BlockPos(-1, 100, -9));
+        assertEquals(-1, posNeg.getX());
+        assertEquals(64, posNeg.getY());
+        assertEquals(-2, posNeg.getZ());
     }
 }

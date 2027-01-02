@@ -83,7 +83,9 @@ public final class CombatFeelClientHandler {
     private CombatFeelClientHandler() {}
 
     public static void handleCombatFeelPacket(ProgressionNetwork.CombatFeelPayload payload) {
-        shakeTrauma = Math.min(1.0f, Math.max(shakeTrauma, payload.shake()));
+        if (!ImpactfulClientCompat.triggerCombatFeel(payload.kind(), payload.shake())) {
+            shakeTrauma = Math.min(1.0f, Math.max(shakeTrauma, payload.shake()));
+        }
         hitstopTicks = Math.max(hitstopTicks, payload.hitstopTicks());
         flashKind = payload.kind();
         flashAlpha = 0.32f;

@@ -11,7 +11,8 @@
     "SpellPowerClassMixin",
     "ItemStackNoBreakMixin",
     "AnvilMenuNoTooExpensiveMixin",
-    "ClearExtraBagMixin"
+    "ClearExtraBagMixin",
+    "DodgeIFrameMixin"
   ],
   "client": [
     "EnderStepClientFixMixin",

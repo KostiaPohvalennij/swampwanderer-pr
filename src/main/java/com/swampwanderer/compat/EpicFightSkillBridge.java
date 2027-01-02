@@ -174,4 +174,10 @@ public final class EpicFightSkillBridge {
             EfCombatHooks.playHeavySwing(player);
         }
     }
+
+    public static void onLichKatanaPerfectParry(ServerPlayer player) {
+        if (isLoaded() && player != null) {
+            LichKatanaCombat.onPerfectParry(player);
+        }
+    }
 }

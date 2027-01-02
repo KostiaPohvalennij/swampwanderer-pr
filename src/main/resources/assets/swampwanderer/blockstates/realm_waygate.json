@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "irons_spellbooks:block/portal_frame"
+    },
+    "facing=east,half=lower": {
+      "model": "irons_spellbooks:block/portal_frame",
+      "y": 90
+    },
+    "facing=south,half=lower": {
+      "model": "irons_spellbooks:block/portal_frame",
+      "y": 180
+    },
+    "facing=west,half=lower": {
+      "model": "irons_spellbooks:block/portal_frame",
+      "y": 270
+    },
+    "facing=north,half=upper": {
+      "model": "minecraft:block/air"
+    },
+    "facing=east,half=upper": {
+      "model": "minecraft:block/air"
+    },
+    "facing=south,half=upper": {
+      "model": "minecraft:block/air"
+    },
+    "facing=west,half=upper": {
+      "model": "minecraft:block/air"
+    }
+  }
+}

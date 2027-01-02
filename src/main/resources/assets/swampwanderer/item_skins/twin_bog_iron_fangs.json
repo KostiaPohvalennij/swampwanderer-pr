@@ -1,3 +1,8 @@
 {
-  "renderer": "swampwanderer:twin_fangs"
+  "renderer": "swampwanderer:twin_fangs",
+  "shake_entry": {
+    "strength": 0.7,
+    "duration": 4,
+    "decay_time": 3
+  }
 }

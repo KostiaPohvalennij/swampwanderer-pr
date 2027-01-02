@@ -162,6 +162,14 @@ public final class LichKatanaCombat {
         }
     }
 
+    public static void onPerfectParry(ServerPlayer player) {
+        if (player != null
+                && player.getMainHandItem().getItem() instanceof LichBlackKatanaItem
+                && getAmmo(player) < MAX_AMMO) {
+            reloadRevolver(player);
+        }
+    }
+
     @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
         if (event.getEntity().level().isClientSide()

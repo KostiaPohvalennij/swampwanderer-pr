@@ -1,0 +1,29 @@
+{
+  "type": "swampwanderer:realm_between_realms",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:the_void",
+      "lakes": false,
+      "features": false,
+      "layers": [
+        {
+          "height": 60,
+          "block": "minecraft:air"
+        },
+        {
+          "height": 1,
+          "block": "minecraft:bedrock"
+        },
+        {
+          "height": 2,
+          "block": "minecraft:deepslate_bricks"
+        },
+        {
+          "height": 1,
+          "block": "minecraft:polished_deepslate"
+        }
+      ]
+    }
+  }
+}

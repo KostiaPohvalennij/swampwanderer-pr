@@ -6,5 +6,9 @@
       "impact": 1.6,
       "max_strikes": 3
     }
+  },
+  "hit_stop": {
+    "duration": 3,
+    "speed": 0.08
   }
 }

@@ -65,7 +65,7 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private float quenShieldHp = 0.0f;
     private int quenCooldownTicks = 0;
     private final com.swampwanderer.classes.PlayerClassData classData = new com.swampwanderer.classes.PlayerClassData();
-    private final NonNullList<ItemStack> extraBag = NonNullList.withSize(EXTRA_BAG_SIZE, ItemStack.EMPTY);
+    private NonNullList<ItemStack> extraBag;
 
     public PlayerProgressionData() {
         for (PassiveStat stat : PassiveStat.values()) {
@@ -350,20 +350,25 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     }
 
     public ItemStack getExtraBagStack(int index) {
-        if (index < 0 || index >= extraBag.size()) {
+        NonNullList<ItemStack> bag = getExtraBag();
+        if (index < 0 || index >= bag.size()) {
             return ItemStack.EMPTY;
         }
-        return extraBag.get(index);
+        return bag.get(index);
     }
 
     public void setExtraBagStack(int index, ItemStack stack) {
-        if (index < 0 || index >= extraBag.size()) {
+        NonNullList<ItemStack> bag = getExtraBag();
+        if (index < 0 || index >= bag.size()) {
             return;
         }
-        extraBag.set(index, stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack);
+        bag.set(index, stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack);
     }
 
     public NonNullList<ItemStack> getExtraBag() {
+        if (extraBag == null) {
+            extraBag = NonNullList.withSize(EXTRA_BAG_SIZE, ItemStack.EMPTY);
+        }
         return extraBag;
     }
 
@@ -526,8 +531,9 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
 
         if (provider != null) {
             ListTag bagList = new ListTag();
-            for (int i = 0; i < extraBag.size(); i++) {
-                ItemStack stack = extraBag.get(i);
+            NonNullList<ItemStack> bag = getExtraBag();
+            for (int i = 0; i < bag.size(); i++) {
+                ItemStack stack = bag.get(i);
                 if (!stack.isEmpty()) {
                     try {
                         Tag itemTag = stack.save(provider);
@@ -673,17 +679,18 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         }
         multiclassEnderstep = root.getBoolean(TAG_MULTICLASS_ENDERSTEP);
 
-        for (int i = 0; i < extraBag.size(); i++) {
-            extraBag.set(i, ItemStack.EMPTY);
+        NonNullList<ItemStack> bag = getExtraBag();
+        for (int i = 0; i < bag.size(); i++) {
+            bag.set(i, ItemStack.EMPTY);
         }
         if (provider != null && root.contains(TAG_EXTRA_BAG, Tag.TAG_LIST)) {
             ListTag bagList = root.getList(TAG_EXTRA_BAG, Tag.TAG_COMPOUND);
             for (int i = 0; i < bagList.size(); i++) {
                 CompoundTag entry = bagList.getCompound(i);
                 int slot = entry.getByte("Slot") & 255;
-                if (slot >= 0 && slot < extraBag.size() && entry.contains("Item", Tag.TAG_COMPOUND)) {
+                if (slot >= 0 && slot < bag.size() && entry.contains("Item", Tag.TAG_COMPOUND)) {
                     try {
-                        extraBag.set(slot, ItemStack.parseOptional(provider, entry.getCompound("Item")));
+                        bag.set(slot, ItemStack.parseOptional(provider, entry.getCompound("Item")));
                     } catch (Exception e) {
                         LOGGER.error("Failed to deserialize ExtraBag slot {}", slot, e);
                     }

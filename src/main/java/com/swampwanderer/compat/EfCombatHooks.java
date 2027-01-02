@@ -231,30 +231,41 @@ final class EfCombatHooks {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (LivingIncomingDamageEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer sp) {
                 ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(sp, ServerPlayerPatch.class);
-                long invulnUntil = sp.getPersistentData().getLong("swampwanderer_dodge_invuln_until");
+                long teleportInvulnUntil = sp.getPersistentData().getLong("swampwanderer_lich_step_invuln_until");
                 if (LichKatanaCombat.isTimeTravelActive(sp)
-                        || sp.level().getGameTime() <= invulnUntil
+                        || sp.level().getGameTime() <= teleportInvulnUntil
                         || (patch != null && (EfDodgeAndStep.isPlayingShadowStep(patch)
-                            || EfDodgeAndStep.isPlayingDodgeStep(patch)))) {
+                            || EfDodgeAndStep.isPlayingEnderStep(patch)))) {
                     event.setCanceled(true);
                 }
             }
         });
         EpicFightEventHooks.Player.CAST_SKILL.registerEvent(event -> {
+            var container = event.getSkillContainer();
+            var skill = container != null ? container.getSkill() : null;
+            var cat = skill != null ? skill.getCategory() : null;
             if (isBloodsandControlsLocked(event.getPlayerPatch().getOriginal())) {
-                var container = event.getSkillContainer();
-                var skill = container != null ? container.getSkill() : null;
-                var cat = skill != null ? skill.getCategory() : null;
                 if (cat != SkillCategories.PASSIVE && cat != SkillCategories.WEAPON_PASSIVE) {
                     event.setSkillExecutable(false);
                     event.setStateExecutable(false);
                     event.cancel();
                 }
+                return;
+            }
+            if (cat == SkillCategories.DODGE
+                    && event.getPlayerPatch().getOriginal() instanceof ServerPlayer sp
+                    && !(sp.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem)
+                    && !EfDodgeAndStep.isExemptTeleportDodge(skill.getRegistryName())) {
+                com.swampwanderer.combat.DodgeIFrameTracker.onDodgeStarted(sp);
             }
         });
         EpicFightEventHooks.Player.COMBO_ATTACK.registerEvent(event -> {
             if (isBloodsandControlsLocked(event.getPlayerPatch().getOriginal())) {
                 event.cancel();
+                return;
+            }
+            if (event.getPlayerPatch().getOriginal() instanceof ServerPlayer sp) {
+                com.swampwanderer.combat.LichVampirismSystem.onKatanaAttackStarted(sp);
             }
         });
         EpicFightEventHooks.Player.CONSUME_SKILL.registerEvent(event -> {

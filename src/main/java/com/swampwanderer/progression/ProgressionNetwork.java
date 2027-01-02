@@ -487,6 +487,24 @@ public final class ProgressionNetwork implements ProgressionCorePayloads, Progre
                 }
             }
         );
+        registrar.playToServer(
+            LichVampirismActionPayload.TYPE, LichVampirismActionPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer sp && !ProgressionServerHandlers.isDownedBlocked(sp)) {
+                    com.swampwanderer.combat.LichVampirismSystem.handleAction(sp, payload.action(), payload.tier());
+                }
+            })
+        );
+        registrar.playToClient(
+            LichVampirismSyncPayload.TYPE, LichVampirismSyncPayload.STREAM_CODEC,
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    ctx.enqueueWork(() -> com.swampwanderer.client.LichVampirismClientHandler.handleSyncPacket(
+                        payload.armed(), payload.swinging(), payload.tier()
+                    ));
+                }
+            }
+        );
         registrar.playToClient(
             DamageNumberPayload.TYPE, DamageNumberPayload.STREAM_CODEC,
             (payload, ctx) -> {

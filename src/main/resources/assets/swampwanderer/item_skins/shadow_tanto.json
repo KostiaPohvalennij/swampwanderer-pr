@@ -1,4 +1,9 @@
 {
   "renderer": "swampwanderer:shadow_tanto",
-  "alwaysInHand": true
+  "alwaysInHand": true,
+  "shake_entry": {
+    "strength": 0.7,
+    "duration": 4,
+    "decay_time": 3
+  }
 }

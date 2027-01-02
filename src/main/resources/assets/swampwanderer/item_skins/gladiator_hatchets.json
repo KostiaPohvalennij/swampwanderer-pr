@@ -1,4 +1,14 @@
 {
   "renderer": "swampwanderer:gladiator_hatchets",
-  "alwaysInHand": true
+  "alwaysInHand": true,
+  "shake_entry": {
+    "strength": 0.9,
+    "duration": 4,
+    "decay_time": 3
+  },
+  "blur_entry": {
+    "strength": 0.15,
+    "duration": 3,
+    "decay_time": 2
+  }
 }

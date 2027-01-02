@@ -694,11 +694,20 @@ public final class ClassCombatCoreHandler {
         return false;
     }
 
+    public static void markHealingPotionUsed(ServerPlayer sp) {
+        if (sp != null) {
+            RECENT_HEALING_POTION_TICK.put(sp.getUUID(), sp.level().getGameTime());
+        }
+    }
+
     @SubscribeEvent
     public static void onPotionStart(LivingEntityUseItemEvent.Start event) {
-        if (event.getEntity() instanceof ServerPlayer sp && event.getItem().getItem() instanceof PotionItem) {
+        if (event.getEntity() instanceof ServerPlayer sp
+                && (event.getItem().getItem() instanceof PotionItem
+                    || event.getItem().getItem() instanceof com.swampwanderer.item.EstusFlaskItem)) {
             int baseDur = event.getDuration();
-            if (isHealingPotion(event.getItem())) {
+            if (isHealingPotion(event.getItem())
+                    || event.getItem().getItem() instanceof com.swampwanderer.item.EstusFlaskItem) {
                 baseDur = Math.min(baseDur, com.swampwanderer.combat.CombatCoreConfig.get().healingPotionDrinkTicks);
             }
             double speedBonus = getStats(sp).drinkSpeedBonus();

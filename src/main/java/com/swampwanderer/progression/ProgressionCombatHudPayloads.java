@@ -378,4 +378,27 @@ public interface ProgressionCombatHudPayloads {
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
+
+    record LichVampirismActionPayload(byte action, int tier) implements CustomPacketPayload {
+        public static final Type<LichVampirismActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "lich_vampirism_action"));
+        public static final StreamCodec<ByteBuf, LichVampirismActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BYTE, LichVampirismActionPayload::action,
+            ByteBufCodecs.VAR_INT, LichVampirismActionPayload::tier,
+            LichVampirismActionPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    record LichVampirismSyncPayload(boolean armed, boolean swinging, int tier) implements CustomPacketPayload {
+        public static final Type<LichVampirismSyncPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "lich_vampirism_sync"));
+        public static final StreamCodec<ByteBuf, LichVampirismSyncPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, LichVampirismSyncPayload::armed,
+            ByteBufCodecs.BOOL, LichVampirismSyncPayload::swinging,
+            ByteBufCodecs.VAR_INT, LichVampirismSyncPayload::tier,
+            LichVampirismSyncPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }

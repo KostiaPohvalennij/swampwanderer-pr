@@ -396,6 +396,7 @@ public final class PostureCombatSystem {
         }
         st.lastPerfectGuardTick = now;
         st.guardCounterUntilTick = now + cfg.guardCounterWindowTicks;
+        EpicFightSkillBridge.onLichKatanaPerfectParry(defender);
 
         Entity direct = source.getDirectEntity();
         Entity offender = source.getEntity();

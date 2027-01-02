@@ -20,8 +20,13 @@ final class ShoulderCameraAimHelper {
             return;
         }
         Camera cam = mc.gameRenderer.getMainCamera();
-        float yaw = cam.getYRot();
-        float pitch = cam.getXRot();
+        // Prefer ShoulderSurfing's pure unshaken camera angles so Impactful screen shake never throws off aim
+        float yaw = ShoulderSurfingCompat.isShoulderSurfingActive()
+            ? ShoulderSurfingCompat.getCameraYaw(cam.getYRot())
+            : cam.getYRot();
+        float pitch = ShoulderSurfingCompat.isShoulderSurfingActive()
+            ? ShoulderSurfingCompat.getCameraPitch(cam.getXRot())
+            : cam.getXRot();
         mc.player.setYRot(yaw);
         mc.player.setXRot(pitch);
         mc.player.yHeadRot = yaw;

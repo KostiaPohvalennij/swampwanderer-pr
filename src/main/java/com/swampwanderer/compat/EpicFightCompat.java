@@ -262,6 +262,7 @@ public final class EpicFightCompat {
             e.registerEntityPatch(com.swampwanderer.SwampWandererMod.SHADOW_ASSASSIN.get(), ShadowAssassinEpicFightPatch::new);
             e.registerEntityPatch(com.swampwanderer.SwampWandererMod.GLADIATOR.get(), GladiatorEpicFightPatch::new);
             e.registerEntityPatch(com.swampwanderer.SwampWandererMod.GOBLIN_SLAYER.get(), GoblinSlayerEpicFightPatch::new);
+            e.registerEntityPatch(com.swampwanderer.SwampWandererMod.MATYUSHA.get(), MatyushaEpicFightPatch::new);
         });
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             ClientHooks.register();
@@ -273,6 +274,7 @@ public final class EpicFightCompat {
             Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.SHADOW_ASSASSIN.get(), Armatures.BIPED);
             Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.GLADIATOR.get(), Armatures.BIPED);
             Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.GOBLIN_SLAYER.get(), Armatures.BIPED);
+            Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.MATYUSHA.get(), MatyushaEpicFightPatch.MATYUSHA_ARMATURE);
         });
     }
 
@@ -394,16 +396,10 @@ public final class EpicFightCompat {
                 e.addPatchedEntityRenderer(
                     com.swampwanderer.SwampWandererMod.GLADIATOR.get(),
                     entityType -> new yesman.epicfight.client.renderer.patched.entity.PHumanoidRenderer<
-                        com.swampwanderer.entity.GladiatorEntity,
-                        GladiatorEpicFightPatch,
+                        com.swampwanderer.entity.GladiatorEntity, GladiatorEpicFightPatch,
                         net.minecraft.client.model.HumanoidModel<com.swampwanderer.entity.GladiatorEntity>,
-                        com.swampwanderer.client.GladiatorRenderer,
-                        yesman.epicfight.client.mesh.HumanoidMesh
-                    >(
-                        yesman.epicfight.api.client.model.Meshes.BIPED,
-                        e.getContext(),
-                        entityType
-                    )
+                        com.swampwanderer.client.GladiatorRenderer, yesman.epicfight.client.mesh.HumanoidMesh
+                    >(yesman.epicfight.api.client.model.Meshes.BIPED, e.getContext(), entityType)
                 );
                 e.addPatchedEntityRenderer(
                     com.swampwanderer.SwampWandererMod.GOBLIN_SLAYER.get(),
@@ -419,8 +415,9 @@ public final class EpicFightCompat {
                         entityType
                     )
                 );
+                MatyushaEpicFightClient.registerPatchedRenderer(e);
                 org.slf4j.LoggerFactory.getLogger("SwampWandererEF")
-                    .info("Registered Epic Fight PHumanoidRenderer for shadow_assassin, gladiator and goblin_slayer");
+                    .info("Registered Epic Fight PHumanoidRenderer for shadow_assassin, gladiator, goblin_slayer and matyusha");
             });
             yesman.epicfight.api.client.event.EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.registerEvent((event) -> {
                 var player = event.getPlayerPatch().getOriginal();

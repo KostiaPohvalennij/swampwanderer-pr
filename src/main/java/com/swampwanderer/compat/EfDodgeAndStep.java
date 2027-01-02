@@ -72,6 +72,19 @@ final class EfDodgeAndStep {
         return animAccessor.registryName().getPath().contains("shadow_step");
     }
 
+    static boolean isPlayingEnderStep(ServerPlayerPatch patch) {
+        var animAccessor = patch.getServerAnimator().animationPlayer.getAnimation();
+        if (animAccessor == null || animAccessor.registryName() == null) {
+            return false;
+        }
+        String path = animAccessor.registryName().getPath();
+        return path.contains("ender_step") || path.contains("enderstep");
+    }
+
+    static boolean isExemptTeleportDodge(ResourceLocation skillId) {
+        return ENDERSTEP_ID.equals(skillId) || SHADOW_STEP_ID.equals(skillId);
+    }
+
     static boolean isPlayingDodgeStep(ServerPlayerPatch patch) {
         var animAccessor = patch.getServerAnimator().animationPlayer.getAnimation();
         if (animAccessor == null || animAccessor.registryName() == null) {
@@ -131,7 +144,9 @@ final class EfDodgeAndStep {
                     casted = true;
                 }
                 if (casted) {
-                    player.getPersistentData().putLong("swampwanderer_last_dodge_tick", player.level().getGameTime());
+                    long gameTime = player.level().getGameTime();
+                    player.getPersistentData().putLong("swampwanderer_last_dodge_tick", gameTime);
+                    player.getPersistentData().putLong("swampwanderer_lich_step_invuln_until", gameTime + 14L);
                     Integer prevManaTick = LAST_ENDERSTEP_MANA_TICK.get(player.getUUID());
                     if (prevManaTick == null || prevManaTick != player.tickCount) {
                         IronsSpellbooksCompat.consumeMana(player, ENDERSTEP_MANA_COST);
@@ -203,7 +218,7 @@ final class EfDodgeAndStep {
             }
         }
         if (casted) {
-            player.getPersistentData().putLong("swampwanderer_last_dodge_tick", player.level().getGameTime());
+            com.swampwanderer.combat.DodgeIFrameTracker.onDodgeStarted(player);
             com.swampwanderer.classes.ClassDuelistHandler.onPlayerDodge(player);
         }
     }
@@ -301,7 +316,7 @@ final class EfDodgeAndStep {
                     long gameTime = player.level().getGameTime();
                     int extraI = com.swampwanderer.combat.ArmorWeightSystem.getExtraDodgeIFrames(player);
                     player.getPersistentData().putLong("swampwanderer_last_dodge_tick", gameTime);
-                    player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", gameTime + 18L + extraI);
+                    player.getPersistentData().putLong("swampwanderer_lich_step_invuln_until", gameTime + 18L + extraI);
                 }
             });
             return;
@@ -338,7 +353,7 @@ final class EfDodgeAndStep {
                 long gameTime = player.level().getGameTime();
                 int extraI = com.swampwanderer.combat.ArmorWeightSystem.getExtraDodgeIFrames(player);
                 player.getPersistentData().putLong("swampwanderer_last_dodge_tick", gameTime);
-                player.getPersistentData().putLong("swampwanderer_dodge_invuln_until", gameTime + 10L + extraI);
+                player.getPersistentData().putLong("swampwanderer_lich_step_invuln_until", gameTime + 10L + extraI);
                 performBlackSmokeStepTeleport(player, dir, finalYRot, stepDist);
             }
         });

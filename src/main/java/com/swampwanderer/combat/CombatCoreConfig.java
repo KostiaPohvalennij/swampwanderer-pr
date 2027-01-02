@@ -24,7 +24,7 @@ public final class CombatCoreConfig {
         return FMLPaths.CONFIGDIR.get().resolve("swampwanderer_combat.json");
     }
 
-    public static final int CURRENT_CONFIG_VERSION = 7;
+    public static final int CURRENT_CONFIG_VERSION = 9;
     // Defaults to 0 so legacy JSON files without "configVersion" always trigger migration
     public int configVersion = 0;
 
@@ -63,7 +63,9 @@ public final class CombatCoreConfig {
     public double stunMinPostureDamage = 3.0;
     public double stunnedIncomingPostureMult = 1.25;
 
-    // Perfect Dodge (#3)
+    // Perfect Dodge & Dodge I-Frames (#3)
+    public int dodgeBaseIFrameTicks = 3;
+    public int dodgeIFrameRecoveryTicks = 20;
     public double perfectDodgeStaminaRefund = 4.0;
     public double perfectDodgeManaRefund = 12.0;
     public int perfectDodgeWindowTicks = 25;
@@ -82,7 +84,7 @@ public final class CombatCoreConfig {
 
     // Armor Weight (#34)
     public double lightDodgeStaminaMult = 0.82;
-    public int lightExtraDodgeIFrames = 3;
+    public int lightExtraDodgeIFrames = 1;
     public double lightPostureStabilityMult = 0.85;
     public double heavyDodgeStaminaMult = 1.18;
     public double heavyBlockStaminaMult = 0.75;
@@ -181,6 +183,9 @@ public final class CombatCoreConfig {
                         loaded.stunHeavyPostureRatio = def.stunHeavyPostureRatio;
                         loaded.stunMinPostureDamage = def.stunMinPostureDamage;
                         loaded.stunnedIncomingPostureMult = def.stunnedIncomingPostureMult;
+                        loaded.dodgeBaseIFrameTicks = def.dodgeBaseIFrameTicks;
+                        loaded.dodgeIFrameRecoveryTicks = def.dodgeIFrameRecoveryTicks;
+                        loaded.lightExtraDodgeIFrames = def.lightExtraDodgeIFrames;
                         try {
                             Files.writeString(path, GSON.toJson(loaded), StandardCharsets.UTF_8);
                         } catch (IOException e) {

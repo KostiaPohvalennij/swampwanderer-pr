@@ -7,5 +7,9 @@
       "max_strikes": 2,
       "speed_bonus": 0.45
     }
+  },
+  "hit_stop": {
+    "duration": 2,
+    "speed": 0.16
   }
 }
